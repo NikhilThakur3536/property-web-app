@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronDown } from "lucide-react"
+import { ChevronDown, User } from "lucide-react"
 import Image from "next/image"
 import {
   Sidebar,
@@ -44,75 +44,80 @@ const menuStructure = [
   {
     title: "Overview",
     icon: Home,
-    url: "/overview",
+    url: "/admin/overview",
+  },
+  {
+    title: "Building Manager",
+    icon: User,
+    url: "/admin/building-manager",
   },
   {
     title: "Residents",
     icon: UserCheck,
     items: [
-      { title: "Landlords", icon: Landmark, url: "/landlords" },
-      { title: "Tenants", icon: UserCheck, url: "/tenants" },
-      { title: "Move In", icon: MoveUpIcon, url: "/movein" },
-      { title: "Move Out", icon: MoveDownIcon, url: "/moveout" },
+      { title: "Landlords", icon: Landmark, url: "/admin/landlords" },
+      { title: "Tenants", icon: UserCheck, url: "/admin/tenants" },
+      { title: "Move In", icon: MoveUpIcon, url: "/admin/movein" },
+      { title: "Move Out", icon: MoveDownIcon, url: "/admin/moveout" },
     ],
   },
   {
     title: "Properties",
     icon: Building2,
     items: [
-      { title: "Buildings", icon: Building2, url: "/building" },
-      { title: "Building Towers", icon: Building2, url: "/building-tower" },
-      { title: "Properties", icon: Building2, url: "/properties" },
+      { title: "Buildings", icon: Building2, url: "/admin/building" },
+      { title: "Building Towers", icon: Building2, url: "/admin/building-tower" },
+      { title: "Properties", icon: Building2, url: "/admin/properties" },
     ],
   },
   {
     title: "Visits",
     icon: Calendar,
     items: [
-      { title: "Visits", icon: Calendar, url: "/visits" },
-      { title: "Visit Purposes", icon: Package, url: "/visit-purposes" },
+      { title: "Visits", icon: Calendar, url: "/admin/visits" },
+      { title: "Visit Purposes", icon: Package, url: "/admin/visit-purposes" },
     ],
   },
   {
     title: "Amenities",
     icon: Wrench,
     items: [
-      { title: "Amenities", icon: Wrench, url: "/amenities" },
-      { title: "Amenity Bookings", icon: CalendarCheck, url: "/amenity-bookings" },
+      { title: "Amenities", icon: Wrench, url: "/admin/amenities" },
+      { title: "Amenity Bookings", icon: CalendarCheck, url: "/admin/amenity-bookings" },
     ],
   },
   {
     title: "Services",
     icon: Wrench,
     items: [
-      { title: "Home Services", icon: Wrench, url: "/home-services" },
-      { title: "Service Products", icon: ShoppingBag, url: "/service-products" },
-      { title: "Service Bookings", icon: Settings, url: "/service-bookings" },
-      { title: "Service Providers", icon: Shield, url: "/service-providers" },
+      { title: "Home Services", icon: Wrench, url: "/admin/home-services" },
+      { title: "Service Products", icon: ShoppingBag, url: "/admin/service-products" },
+      { title: "Service Bookings", icon: Settings, url: "/admin/service-bookings" },
+      { title: "Service Providers", icon: Shield, url: "/admin/service-providers" },
     ],
   },
   {
     title: "Reports",
     icon: FileText,
     items: [
-      { title: "Reports", icon: FileText, url: "/reports" },
-      { title: "Report Priorities", icon: AlertCircle, url: "/report-priorities" },
-      { title: "Report Categories", icon: FileText, url: "/report-categories" },
+      { title: "Reports", icon: FileText, url: "/admin/reports" },
+      { title: "Report Priorities", icon: AlertCircle, url: "/admin/report-priorities" },
+      { title: "Report Categories", icon: FileText, url: "/admin/report-categories" },
     ],
   },
   {
     title: "Community",
     icon: MessageSquare,
     items: [
-      { title: "Community Wall", icon: MessageSquare, url: "/community" },
-      { title: "Notifications", icon: Bell, url: "/notifications" },
+      { title: "Community Wall", icon: MessageSquare, url: "/admin/community" },
+      { title: "Notifications", icon: Bell, url: "/admin/notifications" },
     ],
   },
   {
     title: "Activity",
     icon: User2,
     items: [
-      { title: "User Activity", icon: User2, url: "/useractivity" },
+      { title: "User Activity", icon: User2, url: "/admin/useractivity" },
     ],
   },
 ]
@@ -128,8 +133,8 @@ export function AppSidebar() {
   }
 
   return (
-    <Sidebar collapsible="icon" className="group w-[250px]">
-      <SidebarHeader className="w-full p-3">
+    <Sidebar collapsible="icon" className=" w-[250px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden bg-white">
+      <SidebarHeader className="w-full p-3 bg-grey-300 border-b ">
         <div className="
           flex items-center gap-3 w-full 
           group-data-[state=collapsed]:justify-center
@@ -158,10 +163,8 @@ export function AppSidebar() {
 
         </div>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden bg-white">
         <SidebarGroup>
-          <SidebarGroupLabel>Application</SidebarGroupLabel>
-
           <SidebarGroupContent>
             <SidebarMenu>
               {menuStructure.map((item) => {
@@ -172,14 +175,14 @@ export function AppSidebar() {
                     {hasSubmenu ? (
                       <>
                         {/* Parent Button */}
-                        <SidebarMenuButton asChild={false}>
+                        <SidebarMenuButton asChild={false} className="hover:bg-[#1DB286]">
                           <div
                             onClick={() => toggleMenu(item.title)}
-                            className="flex w-full items-center justify-between cursor-pointer"
+                            className="flex w-full items-center justify-between cursor-pointer "
                           >
                             <div className="flex items-center">
                               <item.icon className="mr-2 h-4 w-4" />
-                              <span>{item.title}</span>
+                              <span className="">{item.title}</span>
                             </div>
 
                             {/* Chevron */}
@@ -200,10 +203,10 @@ export function AppSidebar() {
                           }`}
                         >
                           {item.items?.map((subItem) => (
-                            <SidebarMenuSubItem key={subItem.title}>
-                              <SidebarMenuSubButton asChild>
-                                <a href={subItem.url}>
-                                  <subItem.icon className="mr-2 h-4 w-4" />
+                            <SidebarMenuSubItem key={subItem.title} className="text-sidebar-foreground">
+                              <SidebarMenuSubButton asChild >
+                                <a href={subItem.url} className="hover:text-white hover:stroke-white">
+                                  <subItem.icon className="mr-2 h-4 w-4 stroke-sidebar-foreground "/>
                                   <span>{subItem.title}</span>
                                 </a>
                               </SidebarMenuSubButton>

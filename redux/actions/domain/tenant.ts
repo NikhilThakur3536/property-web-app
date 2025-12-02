@@ -1,0 +1,177 @@
+import { createAsyncThunk } from '@reduxjs/toolkit';
+import api from '@/lib/axiosInstance';
+
+export interface Name {
+  en: string;
+  ar?: string;
+}
+
+export interface Address {
+  city: string;
+  area?: string;
+  street?: string;
+}
+
+export interface Tenant {
+  id: string;
+  firstName: Name;
+  lastName: Name;
+  email: string;
+  phoneNumber: string;
+  homeAddress: Address;
+  deliveryAddress: Address;
+  status: 'ACTIVE' | 'INACTIVE';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TenantListResponse {
+  count: number;
+  rows: Tenant[];
+}
+
+export interface TenantResponse {
+  id: string;
+  firstName: Name;
+  lastName: Name;
+  email: string;
+  phoneNumber: string;
+  homeAddress: Address;
+  deliveryAddress: Address;
+  status: 'ACTIVE' | 'INACTIVE';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  message?: string;
+}
+
+export const listTenants = createAsyncThunk<
+  TenantListResponse,
+  { limit?: number; offset?: number,searchKey?: string },
+  { rejectValue: string }
+>('tenant/list', async (params, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<TenantListResponse>>(
+      'domain/tenant/list',
+      params
+    );
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to fetch tenants');
+    }
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(error.response?.data?.message || error.message || 'Network error');
+  }
+});
+
+export const addTenant = createAsyncThunk<
+  TenantResponse,
+  {
+    firstName: Name;
+    lastName: Name;
+    email: string;
+    phoneNumber: string;
+    homeAddress: Address;
+    deliveryAddress: Address;
+    buildingId:string;
+    buildingTowerId:string;
+  },
+  { rejectValue: string }
+>('tenant/add', async (data, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<TenantResponse>>(
+      'domain/tenant/add',
+      data
+    );
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to add tenant');
+    }
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(error.response?.data?.message || error.message || 'Network error');
+  }
+});
+
+export const editTenant = createAsyncThunk<
+  TenantResponse,
+  {
+    tenantId: string;
+    firstName?: Name;
+    lastName?: Name;
+    email?: string;
+    phoneNumber?: string;
+    homeAddress?: Partial<Address>;
+    deliveryAddress?: Partial<Address>;
+    password?: string;
+  },
+  { rejectValue: string }
+>('tenant/edit', async (data, { rejectWithValue }) => {
+  try {
+    const { tenantId, ...payload } = data;
+    const response = await api.post<ApiResponse<TenantResponse>>(
+      'domain/tenant/edit',
+      { tenantId, ...payload }
+    );
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to edit tenant');
+    }
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(error.response?.data?.message || error.message || 'Network error');
+  }
+});
+
+export const removeTenant = createAsyncThunk<
+  string,
+  { tenantId: string },
+  { rejectValue: string }
+>('tenant/remove', async ({ tenantId }, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<null>>(
+      'domain/tenant/remove',
+      { tenantId }
+    );
+    if (!response.data.success) {
+      return rejectWithValue(response.data.message || 'Failed to remove tenant');
+    }
+    return tenantId;
+  } catch (error: any) {
+    return rejectWithValue(error.response?.data?.message || error.message || 'Network error');
+  }
+});
+
+export const connectPropertyToTenant = createAsyncThunk<
+  string,
+  { userId: string; propertyId: string },
+  { rejectValue: string }
+>('tenant/connectProperty', async ({ userId, propertyId }, { rejectWithValue }) => {
+  try {
+    const response = await api.post<{ message: string }>(
+      'domain/tenant/property/connect',
+      { userId, propertyId }
+    );
+    return response.data.message;
+  } catch (error: any) {
+    return rejectWithValue(error.response?.data?.message || error.message || 'Network error');
+  }
+});
+
+export const disconnectPropertyFromTenant = createAsyncThunk<
+  string,
+  { userId: string; propertyId: string },
+  { rejectValue: string }
+>('tenant/disconnectProperty', async ({ userId, propertyId }, { rejectWithValue }) => {
+  try {
+    const response = await api.post<{ message: string }>(
+      'domain/tenant/property/disconnect',
+      { userId, propertyId }
+    );
+    return response.data.message;
+  } catch (error: any) {
+    return rejectWithValue(error.response?.data?.message || error.message || 'Network error');
+  }
+});

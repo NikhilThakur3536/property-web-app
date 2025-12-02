@@ -11,13 +11,38 @@ import {
   Legend,
   Filler,
   ChartOptions,
-  TooltipCallbacks,
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
 import { format, subDays } from 'date-fns';
 import type { ChartData } from 'chart.js';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler);
+
+ChartJS.register({
+  id: 'dottedBackground',
+  afterDatasetsDraw(chart: any) {
+    const {
+      ctx,
+      chartArea: { left, top, right, bottom },
+    } = chart;
+    if (!left || !top) return;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(156, 163, 175, 0.28)';
+    const spacing = 10;
+    const radius = .9;
+
+    for (let x = left; x <= right; x += spacing) {
+      for (let y = top; y <= bottom; y += spacing) {
+        const offsetX = Math.floor(y / spacing) % 2 === 0 ? spacing / 2 : 0;
+        ctx.beginPath();
+        ctx.arc(x + offsetX, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  },
+});
 
 export default function AmenitiesVsHomeServiceChart() {
   const [filter, setFilter] = useState<'today' | 'yesterday' | '7days'>('7days');
@@ -69,7 +94,7 @@ export default function AmenitiesVsHomeServiceChart() {
           if (!chartArea) return 'rgba(16, 185, 129, 0.1)';
 
           const gradient = ctx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
-          gradient.addColorStop(0, 'rgba(16, 185, 129, 0.2)');
+          gradient.addColorStop(0, 'rgba(16, 185, 129, 0.25)');
           gradient.addColorStop(1, 'rgba(16, 185, 129, 0.05)');
           return gradient;
         },
@@ -87,33 +112,26 @@ export default function AmenitiesVsHomeServiceChart() {
     maintainAspectRatio: false,
     plugins: {
       legend: {
-        position: 'top' as const,
-        labels: {
-          font: {
-            size: 12,
-            weight: 600 as const,
-          },
-          padding: 16,
-        },
+        display:false
       },
       tooltip: {
-        mode: 'index',
+        mode: 'nearest',
         intersect: false,
       },
     },
     scales: {
       y: {
         beginAtZero: true,
-        grid: { color: 'rgba(0,0,0,0.06)' },
+        grid: {
+          display: false, 
+        },
         ticks: {
           font: { size: 12 },
           color: '#374151',
           padding: 8,
-          stepSize:20,
-          maxTicksLimit:6
+          stepSize: 20,
+          maxTicksLimit: 6,
         },
-        
-
       },
       x: {
         grid: { display: false },
@@ -128,7 +146,7 @@ export default function AmenitiesVsHomeServiceChart() {
   };
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col bg-transparent">
       <div className="flex justify-between items-center mb-3">
         <h3 className="text-sm font-semibold text-gray-800">Amenities vs Home Services</h3>
         <div className="flex gap-1 bg-gray-100 p-1 rounded-md text-xs">

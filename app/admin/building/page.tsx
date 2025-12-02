@@ -1,0 +1,561 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { debounce } from 'lodash';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Building2, Search, Plus, Edit, Trash2 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
+import {
+  listDomainBuildings,
+  addDomainBuilding,
+  editDomainBuilding,
+  removeDomainBuilding,
+  type Building,
+} from '@/redux/actions/domainBuilding';
+import { AppDispatch, RootState } from '@/redux/store';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationPrevious,
+  PaginationNext,
+} from '@/components/ui/pagination';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+const ITEMS_PER_PAGE = 10;
+
+type BuildingType =
+  | 'SOCIETY'
+  | 'HOUSE'
+  | 'APARTMENT'
+  | 'OFFICE'
+  | 'MIXED'
+  | 'VILLA_GROUP'
+  | 'BUILDING';
+
+export default function BuildingsTable() {
+  const dispatch = useDispatch<AppDispatch>();
+
+  const domainBuildingState = useSelector((state: RootState) => state.domainBuilding);
+  const buildings = domainBuildingState?.buildings ?? [];
+  const count = domainBuildingState?.totalCount ?? 0;
+  const loading = domainBuildingState?.loading ?? false;
+  const actionLoading = domainBuildingState?.loading ?? false;
+
+  const currentLang = useSelector((state: RootState) => (state.language.code || 'en') as 'en' | 'ar');
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const [formData, setFormData] = useState({
+    nameEn: '',
+    nameAr: '',
+    type: '' as BuildingType | '',
+    totalArea: '',
+    totalParking: '',
+    addressEn: '',
+    addressAr: '',
+  });
+
+  const activeCount = buildings.filter((b) => b.status === 'ACTIVE').length;
+  const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
+
+  const fetchBuildings = useCallback(
+    (currentPage: number, search?: string) => {
+      dispatch(
+        listDomainBuildings({
+          limit: ITEMS_PER_PAGE,
+          offset: (currentPage - 1) * ITEMS_PER_PAGE,
+          searchKey: search?.trim() || undefined,
+        })
+      );
+    },
+    [dispatch]
+  );
+
+  const debouncedSearch = useCallback(
+    debounce((term: string) => {
+      setPage(1);
+      fetchBuildings(1, term);
+    }, 500),
+    [fetchBuildings]
+  );
+
+  useEffect(() => {
+    if (searchTerm.trim()) {
+      debouncedSearch(searchTerm.trim());
+    } else {
+      setPage(1);
+      fetchBuildings(1);
+    }
+  }, [searchTerm, debouncedSearch, fetchBuildings]);
+
+  useEffect(() => {
+    fetchBuildings(page, searchTerm.trim() || undefined);
+  }, [page, fetchBuildings, searchTerm]);
+
+  const handleOpenAdd = () => {
+    setIsEditMode(false);
+    setEditingId(null);
+    setFormData({
+      nameEn: '',
+      nameAr: '',
+      type: '',
+      totalArea: '',
+      totalParking: '',
+      addressEn: '',
+      addressAr: '',
+    });
+    setErrors({});
+    setOpen(true);
+  };
+
+  const handleOpenEdit = (building: Building) => {
+    setIsEditMode(true);
+    setEditingId(building.id);
+
+    setFormData({
+      nameEn: building.name?.en || '',
+      nameAr: building.name?.ar || '',
+      type: building.type,
+      totalArea: building.totalArea?.toString() ?? '',
+      totalParking: building.totalParking?.toString() ?? '',
+      addressEn: building.address?.en || '',
+      addressAr: building.address?.ar || '',
+    });
+    setErrors({});
+    setOpen(true);
+  };
+
+  const validateForm = (): boolean => {
+    const newErrors: Record<string, string> = {};
+
+    if (!formData.nameEn.trim()) newErrors.nameEn = 'English name is required';
+    if (!formData.type) newErrors.type = 'Building type is required';
+    if (!formData.addressEn.trim()) newErrors.addressEn = 'English address is required';
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  // THIS IS THE CORRECT PATTERN — same as your working BuildingsTab
+  const handleSubmit = async () => {
+    if (!validateForm()) {
+      toast.error('Please fix the errors in the form');
+      return;
+    }
+
+    const payload = {
+      name: {
+        en: formData.nameEn.trim(),
+        ...(formData.nameAr.trim() && { ar: formData.nameAr.trim() }),
+      },
+      type: formData.type as BuildingType,
+      ...(formData.totalArea && { totalArea: Number(formData.totalArea) || undefined }),
+      ...(formData.totalParking && { totalParking: Number(formData.totalParking) || undefined }),
+      address: {
+        en: formData.addressEn.trim(),
+        ...(formData.addressAr.trim() && { ar: formData.addressAr.trim() }),
+      },
+    };
+
+    let result;
+    if (isEditMode && editingId) {
+      result = await dispatch(
+        editDomainBuilding({
+          buildingId: editingId,
+          ...payload,
+        })
+      );
+    } else {
+      result = await dispatch(addDomainBuilding(payload));
+    }
+
+    if (result.meta.requestStatus === 'fulfilled') {
+      toast.success(isEditMode ? 'Building updated!' : 'Building added!');
+      setOpen(false);
+      fetchBuildings(page, searchTerm);
+    } else {
+      toast.error((result.payload as string) || 'Operation failed');
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteId) return;
+
+    const result = await dispatch(removeDomainBuilding({ buildingId: deleteId }));
+
+    if (removeDomainBuilding.fulfilled.match(result)) {
+      toast.success('Building deleted successfully');
+      if (buildings.length === 1 && page > 1) {
+        setPage((p) => p - 1);
+      }
+      fetchBuildings(page, searchTerm);
+    } else {
+      toast.error('Failed to delete building');
+    }
+    setDeleteId(null);
+  };
+
+  const getBuildingName = (building: Building): string => {
+    return currentLang === 'ar' && building.name?.ar
+      ? building.name.ar
+      : building.name?.en || '—';
+  };
+
+  const getAddress = (building: Building): string => {
+    return currentLang === 'ar' && building.address?.ar
+      ? building.address.ar
+      : building.address?.en || '—';
+  };
+
+  return (
+    <div className="space-y-8 p-6">
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Total Buildings</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-24" /> : count}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-indigo-100">
+              <Building2 className="h-8 w-8 text-indigo-700" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Active</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-24" /> : activeCount}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-teal-100">
+              <Building2 className="h-8 w-8 text-teal-700" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Inactive</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-24" /> : count - activeCount}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-orange-100">
+              <Building2 className="h-8 w-8 text-orange-700" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="p-4">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-2xl font-bold">Buildings</CardTitle>
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search buildings..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 w-64"
+                />
+              </div>
+
+              <Dialog open={open} onOpenChange={setOpen}>
+                <DialogTrigger asChild>
+                  <Button onClick={handleOpenAdd} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+                    <Plus className="h-4 w-4" /> Add Building
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle className="text-2xl">
+                      {isEditMode ? 'Edit' : 'Add'} Building
+                    </DialogTitle>
+                    <p className="text-sm text-muted-foreground">
+                      Editing in: <strong>{currentLang === 'ar' ? 'Arabic' : 'English'}</strong> (both supported)
+                    </p>
+                  </DialogHeader>
+
+                  <div className="grid gap-5 py-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>Name (English) *</Label>
+                        <Input
+                          value={formData.nameEn}
+                          onChange={(e) => setFormData((p) => ({ ...p, nameEn: e.target.value }))}
+                          placeholder="e.g. Al Reem Tower"
+                          className={errors.nameEn ? 'border-red-500' : ''}
+                        />
+                        {errors.nameEn && <p className="text-xs text-red-500 mt-1">{errors.nameEn}</p>}
+                      </div>
+                      <div>
+                        <Label>Name (Arabic)</Label>
+                        <Input
+                          value={formData.nameAr}
+                          onChange={(e) => setFormData((p) => ({ ...p, nameAr: e.target.value }))}
+                          placeholder="مثال: برج الريم"
+                          dir={currentLang === 'ar' ? 'rtl' : 'ltr'}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label>Building Type *</Label>
+                      <Select
+                        value={formData.type}
+                        onValueChange={(value) => setFormData((p) => ({ ...p, type: value as BuildingType }))}
+                      >
+                        <SelectTrigger className={errors.type ? 'border-red-500' : ''}>
+                          <SelectValue placeholder="Select type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="SOCIETY">Society</SelectItem>
+                          <SelectItem value="HOUSE">House</SelectItem>
+                          <SelectItem value="APARTMENT">Apartment</SelectItem>
+                          <SelectItem value="OFFICE">Office</SelectItem>
+                          <SelectItem value="MIXED">Mixed</SelectItem>
+                          <SelectItem value="VILLA_GROUP">Villa Group</SelectItem>
+                          <SelectItem value="BUILDING">Building</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {errors.type && <p className="text-xs text-red-500 mt-1">{errors.type}</p>}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>Total Area (sqm)</Label>
+                        <Input
+                          type="number"
+                          value={formData.totalArea}
+                          onChange={(e) => setFormData((p) => ({ ...p, totalArea: e.target.value }))}
+                          placeholder="5000"
+                        />
+                      </div>
+                      <div>
+                        <Label>Total Parking</Label>
+                        <Input
+                          type="number"
+                          value={formData.totalParking}
+                          onChange={(e) => setFormData((p) => ({ ...p, totalParking: e.target.value }))}
+                          placeholder="150"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>Address (English) *</Label>
+                        <Textarea
+                          value={formData.addressEn}
+                          onChange={(e) => setFormData((p) => ({ ...p, addressEn: e.target.value }))}
+                          placeholder="Al Ain, Abu Dhabi, UAE"
+                          className={errors.addressEn ? 'border-red-500' : ''}
+                        />
+                        {errors.addressEn && <p className="text-xs text-red-500 mt-1">{errors.addressEn}</p>}
+                      </div>
+                      <div>
+                        <Label>Address (Arabic)</Label>
+                        <Textarea
+                          value={formData.addressAr}
+                          onChange={(e) => setFormData((p) => ({ ...p, addressAr: e.target.value }))}
+                          placeholder="العين، أبوظبي، الإمارات"
+                          dir="rtl"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <DialogFooter>
+                    <Button onClick={handleSubmit} disabled={actionLoading}>
+                      {actionLoading ? 'Saving...' : isEditMode ? 'Update' : 'Create'}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent>
+          <div className="rounded-md border overflow-hidden">
+            <Table>
+              <TableHeader className="bg-gray-100">
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Address</TableHead>
+                  <TableHead>Area (sqm)</TableHead>
+                  <TableHead>Parking</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-4 w-48" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-64" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-8 w-20 rounded-full" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : buildings.map((building) => (
+                  <TableRow key={building.id} className='[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
+                    <TableCell className="font-medium">{getBuildingName(building)}</TableCell>
+                    <TableCell>{building.type}</TableCell>
+                    <TableCell className="max-w-4 truncate">{getAddress(building)}</TableCell>
+                    <TableCell>{building.totalArea ?? '—'}</TableCell>
+                    <TableCell>{building.totalParking ?? '—'}</TableCell>
+                    <TableCell>
+                      <Badge variant={building.status === 'ACTIVE' ? 'default' : 'secondary'}>
+                        {building.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right space-x-1">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
+                        onClick={() => handleOpenEdit(building)}
+                      >
+                        <Edit className="h-4 w-4 text-white" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="bg-red-600/70 hover:bg-red-700 rounded-xl"
+                        onClick={() => setDeleteId(building.id)}
+                      >
+                        <Trash2 className="h-4 w-4 text-white" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+
+        <div className="px-4 pb-4">
+          <Pagination>
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (page > 1) setPage(page - 1);
+                  }}
+                  className={page === 1 ? 'pointer-events-none opacity-50' : ''}
+                />
+              </PaginationItem>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <PaginationItem key={p}>
+                  <PaginationLink
+                    href="#"
+                    isActive={p === page}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setPage(p);
+                    }}
+                  >
+                    {p}
+                  </PaginationLink>
+                </PaginationItem>
+              ))}
+
+              <PaginationItem>
+                <PaginationNext
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (page < totalPages) setPage(page + 1);
+                  }}
+                  className={page === totalPages ? 'pointer-events-none opacity-50' : ''}
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        </div>
+      </Card>
+
+      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Building?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the building.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

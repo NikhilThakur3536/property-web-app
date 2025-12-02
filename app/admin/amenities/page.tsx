@@ -1,0 +1,559 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { debounce } from 'lodash';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Search, Plus, Edit, Trash2, DollarSign, Users, Building2,CheckCircle2 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
+import {
+  listAmenities,
+  addAmenity,
+  editAmenity,
+  removeAmenity,
+} from '@/redux/actions/domain/amenities';
+import { AppDispatch, RootState } from '@/redux/store';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationPrevious,
+  PaginationNext,
+} from '@/components/ui/pagination';
+
+const ITEMS_PER_PAGE = 10;
+
+export default function AmenitiesTable() {
+  const dispatch = useDispatch<AppDispatch>();
+
+  // Redux state from amenity slice
+  const { amenities, count, loading, error } = useSelector(
+    (state: RootState) => state.amenity || {}
+  );
+
+  const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
+
+  // Local state
+  const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const [formData, setFormData] = useState({
+    propertyId: '', // You may want to make this a select if you have buildings/towers list
+    nameEn: '',
+    nameAr: '',
+    descriptionEn: '',
+    descriptionAr: '',
+    capacity: '',
+    price: '',
+    mediaId: '', // Optional image upload can be added later
+  });
+
+  const activeCount = amenities.filter((a: any) => a.status === 'ACTIVE').length;
+  const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
+
+  // Fetch amenities
+  const fetchAmenities = useCallback(
+    (currentPage: number, search?: string) => {
+      dispatch(
+        listAmenities({
+          limit: ITEMS_PER_PAGE,
+          offset: (currentPage - 1) * ITEMS_PER_PAGE,
+          searchKey: search?.trim() || undefined,
+        })
+      );
+    },
+    [dispatch]
+  );
+
+  // Debounced search
+  const debouncedSearch = useCallback(
+    debounce((term: string) => {
+      setPage(1);
+      fetchAmenities(1, term);
+    }, 500),
+    [fetchAmenities]
+  );
+
+  useEffect(() => {
+    if (searchTerm.trim()) {
+      debouncedSearch(searchTerm.trim());
+    } else {
+      fetchAmenities(page);
+    }
+    return () => debouncedSearch.cancel();
+  }, [page, searchTerm, debouncedSearch, fetchAmenities]);
+
+
+  const handleOpenAdd = () => {
+    setIsEditMode(false);
+    setEditingId(null);
+    setFormData({
+      propertyId: '',
+      nameEn: '',
+      nameAr: '',
+      descriptionEn: '',
+      descriptionAr: '',
+      capacity: '',
+      price: '',
+      mediaId: '',
+    });
+    setErrors({});
+    setOpen(true);
+  };
+
+  const handleOpenEdit = (amenity: any) => {
+    setIsEditMode(true);
+    setEditingId(amenity.id);
+    setFormData({
+      propertyId: amenity.buildingId || '',
+      nameEn: amenity.name?.en || '',
+      nameAr: amenity.name?.ar || '',
+      descriptionEn: amenity.description?.en || '',
+      descriptionAr: amenity.description?.ar || '',
+      capacity: amenity.capacity?.toString() || '',
+      price: amenity.price?.toString() || '',
+      mediaId: amenity.mediaId || '',
+    });
+    setErrors({});
+    setOpen(true);
+  };
+
+  const validateForm = (): boolean => {
+    const newErrors: Record<string, string> = {};
+
+    if (!formData.nameEn.trim()) newErrors.nameEn = 'Name (English) is required';
+    if (!formData.capacity || Number(formData.capacity) <= 0)
+      newErrors.capacity = 'Valid capacity is required';
+    if (!formData.price || Number(formData.price) < 0)
+      newErrors.price = 'Valid price is required';
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async () => {
+    if (!validateForm()) {
+      toast.error('Please fix the errors in the form');
+      return;
+    }
+
+    const payload: any = {
+      propertyId: formData.propertyId || undefined,
+      name: {
+        en: formData.nameEn.trim(),
+        ...(formData.nameAr.trim() && { ar: formData.nameAr.trim() }),
+      },
+      ...(formData.descriptionEn.trim() || formData.descriptionAr.trim()
+        ? {
+            description: {
+              ...(formData.descriptionEn.trim() && { en: formData.descriptionEn.trim() }),
+              ...(formData.descriptionAr.trim() && { ar: formData.descriptionAr.trim() }),
+            },
+          }
+        : {}),
+      capacity: Number(formData.capacity),
+      price: Number(formData.price),
+      ...(formData.mediaId && { mediaId: formData.mediaId }),
+    };
+
+    let result;
+    if (isEditMode && editingId) {
+      result = await dispatch(editAmenity({ amenityId: editingId, ...payload }));
+    } else {
+      result = await dispatch(addAmenity(payload));
+    }
+
+    const isSuccess = addAmenity.fulfilled.match(result) || editAmenity.fulfilled.match(result);
+
+    if (isSuccess) {
+      toast.success(isEditMode ? 'Amenity updated successfully!' : 'Amenity added successfully!');
+      setOpen(false);
+      fetchAmenities(page, searchTerm);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteId) return;
+
+    const result = await dispatch(removeAmenity({ amenityId: deleteId }));
+
+    if (removeAmenity.fulfilled.match(result)) {
+      toast.success('Amenity deleted successfully');
+      if (amenities.length === 1 && page > 1) {
+        setPage((p) => p - 1);
+      } else {
+        fetchAmenities(page, searchTerm);
+      }
+    }
+    setDeleteId(null);
+  };
+
+  const getDisplayName = (amenity: any): string => {
+    return currentLang === 'ar' && amenity.name?.ar
+      ? amenity.name.ar
+      : amenity.name?.en || '—';
+  };
+
+  const getBuildingName = (amenity: any): string =>    {
+    const name = amenity.building?.name || amenity.buildingTower?.name;
+    return currentLang === 'ar' && name?.ar ? name.ar : name?.en || '—';
+  };
+
+  return (
+    <div className="space-y-8 p-6">
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Total Amenities</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-24" /> : count}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-purple-100">
+              <Building2 className="h-8 w-8 text-purple-700" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Active</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-24" /> : activeCount}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-teal-100">
+              <CheckCircle2 className="h-8 w-8 text-teal-700" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Avg Capacity</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-16" /> : 
+                  amenities.length > 0
+                    ? Math.round(
+                        amenities.reduce((acc: number, a: any) => acc + a.capacity, 0) / amenities.length
+                      )
+                    : 0}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-blue-100">
+              <Users className="h-8 w-8 text-blue-700" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Avg Price</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-24" /> : 
+                  amenities.length > 0
+                    ? `SAR ${Math.round(
+                        amenities.reduce((acc: number, a: any) => acc + a.price, 0) / amenities.length
+                      )}`
+                    : 'SAR 0'}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-amber-100">
+              <DollarSign className="h-8 w-8 text-amber-700" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="p-4">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-2xl font-bold">Amenities</CardTitle>
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search amenities..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 w-64"
+                />
+              </div>
+
+              <Dialog open={open} onOpenChange={setOpen}>
+                <DialogTrigger asChild>
+                  <Button onClick={handleOpenAdd} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+                    <Plus className="h-4 w-4" /> Add Amenity
+                  </Button>
+                </DialogTrigger>
+
+                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle className="text-2xl">
+                      {isEditMode ? 'Edit Amenity' : 'Add New Amenity'}
+                    </DialogTitle>
+                  </DialogHeader>
+
+                  <div className="grid gap-5 py-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>Name (English) *</Label>
+                        <Input
+                          value={formData.nameEn}
+                          onChange={(e) => setFormData((p) => ({ ...p, nameEn: e.target.value }))}
+                          placeholder="Swimming Pool"
+                          className={errors.nameEn ? 'border-red-500' : ''}
+                        />
+                        {errors.nameEn && <p className="text-xs text-red-500 mt-1">{errors.nameEn}</p>}
+                      </div>
+                      <div>
+                        <Label>Name (Arabic)</Label>
+                        <Input
+                          value={formData.nameAr}
+                          onChange={(e) => setFormData((p) => ({ ...p, nameAr: e.target.value }))}
+                          placeholder="حمام سباحة"
+                          dir={currentLang === 'ar' ? 'rtl' : 'ltr'}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>Description (English)</Label>
+                        <Textarea
+                          value={formData.descriptionEn}
+                          onChange={(e) => setFormData((p) => ({ ...p, descriptionEn: e.target.value }))}
+                          placeholder="Rooftop infinity pool with city view..."
+                          rows={3}
+                        />
+                      </div>
+                      <div>
+                        <Label>Description (Arabic)</Label>
+                        <Textarea
+                          value={formData.descriptionAr}
+                          onChange={(e) => setFormData((p) => ({ ...p, descriptionAr: e.target.value }))}
+                          placeholder="مسبح إنفينيتي على السطح بإطلالة على المدينة..."
+                          dir={currentLang === 'ar' ? 'rtl' : 'ltr'}
+                          rows={3}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4">
+                      <div>
+                        <Label>Capacity *</Label>
+                        <Input
+                          type="number"
+                          value={formData.capacity}
+                          onChange={(e) => setFormData((p => ({ ...p, capacity: e.target.value })))}
+                          placeholder="50"
+                          className={errors.capacity ? 'border-red-500' : ''}
+                        />
+                        {errors.capacity && <p className="text-xs text-red-500 mt-1">{errors.capacity}</p>}
+                      </div>
+                      <div>
+                        <Label>Price (SAR) *</Label>
+                        <Input
+                          type="number"
+                          value={formData.price}
+                          onChange={(e) => setFormData((p) => ({ ...p, price: e.target.value }))}
+                          placeholder="150"
+                          className={errors.price ? 'border-red-500' : ''}
+                        />
+                        {errors.price && <p className="text-xs text-red-500 mt-1">{errors.price}</p>}
+                      </div>
+                    </div>
+
+                    {/* Optional: Add building/tower selector or media upload here later */}
+                  </div>
+
+                  <DialogFooter>
+                    <Button onClick={handleSubmit} disabled={loading}>
+                      {loading ? 'Saving...' : isEditMode ? 'Update Amenity' : 'Create Amenity'}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent>
+          <div className="rounded-md border overflow-hidden">
+            <Table>
+              <TableHeader className="bg-gray-100">
+                <TableRow>
+                  <TableHead>Amenity</TableHead>
+                  <TableHead>Building/Tower</TableHead>
+                  <TableHead>Capacity</TableHead>
+                  <TableHead>Price</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  Array.from({ length: 6 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-4 w-48" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-8 w-20 rounded-full" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : amenities.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                      No amenities found
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  amenities.map((amenity: any) => (
+                    <TableRow key={amenity.id}>
+                      <TableCell className="font-medium">{getDisplayName(amenity)}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {getBuildingName(amenity)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{amenity.capacity} people</Badge>
+                      </TableCell>
+                      <TableCell>SAR {amenity.price}</TableCell>
+                      <TableCell>
+                        <Badge variant={amenity.status === 'ACTIVE' ? 'default' : 'secondary'}>
+                          {amenity.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right space-x-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
+                          onClick={() => handleOpenEdit(amenity)}
+                        >
+                          <Edit className="h-4 w-4 text-white" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="bg-red-600/70 hover:bg-red-700 rounded-xl"
+                          onClick={() => setDeleteId(amenity.id)}
+                        >
+                          <Trash2 className="h-4 w-4 text-white" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+
+        {/* Pagination */}
+        <div className="px-4 pb-4">
+          <Pagination>
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (page > 1) setPage(page - 1);
+                  }}
+                  className={page === 1 ? 'pointer-events-none opacity-50' : ''}
+                />
+              </PaginationItem>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <PaginationItem key={p}>
+                  <PaginationLink
+                    href="#"
+                    isActive={p === page}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setPage(p);
+                    }}
+                  >
+                    {p}
+                  </PaginationLink>
+                </PaginationItem>
+              ))}
+              <PaginationItem>
+                <PaginationNext
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (page < totalPages) setPage(page + 1);
+                  }}
+                  className={page === totalPages ? 'pointer-events-none opacity-50' : ''}
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        </div>
+      </Card>
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Amenity?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the amenity from the system.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

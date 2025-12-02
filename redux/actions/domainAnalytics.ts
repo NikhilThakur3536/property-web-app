@@ -45,6 +45,7 @@ export interface ListParams {
   domainId?: string;
   offset?: number;
   limit?: number;
+  searchKey?:string
 }
 
 export interface Amenity {

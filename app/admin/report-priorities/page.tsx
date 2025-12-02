@@ -1,0 +1,443 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { debounce } from 'lodash';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Search, Plus, Edit, Trash2, AlertCircle } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
+import {
+  listReportPriorities,
+  addReportPriority,
+  editReportPriority,
+  removeReportPriority,
+} from '@/redux/actions/domain/reportPriority';
+import { AppDispatch, RootState } from '@/redux/store';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationPrevious,
+  PaginationNext,
+} from '@/components/ui/pagination';
+
+const ITEMS_PER_PAGE = 10;
+
+export default function ReportPrioritiesTable() {
+  const dispatch = useDispatch<AppDispatch>(); // Fixed: Correct AppDispatch type
+
+  const { list, loading, error } = useSelector((state: RootState) => state.reportPriority || {});
+  const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
+
+  const priorities = list?.rows || [];
+  const total = list?.count || 0;
+  const totalPages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const [openDialog, setOpenDialog] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  const [formData, setFormData] = useState({
+    nameEn: '',
+    nameAr: '',
+    status: 'ACTIVE' as 'ACTIVE' | 'INACTIVE',
+  });
+
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Fetch priorities
+  const fetchPriorities = useCallback(
+    (currentPage: number, search?: string) => {
+      dispatch(
+        listReportPriorities({
+          limit: ITEMS_PER_PAGE,
+          offset: (currentPage - 1) * ITEMS_PER_PAGE,
+          searchKey: search?.trim() || undefined,
+        })
+      );
+    },
+    [dispatch]
+  );
+
+  const debouncedSearch = useCallback(
+    debounce((term: string) => {
+      setPage(1);
+      fetchPriorities(1, term);
+    }, 500),
+    [fetchPriorities]
+  );
+
+  useEffect(() => {
+    if (searchTerm.trim()) {
+      debouncedSearch(searchTerm.trim());
+    } else {
+      fetchPriorities(page);
+    }
+    return () => debouncedSearch.cancel();
+  }, [page, searchTerm, debouncedSearch, fetchPriorities]);
+
+  // Handle errors
+  useEffect(() => {
+    if (error) {
+      toast.error(error);
+    }
+  }, [error, dispatch]);
+
+  const validateForm = (): boolean => {
+    const newErrors: Record<string, string> = {};
+    if (!formData.nameEn.trim()) newErrors.nameEn = 'English name is required';
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleOpenAdd = () => {
+    setIsEditMode(false);
+    setEditingId(null);
+    setFormData({ nameEn: '', nameAr: '', status: 'ACTIVE' });
+    setErrors({});
+    setOpenDialog(true);
+  };
+
+  const handleOpenEdit = (priority: any) => {
+    setIsEditMode(true);
+    setEditingId(priority.id);
+    setFormData({
+      nameEn: priority.name.en || '',
+      nameAr: priority.name.ar || '',
+      status: priority.status,
+    });
+    setErrors({});
+    setOpenDialog(true);
+  };
+
+  const handleSubmit = async () => {
+    if (!validateForm()) {
+      toast.error('Please fix the errors');
+      return;
+    }
+
+    const payload = {
+      name: {
+        en: formData.nameEn.trim(),
+        ...(formData.nameAr.trim() && { ar: formData.nameAr.trim() }),
+      },
+      status: formData.status,
+    };
+
+    let result;
+    if (isEditMode && editingId) {
+      result = await dispatch(editReportPriority({ reportPriorityId: editingId, ...payload }));
+    } else {
+      result = await dispatch(addReportPriority(payload));
+    }
+
+    const success = isEditMode
+      ? editReportPriority.fulfilled.match(result)
+      : addReportPriority.fulfilled.match(result);
+
+    if (success) {
+      toast.success(isEditMode ? 'Priority updated!' : 'Priority added!');
+      setOpenDialog(false);
+      // No need to refetch — slice already updates optimistically
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteId) return;
+
+    const result = await dispatch(removeReportPriority({ reportPriorityId: deleteId }));
+
+    if (removeReportPriority.fulfilled.match(result)) {
+      toast.success('Priority deleted successfully');
+      if (priorities.length === 1 && page > 1) {
+        setPage(page - 1);
+      }
+    }
+    setDeleteId(null);
+  };
+
+  const getDisplayName = (name: { en: string; ar?: string }): string => {
+    return currentLang === 'ar' && name.ar ? name.ar : name.en;
+  };
+
+  return (
+    <div className="space-y-8 p-6">
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Total Priorities</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-24" /> : total}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-purple-100">
+              <AlertCircle className="h-8 w-8 text-purple-700" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Active</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-20" /> : priorities.filter(p => p.status === 'ACTIVE').length}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-green-100">
+              <Badge className="bg-green-600 text-white">A</Badge>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Inactive</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-20" /> : priorities.filter(p => p.status === 'INACTIVE').length}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-gray-100">
+              <Badge variant="secondary">I</Badge>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="p-4">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-2xl font-bold">Report Priorities</CardTitle>
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search priorities..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 w-64"
+                />
+              </div>
+
+              <Dialog open={openDialog} onOpenChange={setOpenDialog}>
+                <DialogTrigger asChild>
+                  <Button onClick={handleOpenAdd} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+                    <Plus className="h-4 w-4" /> Add Priority
+                  </Button>
+                </DialogTrigger>
+
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle className="text-2xl">
+                      {isEditMode ? 'Edit Priority' : 'Add New Priority'}
+                    </DialogTitle>
+                  </DialogHeader>
+
+                  <div className="grid gap-5 py-4">
+                    <div>
+                      <Label>Name (English) *</Label>
+                      <Input
+                        value={formData.nameEn}
+                        onChange={(e) => setFormData(p => ({ ...p, nameEn: e.target.value }))}
+                        placeholder="High"
+                        className={errors.nameEn ? 'border-red-500' : ''}
+                      />
+                      {errors.nameEn && <p className="text-xs text-red-500 mt-1">{errors.nameEn}</p>}
+                    </div>
+
+                    <div>
+                      <Label>Name (Arabic)</Label>
+                      <Input
+                        value={formData.nameAr}
+                        onChange={(e) => setFormData(p => ({ ...p, nameAr: e.target.value }))}
+                        placeholder="عالية"
+                        dir={currentLang === 'ar' ? 'rtl' : 'ltr'}
+                      />
+                    </div>
+
+                    <div>
+                      <Label>Status</Label>
+                      <select
+                        value={formData.status}
+                        onChange={(e) => setFormData(p => ({ ...p, status: e.target.value as 'ACTIVE' | 'INACTIVE' }))}
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                      >
+                        <option value="ACTIVE">Active</option>
+                        <option value="INACTIVE">Inactive</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setOpenDialog(false)}>
+                      Cancel
+                    </Button>
+                    <Button onClick={handleSubmit} disabled={loading}>
+                      {loading ? 'Saving...' : isEditMode ? 'Update' : 'Create'}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent>
+          <div className="rounded-md border overflow-hidden">
+            <Table>
+              <TableHeader className="bg-gray-100">
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  Array.from({ length: 6 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-4 w-48" /></TableCell>
+                      <TableCell><Skeleton className="h-8 w-20 rounded-full" /></TableCell>
+                      <TableCell className="text-right space-x-2">
+                        <Skeleton className="h-8 w-8 inline-block" />
+                        <Skeleton className="h-8 w-8 inline-block" />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : priorities.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center py-12 text-muted-foreground">
+                      No report priorities found
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  priorities.map((priority) => (
+                    <TableRow key={priority.id}>
+                      <TableCell className="font-medium">
+                        {getDisplayName(priority.name)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={priority.status === 'ACTIVE' ? 'default' : 'secondary'}>
+                          {priority.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right space-x-2">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => handleOpenEdit(priority)}
+                          className="hover:bg-emerald-100"
+                        >
+                          <Edit className="h-4 w-4 text-emerald-600" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => setDeleteId(priority.id)}
+                          className="hover:bg-red-100"
+                        >
+                          <Trash2 className="h-4 w-4 text-red-600" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+
+        {/* Pagination */}
+        <div className="px-4 pb-4">
+          <Pagination>
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious
+                  href="#"
+                  onClick={(e) => { e.preventDefault(); if (page > 1) setPage(page - 1); }}
+                  className={page === 1 ? 'pointer-events-none opacity-50' : ''}
+                />
+              </PaginationItem>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <PaginationItem key={p}>
+                  <PaginationLink
+                    href="#"
+                    isActive={p === page}
+                    onClick={(e) => { e.preventDefault(); setPage(p); }}
+                  >
+                    {p}
+                  </PaginationLink>
+                </PaginationItem>
+              ))}
+
+              <PaginationItem>
+                <PaginationNext
+                  href="#"
+                  onClick={(e) => { e.preventDefault(); if (page < totalPages) setPage(page + 1); }}
+                  className={page === totalPages ? 'pointer-events-none opacity-50' : ''}
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        </div>
+      </Card>
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Report Priority?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This priority will be permanently removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} disabled={loading} className="bg-destructive">
+              {loading ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

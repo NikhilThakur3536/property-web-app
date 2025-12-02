@@ -1,0 +1,113 @@
+"use client"
+
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Card } from "@/components/ui/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { useDispatch, useSelector } from "react-redux"
+import { setRole } from "@/redux/slices/roleSlice"
+import { loginUser } from "@/redux/actions/auth"
+import { AppDispatch, RootState } from "@/redux/store"
+import { useRouter } from "next/navigation"  
+import { toast } from "sonner"
+import { useEffect } from "react"  
+
+export function LoginForm() {
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+
+  const router = useRouter()  // Correct usage
+  const dispatch = useDispatch<AppDispatch>()
+  
+  const role = useSelector((state: RootState) => state.role.role)
+  const { loading, error, success } = useSelector((state: RootState) => state.auth)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!role) {
+      toast.error("Please select a role")
+      return
+    }
+
+    await dispatch(loginUser({ email, password }))
+  }
+
+  useEffect(() => {
+    if (success) {
+      toast.success("Login successful!")
+      router.push("/admin/overview")
+    }
+  }, [success, router])
+
+  useEffect(() => {
+    if (error) {
+      toast.error(error)
+    }
+  }, [error])
+
+  return (
+    <Card className="w-full max-w-md p-8 shadow-2xl border-0">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-foreground mb-2">Welcome</h1>
+        <p className="text-muted-foreground">Sign in to your account</p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="space-y-2">
+          <Label>Email</Label>
+          <Input
+            type="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label>Password</Label>
+          <Input
+            type="password"
+            placeholder="••••••••"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label>Role</Label>
+          <Select
+            value={role}
+            onValueChange={(value) => dispatch(setRole(value as "admin" | "buildingManager" | ""))}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select your role" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="admin">Admin</SelectItem>
+              <SelectItem value="buildingManager">Building Manager</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Button
+          type="submit"
+          disabled={loading}
+          className="w-full h-10 mt-8"
+        >
+          {loading ? "Signing in..." : "Sign In"}
+        </Button>
+      </form>
+    </Card>
+  )
+}
