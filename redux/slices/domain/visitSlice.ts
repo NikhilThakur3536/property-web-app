@@ -54,9 +54,12 @@ const visitSlice = createSlice({
         const updatedVisit = action.payload;
         const index = state.visits.findIndex((v) => v.id === updatedVisit.id);
         if (index !== -1) {
-          state.visits[index] = updatedVisit;
+          state.visits[index] = {
+      ...state.visits[index],
+      ...updatedVisit,
         }
-      })
+      }
+  })
       .addCase(editVisitStatus.rejected, (state, action) => {
         state.actionLoading = false;
         state.error = action.payload || 'Failed to update visit status';

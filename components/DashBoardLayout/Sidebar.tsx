@@ -2,13 +2,14 @@
 
 import { useState } from "react"
 import { usePathname } from "next/navigation"
-import { ChevronDown, Wallet } from "lucide-react"
+import { Building, ChevronDown, User, Wallet } from "lucide-react"
 import Image from "next/image"
 import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -16,7 +17,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarTrigger,
-  SidebarHeader,
+  SidebarHeader
 } from "@/components/ui/sidebar"
 
 import {
@@ -31,8 +32,6 @@ import {
   ShoppingBag,
   Settings,
   Shield,
-  User,
-  Building,
   FileText,
   AlertCircle,
   MessageSquare,
@@ -103,7 +102,7 @@ const menuStructure = [
       { title: "Service Providers", icon: Shield, url: "/admin/service-providers" },
     ],
   },
-  {
+   {
     title: "Payments",
     icon: Wallet,
     url: "/admin/payments",
@@ -137,11 +136,15 @@ const menuStructure = [
 export function AppSidebar() {
   const pathname = usePathname()
 
+  // Auto-open parent menu if any of its sub-items is active
   const getInitialOpenMenus = () => {
     const open: Record<string, boolean> = {}
     menuStructure.forEach((item) => {
-      if (item.items?.some(sub => sub.url === pathname)) {
-        open[item.title] = true
+      if (item.items) {
+        const hasActiveSubItem = item.items.some(sub => sub.url === pathname)
+        if (hasActiveSubItem) {
+          open[item.title] = true
+        }
       }
     })
     return open
@@ -156,8 +159,9 @@ export function AppSidebar() {
     }))
   }
 
-  const isActive = (url: string) => pathname === url
-  const isParentActive = (items?: any[]) => items?.some(sub => isActive(sub.url))
+  // Check if a menu item or any of its sub-items is active
+  const isActive = (url: string | undefined) => pathname === url
+  const isParentActive = (items?: any[]) => items?.some(item => isActive(item.url))
 
   return (
     <Sidebar collapsible="icon" className="w-[250px] bg-white border-r">
@@ -193,6 +197,7 @@ export function AppSidebar() {
                       <>
                         {/* Parent Menu Button */}
                         <SidebarMenuButton
+                          asChild={false}
                           onClick={() => toggleMenu(item.title)}
                           className={`
                             hover:bg-emerald-100 hover:text-emerald-700 cursor-pointer
@@ -212,7 +217,7 @@ export function AppSidebar() {
                           </div>
                         </SidebarMenuButton>
 
-                        {/* Submenu - Icons will NEVER hide on hover */}
+                        {/* Submenu */}
                         <SidebarMenuSub
                           className={`
                             overflow-hidden transition-all duration-300 ease-in-out
@@ -228,16 +233,14 @@ export function AppSidebar() {
                                   <a
                                     href={subItem.url}
                                     className={`
-                                      group/sub flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium
-                                      transition-all duration-200 hover:bg-emerald-100 hover:text-emerald-700
+                                      hover:bg-emerald-100 hover:text-emerald-700 rounded-md transition-colors
                                       ${subActive 
-                                        ? "bg-emerald-100 text-emerald-700 font-semibold" 
+                                        ? "bg-emerald-100 text-emerald-700 font-medium" 
                                         : "text-sidebar-foreground"
                                       }
                                     `}
                                   >
-                                    {/* Icon - Force visible on hover */}
-                                    <subItem.icon className="h-4 w-4 shrink-0 opacity-100 group-hover/sub:opacity-100" />
+                                    <subItem.icon className="mr-2 h-4 w-4" />
                                     <span>{subItem.title}</span>
                                   </a>
                                 </SidebarMenuSubButton>

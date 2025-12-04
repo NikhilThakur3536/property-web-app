@@ -3,6 +3,7 @@ import api from '@/lib/axiosInstance';
 
 export interface Name {
   en: string;
+  ar?:string
 }
 
 export interface Media {
@@ -21,7 +22,7 @@ export interface Media {
 
 export interface Property{
   name:{
-    ar:string;
+    ar?:string;
     en:string;
   }
 }
