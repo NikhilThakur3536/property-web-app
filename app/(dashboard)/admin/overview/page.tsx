@@ -1,4 +1,6 @@
 import MetricCards from "@/components/metricscards";
+import PaymentMetricCards from "@/components/paymentsCard";
+import TowersPerBuildingRadialChart from "@/components/radialChart";
 import AmenitiesVsHomeServiceChart from "@/components/revenuechart";
 
 export default function Overview() {
@@ -14,12 +16,12 @@ export default function Overview() {
         </div>
 
         <div className="col-span-8 row-span-1 border border-gray-200 rounded-xl p-6 overflow-hidden">
-            <AmenitiesVsHomeServiceChart/>
+            <TowersPerBuildingRadialChart/>
         </div>
 
 
         <div className="col-span-4 row-span-1 bg-white border border-gray-200 rounded-xl p-5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <MetricCards />
+          <PaymentMetricCards/>
         </div>
         
       </div>

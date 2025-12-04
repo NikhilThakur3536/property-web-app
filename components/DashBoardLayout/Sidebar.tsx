@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { usePathname } from "next/navigation"
-import { Building, ChevronDown, User, Wallet } from "lucide-react"
+import { Building, ChevronDown, Megaphone, User, Wallet } from "lucide-react"
 import Image from "next/image"
 import {
   Sidebar,
@@ -51,6 +51,11 @@ const menuStructure = [
     title: "Building Manager",
     icon: User,
     url: "/admin/building-manager",
+  },
+  {
+    title: "Advertisement",
+    icon: Megaphone,
+    url: "/admin/advertisements",
   },
   {
     title: "Building Mappings",
@@ -159,7 +164,6 @@ export function AppSidebar() {
     }))
   }
 
-  // Check if a menu item or any of its sub-items is active
   const isActive = (url: string | undefined) => pathname === url
   const isParentActive = (items?: any[]) => items?.some(item => isActive(item.url))
 
@@ -240,7 +244,7 @@ export function AppSidebar() {
                                       }
                                     `}
                                   >
-                                    <subItem.icon className="mr-2 h-4 w-4" />
+                                    <subItem.icon className="mr-2 h-4 w-4 " color="black" />
                                     <span>{subItem.title}</span>
                                   </a>
                                 </SidebarMenuSubButton>
