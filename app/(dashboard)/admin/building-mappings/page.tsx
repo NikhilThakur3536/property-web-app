@@ -96,7 +96,7 @@ export default function BuildingManagerMappingsTable() {
   const activeCount = mappings.filter((m: any) => m.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
 
-  // Fetch mappings
+
   const fetchMappings = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
@@ -110,11 +110,6 @@ export default function BuildingManagerMappingsTable() {
     [dispatch]
   );
 
-  useEffect(() => {
-    dispatch(listDomainBuildings({ limit: 500, offset: 0 }));
-    dispatch(listBuildingManagers({ limit: 500, offset: 0 })); 
-  }, [dispatch]);
-
   const debouncedSearch = useCallback(
     debounce((term: string) => {
       setPage(1);
@@ -124,18 +119,24 @@ export default function BuildingManagerMappingsTable() {
   );
 
   useEffect(() => {
-    setPage(1);
-    fetchMappings(1, searchTerm);
-  }, [searchTerm, fetchMappings]);
+    const trimmed = searchTerm.trim();
+    if (trimmed) {
+      debouncedSearch(trimmed);
+    } else {
+      setPage(1);
+      fetchMappings(1); 
+    }
+  }, [searchTerm, debouncedSearch, fetchMappings]);
 
   useEffect(() => {
-    if (searchTerm.trim()) {
-      debouncedSearch(searchTerm.trim());
-    } else {
-      fetchMappings(page);
-    }
-    return () => debouncedSearch.cancel();
-  }, [page, searchTerm, debouncedSearch, fetchMappings]);
+    fetchMappings(page, searchTerm.trim() || undefined);
+  }, [page, fetchMappings]);
+
+  useEffect(() => {
+    dispatch(listDomainBuildings({ limit: 500, offset: 0 }));
+    dispatch(listBuildingManagers({ limit: 500, offset: 0 })); 
+  }, [dispatch]);
+
 
   useEffect(() => {
     if (error) {

@@ -190,10 +190,10 @@ export default function LandlordsTable() {
       dispatch(
         listLandlords({
           limit: ITEMS_PER_PAGE,
-          offset: (currentPage - 1) * ITEMS_PER_PAGE, 
+          offset: (currentPage - 1) * ITEMS_PER_PAGE,
           searchKey: search?.trim() || undefined,
-          buildingId: filterBuildingId ,
-          buildingTowerId: filterTowerId ,
+          buildingId: filterBuildingId || undefined,
+          buildingTowerId: filterTowerId || undefined,
         })
       );
     },
@@ -207,6 +207,25 @@ export default function LandlordsTable() {
     }, 500),
     [fetchLandlords]
   );
+
+  useEffect(() => {
+    const trimmed = searchTerm.trim();
+    if (trimmed) {
+      debouncedSearch(trimmed);
+    } else {
+      setPage(1);
+      fetchLandlords(1);
+    }
+  }, [searchTerm, debouncedSearch, fetchLandlords]);
+
+  useEffect(() => {
+    fetchLandlords(page, searchTerm.trim() || undefined);
+  }, [page, fetchLandlords]);
+
+  useEffect(() => {
+    setPage(1);
+    fetchLandlords(1, searchTerm.trim() || undefined);
+  }, [filterBuildingId, filterTowerId]);
 
   useEffect(() => {
     dispatch(listDomainBuildings({ limit: 200, offset: 0 }));
