@@ -130,15 +130,12 @@ export default function BuildingsTable() {
   useEffect(() => {
     if (searchTerm.trim()) {
       debouncedSearch(searchTerm.trim());
-    } else {
-      setPage(1);
-      fetchBuildings(1);
     }
-  }, [searchTerm, debouncedSearch, fetchBuildings]);
+  }, [searchTerm, debouncedSearch]);
 
-  useEffect(() => {
-    fetchBuildings(page, searchTerm.trim() || undefined);
-  }, [page, fetchBuildings, searchTerm]);
+  // useEffect(() => {
+  //   fetchBuildings(page, searchTerm.trim() || undefined);
+  // }, [page, fetchBuildings, searchTerm]);
 
   const handleOpenAdd = () => {
     setIsEditMode(false);

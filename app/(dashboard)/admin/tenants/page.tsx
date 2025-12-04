@@ -228,11 +228,6 @@ export default function TenantsTable() {
   );
 
   useEffect(() => {
-    setPage(1);
-    fetchTenants(1, searchTerm);
-  }, [filterBuildingId, filterTowerId, searchTerm]);
-
-  useEffect(() => {
     if (searchTerm.trim()) {
       debouncedSearch(searchTerm.trim());
     } else {

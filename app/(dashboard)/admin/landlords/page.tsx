@@ -212,20 +212,9 @@ export default function LandlordsTable() {
     const trimmed = searchTerm.trim();
     if (trimmed) {
       debouncedSearch(trimmed);
-    } else {
-      setPage(1);
-      fetchLandlords(1);
     }
   }, [searchTerm, debouncedSearch, fetchLandlords]);
 
-  useEffect(() => {
-    fetchLandlords(page, searchTerm.trim() || undefined);
-  }, [page, fetchLandlords]);
-
-  useEffect(() => {
-    setPage(1);
-    fetchLandlords(1, searchTerm.trim() || undefined);
-  }, [filterBuildingId, filterTowerId]);
 
   useEffect(() => {
     dispatch(listDomainBuildings({ limit: 200, offset: 0 }));
@@ -254,10 +243,10 @@ export default function LandlordsTable() {
     return () => debouncedSearch.cancel();
   }, [page, searchTerm, debouncedSearch, fetchLandlords]);
 
-  useEffect(() => {
-    setPage(1);
-    fetchLandlords(1, searchTerm);
-  }, [filterBuildingId, filterTowerId, fetchLandlords, searchTerm]);
+  // useEffect(() => {
+  //   setPage(1);
+  //   fetchLandlords(1, searchTerm);
+  // }, [filterBuildingId, filterTowerId, fetchLandlords, searchTerm]);
 
   useEffect(() => {
     if (error) {
