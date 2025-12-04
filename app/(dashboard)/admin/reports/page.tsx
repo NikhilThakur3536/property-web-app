@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
+import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import {
   Table,
@@ -12,18 +13,23 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
+import { Popover,PopoverTrigger,PopoverContent } from '@/components/ui/popover';
+import { fetchReport } from '@/redux/actions/domain/reportDownload';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, AlertTriangle, Clock, CheckCircle2, XCircle } from 'lucide-react';
+import { Search, Download, Calendar, AlertTriangle, Clock, CheckCircle2, XCircle } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
   DialogFooter,
+  DialogDescription
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -50,12 +56,31 @@ type ReportStatus = 'PENDING' | 'IN PROGRESS' | 'COMPLETED' | 'CANCELLED';
 export default function ReportsTable() {
   const dispatch = useDispatch<AppDispatch>();
 
-  // Fixed: Proper selector destructuring
   const { reports, total, loading, error } = useSelector((state: RootState) => state.report);
 
   const currentLang = useSelector(
     (state: RootState) => (state.language?.code || 'en') as 'en' | 'ar'
   );
+
+  const { loadingReport: loadingReport } = useSelector(
+    (state: RootState) => state.reportDownload || {}
+  );
+
+  const [reportFilters, setReportFilters] = useState({
+    fromDate: '',
+    toDate: '',
+    propertyId: '',
+    buildingId: '',
+    homeServiceId: '',
+    userId: '',
+    serviceProviderId: '',
+    bookingStatus: 'ALL',
+    homeServiceProductId: '',
+    isCsv: false,
+  });
+
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+
 
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
@@ -65,13 +90,11 @@ export default function ReportsTable() {
 
   const totalPages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
 
-  // Stats
   const pendingCount = reports.filter(r => r.reportStatus === 'PENDING').length;
   const inProgressCount = reports.filter(r => r.reportStatus === 'IN PROGRESS').length;
   const completedCount = reports.filter(r => r.reportStatus === 'COMPLETED').length;
   const cancelledCount = reports.filter(r => r.reportStatus === 'CANCELLED').length;
 
-  // Fetch reports
   const fetchReports = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
@@ -85,6 +108,18 @@ export default function ReportsTable() {
     [dispatch]
   );
 
+  useEffect(() => {
+    const to = new Date();
+    const from = new Date();
+    from.setDate(to.getDate() - 30);
+
+    setReportFilters((prev) => ({
+      ...prev,
+      fromDate: format(from, 'yyyy-MM-dd'),
+      toDate: format(to, 'yyyy-MM-dd'),
+    }));
+  }, []);
+
   const debouncedSearch = useCallback(
     debounce((term: string) => {
       setPage(1);
@@ -92,6 +127,34 @@ export default function ReportsTable() {
     }, 500),
     [fetchReports]
   );
+
+  const handleDownloadReport = async () => {
+      const params: any = {
+        fromDate: reportFilters.fromDate || undefined,
+        toDate: reportFilters.toDate || undefined,
+        isCsv: reportFilters.isCsv,
+        propertyId: reportFilters.propertyId || undefined,
+        buildingId: reportFilters.buildingId || undefined,
+        homeServiceId: reportFilters.homeServiceId || undefined,
+        userId: reportFilters.userId || undefined,
+        serviceProviderId: reportFilters.serviceProviderId || undefined,
+        bookingStatus: reportFilters.bookingStatus === 'ALL' ? undefined : reportFilters.bookingStatus,
+        homeServiceProductId: reportFilters.homeServiceProductId || undefined,
+      };
+  
+      const result = await dispatch(fetchReport(params));
+  
+      if (fetchReport.fulfilled.match(result)) {
+        toast.success('Home service booking report downloaded successfully');
+        setReportDialogOpen(false);
+      } else {
+        const errorMessage =
+          typeof result.payload === 'string'
+            ? result.payload
+            : (result.payload as any)?.message || 'Failed to download report';
+        toast.error(errorMessage);
+      }
+    };
 
   useEffect(() => {
     if (searchTerm.trim()) {
@@ -102,7 +165,6 @@ export default function ReportsTable() {
     return () => debouncedSearch.cancel();
   }, [page, searchTerm, debouncedSearch, fetchReports]);
 
-  // Error toast + clear error
   useEffect(() => {
     if (error) {
       toast.error(error);
@@ -168,7 +230,6 @@ export default function ReportsTable() {
 
   return (
     <div className="space-y-8 p-6">
-      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
@@ -231,16 +292,194 @@ export default function ReportsTable() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-2xl font-bold">Community Reports</CardTitle>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search reports..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 w-64"
-              />
-            </div>
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search reports..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 w-64"
+                />
+              </div>
+              <Dialog open={reportDialogOpen} onOpenChange={setReportDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="gap-2 whitespace-nowrap">
+                    <Download className="h-4 w-4" />
+                    Download Report
+                  </Button>
+                </DialogTrigger>
+
+                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle>Download Home Service Booking Report</DialogTitle>
+                        <DialogDescription>
+                          Apply filters to generate a customized report. All fields are optional.
+                        </DialogDescription>
+                      </DialogHeader>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 py-4">
+                        {/* From Date */}
+                        <div className="space-y-2">
+                          <Label>Date From</Label>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant="outline"
+                                className={cn(
+                                  "w-full justify-start text-left font-normal",
+                                  !reportFilters.fromDate && "text-muted-foreground"
+                                )}
+                              >
+                                <Calendar className="mr-2 h-4 w-4" />
+                                {reportFilters.fromDate ? format(new Date(reportFilters.fromDate), 'PPP') : 'Pick date'}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <CalendarComponent
+                                mode="single"
+                                selected={reportFilters.fromDate ? new Date(reportFilters.fromDate) : undefined}
+                                onSelect={(date: any) =>
+                                  setReportFilters((prev) => ({
+                                    ...prev,
+                                    fromDate: date ? format(date, 'yyyy-MM-dd') : '',
+                                  }))
+                                }
+                              />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label>Date To</Label>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant="outline"
+                                className={cn(
+                                  "w-full justify-start text-left font-normal",
+                                  !reportFilters.toDate && "text-muted-foreground"
+                                )}
+                              >
+                                <Calendar className="mr-2 h-4 w-4" />
+                                {reportFilters.toDate ? format(new Date(reportFilters.toDate), 'PPP') : 'Pick date'}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <CalendarComponent
+                                mode="single"
+                                selected={reportFilters.toDate ? new Date(reportFilters.toDate) : undefined}
+                                onSelect={(date: any) =>
+                                  setReportFilters((prev) => ({
+                                    ...prev,
+                                    toDate: date ? format(date, 'yyyy-MM-dd') : '',
+                                  }))
+                                }
+                              />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label>Booking Status</Label>
+                          <Select
+                            value={reportFilters.bookingStatus}
+                            onValueChange={(value) =>
+                              setReportFilters((prev) => ({ ...prev, bookingStatus: value }))
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="All statuses" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="ALL">All Statuses</SelectItem>
+                              <SelectItem value="PENDING">Pending</SelectItem>
+                              <SelectItem value="CONFIRMED">Confirmed</SelectItem>
+                              <SelectItem value="COMPLETED">Completed</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label>Property</Label>
+                          <Select
+                            value={reportFilters.propertyId}
+                            onValueChange={(value) =>
+                              setReportFilters((prev) => ({ ...prev, propertyId: value }))
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="All properties" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">All Properties</SelectItem>
+                              <SelectItem value="1c78a46e-0184-4345-9bc8-3c56d17149fd">Palm Jumeirah Tower</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label>Building</Label>
+                          <Select
+                            value={reportFilters.buildingId}
+                            onValueChange={(value) =>
+                              setReportFilters((prev) => ({ ...prev, buildingId: value }))
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="All buildings" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">All Buildings</SelectItem>
+                              <SelectItem value="1c78a46e-0184-4345-9bc8-3c56d17149fd">Tower A</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label>Export Format</Label>
+                          <Select
+                            value={reportFilters.isCsv ? 'csv' : 'pdf'}
+                            onValueChange={(v) => setReportFilters(prev => ({ ...prev, isCsv: v === 'csv' }))}
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="pdf">PDF</SelectItem>
+                              <SelectItem value="csv">CSV</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      <DialogFooter className="gap-3">
+                        <Button variant="outline" onClick={() => setReportDialogOpen(false)}>
+                          Cancel
+                        </Button>
+                        <Button
+                          onClick={handleDownloadReport}
+                          disabled={loadingReport}
+                          className="gap-2"
+                        >
+                          {loadingReport ? (
+                            <>
+                              <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                              Downloading...
+                            </>
+                          ) : (
+                            <>
+                              <Download className="h-4 w-4" />
+                              Download Report
+                            </>
+                          )}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+              </Dialog>
+            </div>  
           </div>
+
         </CardHeader>
 
         <CardContent>
@@ -320,7 +559,6 @@ export default function ReportsTable() {
           </div>
         </CardContent>
 
-        {/* Pagination */}
         <div className="px-4 pb-4">
           <Pagination>
             <PaginationContent>
@@ -356,7 +594,6 @@ export default function ReportsTable() {
         </div>
       </Card>
 
-      {/* Status Update Dialog */}
       <Dialog open={openStatusDialog} onOpenChange={setOpenStatusDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

@@ -9,7 +9,7 @@ export enum HomeServiceStatus {
 }
 
 export interface Details{
-  name:{
+  title:{
     ar:string;
     en:string;
   }
@@ -74,7 +74,7 @@ export const listHomeServiceBookings = createAsyncThunk<
 >('booking/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<BookingListResponse>>(
-      'domain/home/service/booking/list',
+      'domain/homeService/booking/list',
       params
     );
 
@@ -97,7 +97,7 @@ export const editHomeServiceBooking = createAsyncThunk<
 >('booking/edit', async (payload, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<BookingEditResponse>>(
-      'domain/home/service/booking/edit',
+      'domain/homeService/booking/edit',
       payload
     );
 

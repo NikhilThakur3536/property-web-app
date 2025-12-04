@@ -1,14 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronDown, User } from "lucide-react"
+import { usePathname } from "next/navigation"
+import { ChevronDown, Wallet } from "lucide-react"
 import Image from "next/image"
 import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -16,7 +16,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarTrigger,
-  SidebarHeader
+  SidebarHeader,
 } from "@/components/ui/sidebar"
 
 import {
@@ -31,6 +31,8 @@ import {
   ShoppingBag,
   Settings,
   Shield,
+  User,
+  Building,
   FileText,
   AlertCircle,
   MessageSquare,
@@ -50,6 +52,11 @@ const menuStructure = [
     title: "Building Manager",
     icon: User,
     url: "/admin/building-manager",
+  },
+  {
+    title: "Building Mappings",
+    icon: Building,
+    url: "/admin/building-mappings",
   },
   {
     title: "Residents",
@@ -97,6 +104,11 @@ const menuStructure = [
     ],
   },
   {
+    title: "Payments",
+    icon: Wallet,
+    url: "/admin/payments",
+  },
+  {
     title: "Reports",
     icon: FileText,
     items: [
@@ -123,7 +135,19 @@ const menuStructure = [
 ]
 
 export function AppSidebar() {
-  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({})
+  const pathname = usePathname()
+
+  const getInitialOpenMenus = () => {
+    const open: Record<string, boolean> = {}
+    menuStructure.forEach((item) => {
+      if (item.items?.some(sub => sub.url === pathname)) {
+        open[item.title] = true
+      }
+    })
+    return open
+  }
+
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>(getInitialOpenMenus)
 
   const toggleMenu = (title: string) => {
     setOpenMenus(prev => ({
@@ -132,60 +156,54 @@ export function AppSidebar() {
     }))
   }
 
-  return (
-    <Sidebar collapsible="icon" className=" w-[250px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden bg-white">
-      <SidebarHeader className="w-full p-3 bg-grey-300 border-b ">
-        <div className="
-          flex items-center gap-3 w-full 
-          group-data-[state=collapsed]:justify-center
-          group-data-[state=collapsed]:flex-col
-        ">
+  const isActive = (url: string) => pathname === url
+  const isParentActive = (items?: any[]) => items?.some(sub => isActive(sub.url))
 
-          {/* Logo ALWAYS visible */}
-          <div className="w-10 h-10 rounded-full bg-black p-2 border-2 border-white 
-              flex items-center justify-center overflow-hidden shrink-0 group-data-[state=collapsed]:hidden">
+  return (
+    <Sidebar collapsible="icon" className="w-[250px] bg-white border-r">
+      <SidebarHeader className="p-3 border-b bg-gray-50">
+        <div className="flex items-center gap-3 w-full group-data-[state=collapsed]:justify-center">
+          <div className="w-10 h-10 rounded-full bg-black p-2 border-2 border-white flex items-center justify-center overflow-hidden shrink-0">
             <Image src="/almaha.png" width={40} height={40} alt="logo" />
           </div>
 
-          {/* Text HIDDEN when collapsed */}
-          <div className="
-              flex flex-col gap-[0.1rem] items-start justify-center transform -translate-y-1
-              group-data-[state=collapsed]:hidden
-            ">
+          <div className="flex flex-col gap-[0.1rem] items-start justify-center transform -translate-y-1 group-data-[state=collapsed]:hidden">
             <span className="text-lg font-semibold">Al Maha</span>
-            <span className="text-[.6rem]">Domain DashBoard</span>
+            <span className="text-[.6rem] text-muted-foreground">Domain Dashboard</span>
           </div>
 
-          {/* Trigger moves to center when collapsed */}
-          <div className="ml-auto group-data-[state=collapsed]:ml-0">
+          <div className="ml-auto">
             <SidebarTrigger />
           </div>
-
         </div>
       </SidebarHeader>
-      <SidebarContent className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden bg-white">
+
+      <SidebarContent className="bg-white">
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
               {menuStructure.map((item) => {
                 const hasSubmenu = Array.isArray(item.items)
+                const parentActive = isParentActive(item.items)
+                const itemActive = isActive(item.url)
 
                 return (
                   <SidebarMenuItem key={item.title}>
                     {hasSubmenu ? (
                       <>
-                        {/* Parent Button */}
-                        <SidebarMenuButton asChild={false} className="hover:bg-[#1DB286]">
-                          <div
-                            onClick={() => toggleMenu(item.title)}
-                            className="flex w-full items-center justify-between cursor-pointer "
-                          >
-                            <div className="flex items-center">
-                              <item.icon className="mr-2 h-4 w-4" />
-                              <span className="">{item.title}</span>
+                        {/* Parent Menu Button */}
+                        <SidebarMenuButton
+                          onClick={() => toggleMenu(item.title)}
+                          className={`
+                            hover:bg-emerald-100 hover:text-emerald-700 cursor-pointer
+                            ${parentActive ? "bg-emerald-50 text-emerald-700 font-medium" : ""}
+                          `}
+                        >
+                          <div className="flex w-full items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <item.icon className="h-4 w-4" />
+                              <span>{item.title}</span>
                             </div>
-
-                            {/* Chevron */}
                             <ChevronDown
                               className={`h-4 w-4 transition-transform duration-200 ${
                                 openMenus[item.title] ? "rotate-180" : ""
@@ -194,30 +212,50 @@ export function AppSidebar() {
                           </div>
                         </SidebarMenuButton>
 
-                        {/* Submenu */}
+                        {/* Submenu - Icons will NEVER hide on hover */}
                         <SidebarMenuSub
-                          className={`overflow-hidden transition-all duration-300 ${
-                            openMenus[item.title]
-                              ? "max-h-96 opacity-100"
-                              : "max-h-0 opacity-0"
-                          }`}
+                          className={`
+                            overflow-hidden transition-all duration-300 ease-in-out
+                            ${openMenus[item.title] ? "max-h-96 opacity-100" : "max-h-0 opacity-0"}
+                          `}
                         >
-                          {item.items?.map((subItem) => (
-                            <SidebarMenuSubItem key={subItem.title} className="text-sidebar-foreground">
-                              <SidebarMenuSubButton asChild >
-                                <a href={subItem.url} className="hover:text-white hover:stroke-white">
-                                  <subItem.icon className="mr-2 h-4 w-4 stroke-sidebar-foreground "/>
-                                  <span>{subItem.title}</span>
-                                </a>
-                              </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                          ))}
+                          {item.items?.map((subItem) => {
+                            const subActive = isActive(subItem.url)
+
+                            return (
+                              <SidebarMenuSubItem key={subItem.title}>
+                                <SidebarMenuSubButton asChild>
+                                  <a
+                                    href={subItem.url}
+                                    className={`
+                                      group/sub flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium
+                                      transition-all duration-200 hover:bg-emerald-100 hover:text-emerald-700
+                                      ${subActive 
+                                        ? "bg-emerald-100 text-emerald-700 font-semibold" 
+                                        : "text-sidebar-foreground"
+                                      }
+                                    `}
+                                  >
+                                    {/* Icon - Force visible on hover */}
+                                    <subItem.icon className="h-4 w-4 shrink-0 opacity-100 group-hover/sub:opacity-100" />
+                                    <span>{subItem.title}</span>
+                                  </a>
+                                </SidebarMenuSubButton>
+                              </SidebarMenuSubItem>
+                            )
+                          })}
                         </SidebarMenuSub>
                       </>
                     ) : (
-                      // Normal Single Item
+                      /* Single Menu Item */
                       <SidebarMenuButton asChild>
-                        <a href={item.url}>
+                        <a
+                          href={item.url}
+                          className={`
+                            hover:bg-emerald-100 hover:text-emerald-700 transition-colors
+                            ${itemActive ? "bg-emerald-100 text-emerald-700 font-medium" : ""}
+                          `}
+                        >
                           <item.icon className="mr-2 h-4 w-4" />
                           <span>{item.title}</span>
                         </a>

@@ -4,6 +4,12 @@ import api from '@/lib/axiosInstance';
 export interface AmenityBooking {
   id: string;
   amenityId: string;
+  amenity:{
+    name:{
+      ar?:string,
+      en?:string
+    }
+  }
   amenityDate: string;
   propertyId: string;
   guests: number;

@@ -17,16 +17,31 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, Calendar, Clock, CheckCircle2, Users } from 'lucide-react';
+import { Search, Calendar, Clock, CheckCircle2, Users, Download } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogTrigger,
+  DialogDescription,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from '@/components/ui/popover';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
   listHomeServiceBookings,
@@ -34,6 +49,7 @@ import {
   HomeServiceStatus,
   type BookingRow,
 } from '@/redux/actions/domain/serviceBookings';
+import { fetchHomeServiceBookingReport } from '@/redux/actions/domain/reportDownload';
 import { AppDispatch, RootState } from '@/redux/store';
 import {
   Pagination,
@@ -43,6 +59,11 @@ import {
   PaginationPrevious,
   PaginationNext,
 } from '@/components/ui/pagination';
+import { listDomainBuildings } from '@/redux/actions/domainBuilding';
+import { listProperties } from '@/redux/actions/domain/property';
+import { listServiceProviders } from '@/redux/actions/domain/serviceProvider';
+import { listHomeServices } from '@/redux/actions/domain/homeService';
+import { listHomeServiceProducts } from '@/redux/actions/domain/serviceProducts';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -58,9 +79,27 @@ export default function HomeServiceBookingsTable() {
     editedBooking,
   } = useSelector((state: RootState) => state.booking || {});
 
+  const { loadingVisit: loadingReport } = useSelector(
+    (state: RootState) => state.reportDownload || {}
+  );
+
   const currentLang = useSelector(
     (state: RootState) => (state.language?.code || 'en') as 'en' | 'ar'
   );
+
+  const { buildings, loading: buildingsLoading } = useSelector(
+    (state: RootState) => state.domainBuilding || { buildings: [] }
+  );
+
+  const { properties, loading: propLoading } = useSelector(
+    (state: RootState) => state.property 
+  );
+
+  const { list:homeServiceList, loading, error, addSuccess, editSuccess, removeSuccess } = useSelector(
+    (state: RootState) => state.homeService || {}
+  );
+
+  const serviceProvider = useSelector((state:RootState)=>state.serviceProvider)
 
   const bookings: BookingRow[] = list?.rows || [];
   const count = list?.count || 0;
@@ -72,12 +111,45 @@ export default function HomeServiceBookingsTable() {
   const [selectedBooking, setSelectedBooking] = useState<BookingRow | null>(null);
   const [newStatus, setNewStatus] = useState<HomeServiceStatus>(HomeServiceStatus.PENDING);
 
-  // Stats
+  const [reportFilters, setReportFilters] = useState({
+    fromDate: '',
+    toDate: '',
+    propertyId: '',
+    buildingId: '',
+    homeServiceId: '',
+    userId: '',
+    serviceProviderId: '',
+    bookingStatus: 'ALL',
+    homeServiceProductId: '',
+    isCsv: false,
+  });
+
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+
+  useEffect(() => {
+    const to = new Date();
+    const from = new Date();
+    from.setDate(to.getDate() - 30);
+
+    setReportFilters((prev) => ({
+      ...prev,
+      fromDate: format(from, 'yyyy-MM-dd'),
+      toDate: format(to, 'yyyy-MM-dd'),
+    }));
+  }, []);
+
+  useEffect(()=>{
+    if(reportDialogOpen){
+      dispatch(listDomainBuildings({limit:20,offset:0}))
+      dispatch(listProperties({limit:20,offset:0}))
+      dispatch(listHomeServices({limit:20,offset:0}))
+    }
+  },[reportDialogOpen])
+
   const pendingCount = bookings.filter(b => b.homeServiceStatus === HomeServiceStatus.PENDING).length;
   const confirmedCount = bookings.filter(b => b.homeServiceStatus === HomeServiceStatus.CONFIRMED).length;
   const completedCount = bookings.filter(b => b.homeServiceStatus === HomeServiceStatus.COMPLETED).length;
 
-  // Fetch bookings
   const fetchBookings = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
@@ -108,7 +180,6 @@ export default function HomeServiceBookingsTable() {
     return () => debouncedSearch.cancel();
   }, [page, searchTerm, debouncedSearch, fetchBookings]);
 
-  // Error & success toasts
   useEffect(() => {
     if (errorList) toast.error(errorList);
     if (errorEdit) {
@@ -117,7 +188,7 @@ export default function HomeServiceBookingsTable() {
     if (editedBooking) {
       toast.success(`Booking status updated to ${editedBooking.homeServiceStatus}`);
     }
-  }, [errorList, errorEdit, editedBooking, dispatch]);
+  }, [errorList, errorEdit, editedBooking]);
 
   const openStatusModal = (booking: BookingRow) => {
     setSelectedBooking(booking);
@@ -138,6 +209,34 @@ export default function HomeServiceBookingsTable() {
     if (editHomeServiceBooking.fulfilled.match(result)) {
       setOpenStatusDialog(false);
       setSelectedBooking(null);
+    }
+  };
+
+  const handleDownloadReport = async () => {
+    const params: any = {
+      fromDate: reportFilters.fromDate || undefined,
+      toDate: reportFilters.toDate || undefined,
+      isCsv: reportFilters.isCsv,
+      propertyId: reportFilters.propertyId || undefined,
+      buildingId: reportFilters.buildingId || undefined,
+      homeServiceId: reportFilters.homeServiceId || undefined,
+      userId: reportFilters.userId || undefined,
+      serviceProviderId: reportFilters.serviceProviderId || undefined,
+      bookingStatus: reportFilters.bookingStatus === 'ALL' ? undefined : reportFilters.bookingStatus,
+      homeServiceProductId: reportFilters.homeServiceProductId || undefined,
+    };
+
+    const result = await dispatch(fetchHomeServiceBookingReport(params));
+
+    if (fetchHomeServiceBookingReport.fulfilled.match(result)) {
+      toast.success('Home service booking report downloaded successfully');
+      setReportDialogOpen(false);
+    } else {
+      const errorMessage =
+        typeof result.payload === 'string'
+          ? result.payload
+          : (result.payload as any)?.message || 'Failed to download report';
+      toast.error(errorMessage);
     }
   };
 
@@ -168,7 +267,6 @@ export default function HomeServiceBookingsTable() {
 
   return (
     <div className="space-y-8 p-6">
-      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
@@ -229,16 +327,209 @@ export default function HomeServiceBookingsTable() {
 
       <Card className="p-4">
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <CardTitle className="text-2xl font-bold">Home Service Bookings</CardTitle>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search bookings..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 w-64"
-              />
+
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search bookings..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 w-64"
+                />
+              </div>
+
+              <Dialog open={reportDialogOpen} onOpenChange={setReportDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="gap-2 whitespace-nowrap">
+                    <Download className="h-4 w-4" />
+                    Download Report
+                  </Button>
+                </DialogTrigger>
+
+                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>Download Home Service Booking Report</DialogTitle>
+                    <DialogDescription>
+                      Apply filters to generate a customized report. All fields are optional.
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 py-4">
+                    {/* From Date */}
+                    <div className="space-y-2">
+                      <Label>Date From</Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className={cn(
+                              "w-full justify-start text-left font-normal",
+                              !reportFilters.fromDate && "text-muted-foreground"
+                            )}
+                          >
+                            <Calendar className="mr-2 h-4 w-4" />
+                            {reportFilters.fromDate ? format(new Date(reportFilters.fromDate), 'PPP') : 'Pick date'}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <CalendarComponent
+                            mode="single"
+                            selected={reportFilters.fromDate ? new Date(reportFilters.fromDate) : undefined}
+                            onSelect={(date: any) =>
+                              setReportFilters((prev) => ({
+                                ...prev,
+                                fromDate: date ? format(date, 'yyyy-MM-dd') : '',
+                              }))
+                            }
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Date To</Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className={cn(
+                              "w-full justify-start text-left font-normal",
+                              !reportFilters.toDate && "text-muted-foreground"
+                            )}
+                          >
+                            <Calendar className="mr-2 h-4 w-4" />
+                            {reportFilters.toDate ? format(new Date(reportFilters.toDate), 'PPP') : 'Pick date'}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <CalendarComponent
+                            mode="single"
+                            selected={reportFilters.toDate ? new Date(reportFilters.toDate) : undefined}
+                            onSelect={(date: any) =>
+                              setReportFilters((prev) => ({
+                                ...prev,
+                                toDate: date ? format(date, 'yyyy-MM-dd') : '',
+                              }))
+                            }
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Booking Status</Label>
+                      <Select
+                        value={reportFilters.bookingStatus}
+                        onValueChange={(value) =>
+                          setReportFilters((prev) => ({ ...prev, bookingStatus: value }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All statuses" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ALL">All Statuses</SelectItem>
+                          <SelectItem value="PENDING">Pending</SelectItem>
+                          <SelectItem value="CONFIRMED">Confirmed</SelectItem>
+                          <SelectItem value="COMPLETED">Completed</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Property</Label>
+                      <Select
+                        value={reportFilters.propertyId}
+                        onValueChange={(value) =>
+                          setReportFilters((prev) => ({ ...prev, propertyId: value }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All properties" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {properties?.map((p)=>(<SelectItem value={p.id} key={p.id}>{p?.name?.[currentLang]}</SelectItem>))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Building</Label>
+                      <Select
+                        value={reportFilters.buildingId}
+                        onValueChange={(value) =>
+                          setReportFilters((prev) => ({ ...prev, buildingId: value }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All buildings" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {buildings?.map((b)=>(<SelectItem value={b.id} key={b.id}>{b?.name?.[currentLang]}</SelectItem>))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Home Service</Label>
+                      <Select
+                        value={reportFilters.homeServiceId}
+                        onValueChange={(value) =>
+                          setReportFilters((prev) => ({ ...prev, homeServiceId: value }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All Services" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {homeServiceList?.rows?.map((h)=>(<SelectItem value={h.id} key={h.id}>{h?.title?.[currentLang]}</SelectItem>))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Export Format</Label>
+                      <Select
+                        value={reportFilters.isCsv ? 'csv' : 'pdf'}
+                        onValueChange={(v) => setReportFilters(prev => ({ ...prev, isCsv: v === 'csv' }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="pdf">PDF</SelectItem>
+                          <SelectItem value="csv">CSV</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <DialogFooter className="gap-3">
+                    <Button variant="outline" onClick={() => setReportDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleDownloadReport}
+                      disabled={loadingReport}
+                      className="gap-2"
+                    >
+                      {loadingReport ? (
+                        <>
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                          Downloading...
+                        </>
+                      ) : (
+                        <>
+                          <Download className="h-4 w-4" />
+                          Download Report
+                        </>
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </div>
           </div>
         </CardHeader>
@@ -280,7 +571,7 @@ export default function HomeServiceBookingsTable() {
                   bookings.map((booking) => (
                     <TableRow key={booking.id}>
                       <TableCell className="font-medium">
-                        <div>{formatDate(booking.bookingDate)}</div>
+                        <div>{formatDate(booking.createdAt)}</div>
                         <div className="text-xs text-muted-foreground">
                           Booked: {format(new Date(booking.createdAt), 'dd MMM yyyy')}
                         </div>
@@ -292,7 +583,7 @@ export default function HomeServiceBookingsTable() {
                         {getName(booking.homeService.title)}
                       </TableCell>
                       <TableCell>
-                        {getName(booking.homeServiceProduct.name)}
+                        {getName(booking.homeServiceProduct?.title)}
                       </TableCell>
                       <TableCell>{getStatusBadge(booking.homeServiceStatus)}</TableCell>
                       <TableCell>
@@ -318,7 +609,6 @@ export default function HomeServiceBookingsTable() {
           </div>
         </CardContent>
 
-        {/* Pagination */}
         <div className="px-4 pb-4">
           <Pagination>
             <PaginationContent>
@@ -354,7 +644,6 @@ export default function HomeServiceBookingsTable() {
         </div>
       </Card>
 
-      {/* Status Update Dialog */}
       <Dialog open={openStatusDialog} onOpenChange={setOpenStatusDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -364,7 +653,7 @@ export default function HomeServiceBookingsTable() {
             <div className="text-sm text-muted-foreground space-y-1">
               <div><strong>Customer:</strong> {selectedBooking && `${getName(selectedBooking.user.firstName)} ${getName(selectedBooking.user.lastName)}`}</div>
               <div><strong>Service:</strong> {selectedBooking && getName(selectedBooking.homeService.title)}</div>
-              <div><strong>Product:</strong> {selectedBooking && getName(selectedBooking.homeServiceProduct.name)}</div>
+              <div><strong>Product:</strong> {selectedBooking && getName(selectedBooking?.homeServiceProduct?.title )}</div>
               <div><strong>Date:</strong> {selectedBooking && formatDate(selectedBooking.bookingDate)}</div>
             </div>
 

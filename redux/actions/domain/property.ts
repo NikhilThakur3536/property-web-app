@@ -160,6 +160,7 @@ export const addProperty = createAsyncThunk<
     floor: number;
     noOfAdults: number;
     ownerId: string;
+    unit:string;
     isHandedOver: boolean;
     tenantId?: string;
     buildingId: string;

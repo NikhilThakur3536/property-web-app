@@ -51,13 +51,20 @@ export interface ApiResponse<T> {
 
 export const listTenants = createAsyncThunk<
   TenantListResponse,
-  { limit?: number; offset?: number,searchKey?: string },
+  { limit?: number; offset?: number,searchKey?: string, buildingId?:string, buildingTowerId?:string },
   { rejectValue: string }
 >('tenant/list', async (params, { rejectWithValue }) => {
+  const param: Record<string, any> = {
+      ...(params.limit !== undefined && { limit: params.limit }),
+      ...(params.offset !== undefined && { offset: params.offset }),
+      ...(params.searchKey?.trim() && { searchKey: params.searchKey.trim() }),
+      ...(params.buildingId?.trim() && { buildingId: params.buildingId.trim() }),
+      ...(params.buildingTowerId?.trim() && { buildingTowerId: params.buildingTowerId.trim() }),
+    };
   try {
     const response = await api.post<ApiResponse<TenantListResponse>>(
       'domain/tenant/list',
-      params
+      param
     );
     if (!response.data.success || !response.data.data) {
       return rejectWithValue(response.data.message || 'Failed to fetch tenants');
@@ -156,7 +163,7 @@ export const connectPropertyToTenant = createAsyncThunk<
     );
     return response.data.message;
   } catch (error: any) {
-    return rejectWithValue(error.response?.data?.message || error.message || 'Network error');
+    return rejectWithValue(error.response?.data?.error || error.message || 'Network error');
   }
 });
 

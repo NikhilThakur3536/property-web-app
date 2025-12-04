@@ -52,13 +52,20 @@ export interface ApiResponse<T> {
 // List Landlords
 export const listLandlords = createAsyncThunk<
   LandlordListResponse,
-  { limit?: number; offset?: number,searchKey?: string },
+  { limit?: number; offset?: number,searchKey?: string, buildingId?:string, buildingTowerId?:string },
   { rejectValue: string }
 >('landlord/list', async (params, { rejectWithValue }) => {
+  const param: Record<string, any> = {
+      ...(params.limit !== undefined && { limit: params.limit }),
+      ...(params.offset !== undefined && { offset: params.offset }),
+      ...(params.searchKey?.trim() && { searchKey: params.searchKey.trim() }),
+      ...(params.buildingId?.trim() && { buildingId: params.buildingId.trim() }),
+      ...(params.buildingTowerId?.trim() && { buildingTowerId: params.buildingTowerId.trim() }),
+    };
   try {
     const response = await api.post<ApiResponse<LandlordListResponse>>(
       'domain/landlord/list',
-      params
+      param
     );
     
     if (!response.data.success || !response.data.data) {

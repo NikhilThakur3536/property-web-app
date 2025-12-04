@@ -27,6 +27,11 @@ import reportReducer from './slices/domain/reportsSlice'
 import reportPriorityReducer from './slices/domain/reportPrioritySlice'
 import reportCategoryReducer from './slices/domain/reportCategoriesSlice'
 import communityWallReducer from './slices/domain/communitySlice'
+import notificationReducer from './slices/domain/notificationSlice'
+import reportDownloadReducer from './slices/domain/reportDownloadSlice'
+import buildingManagerMappingReducer from './slices/domain/buildingManagerMappingSlice'
+import mediaReducer from './slices/domain/mediaSlice'
+import paymentReducer from './slices/domain/paymentSlice'
 
 export const store = configureStore({
     reducer:{
@@ -56,7 +61,12 @@ export const store = configureStore({
         report:reportReducer,
         reportPriority:reportPriorityReducer,
         reportCategory:reportCategoryReducer,
-        communityWall:communityWallReducer
+        communityWall:communityWallReducer,
+        notification:notificationReducer,
+        reportDownload:reportDownloadReducer,
+        buildingManagerMapping:buildingManagerMappingReducer,
+        media:mediaReducer,
+        payment:paymentReducer
     }
 })
 

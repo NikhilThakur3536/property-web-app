@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Tooltip,TooltipContent,TooltipProvider,TooltipTrigger } from '@/components/ui/tooltip';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -205,7 +206,8 @@ export default function BuildingsTable() {
     };
 
     let result;
-    if (isEditMode && editingId) {
+    try{
+      if (isEditMode && editingId) {
       result = await dispatch(
         editDomainBuilding({
           buildingId: editingId,
@@ -215,13 +217,11 @@ export default function BuildingsTable() {
     } else {
       result = await dispatch(addDomainBuilding(payload));
     }
-
-    if (result.meta.requestStatus === 'fulfilled') {
-      toast.success(isEditMode ? 'Building updated!' : 'Building added!');
+     toast.success(isEditMode ? 'Building updated!' : 'Building added!');
       setOpen(false);
       fetchBuildings(page, searchTerm);
-    } else {
-      toast.error((result.payload as string) || 'Operation failed');
+    } catch (err:any){
+      toast.error(err||"Operation Failed")
     }
   };
 
@@ -463,7 +463,21 @@ export default function BuildingsTable() {
                   <TableRow key={building.id} className='[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
                     <TableCell className="font-medium">{getBuildingName(building)}</TableCell>
                     <TableCell>{building.type}</TableCell>
-                    <TableCell className="max-w-4 truncate">{getAddress(building)}</TableCell>
+                    <TableCell className="max-w-4 truncate"> 
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="block truncate cursor-help">
+                              {getAddress(building)}
+                            </span>
+                          </TooltipTrigger>
+
+                          <TooltipContent className="max-w-xs break-words p-2">
+                            {getAddress(building)}
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </TableCell>
                     <TableCell>{building.totalArea ?? '—'}</TableCell>
                     <TableCell>{building.totalParking ?? '—'}</TableCell>
                     <TableCell>

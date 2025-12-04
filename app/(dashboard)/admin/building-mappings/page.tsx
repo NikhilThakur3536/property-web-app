@@ -11,15 +11,19 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { format } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, Plus, Edit, Trash2, Home,X, Eye, Image as ImageIcon } from 'lucide-react';
+import { Search, Plus, Edit, Trash2, UserCheck } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
   DialogTrigger,
 } from '@/components/ui/dialog';
 import {
@@ -32,13 +36,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import {
-  listProperties,
-  addProperty,
-  editProperty,
-  removeProperty,
-} from '@/redux/actions/domain/property';
+  listBuildingManagerMappings,
+  addBuildingManagerMapping,
+  editBuildingManagerMapping,
+  removeBuildingManagerMapping,
+} from '@/redux/actions/domain/buildingMapping';
+import { listDomainBuildings } from '@/redux/actions/domainBuilding';
+import { listBuildingManagers } from '@/redux/actions/buildingManager';
 import { AppDispatch, RootState } from '@/redux/store';
 import {
   Pagination,
@@ -48,25 +55,30 @@ import {
   PaginationPrevious,
   PaginationNext,
 } from '@/components/ui/pagination';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 const ITEMS_PER_PAGE = 10;
 
-export default function PropertiesTable() {
+export default function BuildingManagerMappingsTable() {
   const dispatch = useDispatch<AppDispatch>();
 
-  const {
-    properties,
-    totalCount,
-    loading,
-    adding,
-    editing,
-    removing,
-    error,
-    addError,
-    editError,
-    removeError,
-    removeSuccess,
-  } = useSelector((state: RootState) => state.property || {});
+  const { mappings = [], totalCount = 0, loading, error, actionLoading } = useSelector(
+    (state: RootState) => state.buildingManagerMapping || {}
+  );
+
+  const { buildings = [], loading: buildingsLoading } = useSelector(
+    (state: RootState) => state.domainBuilding || {}
+  );
+
+  const { buildingManagers, count, loading:managerLoading, actionLoading:managerActionLoading } = useSelector(
+    (state: RootState) => state.buildingManager
+  );
 
   const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
 
@@ -76,30 +88,19 @@ export default function PropertiesTable() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-
-  // Image preview modal
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
-
   const [formData, setFormData] = useState({
-    nameEn: '',
-    nameAr: '',
-    locationEn: '',
-    locationAr: '',
-    area: '',
-    bedrooms: '',
-    floor: '',
-    noOfAdults: '',
+    userId: '',
     buildingId: '',
-    buildingTowerId: '',
   });
 
+  const activeCount = mappings.filter((m: any) => m.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
 
-  // Fetch properties
-  const fetchProperties = useCallback(
+  // Fetch mappings
+  const fetchMappings = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
-        listProperties({
+        listBuildingManagerMappings({
           limit: ITEMS_PER_PAGE,
           offset: (currentPage - 1) * ITEMS_PER_PAGE,
           searchKey: search?.trim() || undefined,
@@ -109,126 +110,124 @@ export default function PropertiesTable() {
     [dispatch]
   );
 
+  useEffect(() => {
+    dispatch(listDomainBuildings({ limit: 500, offset: 0 }));
+    dispatch(listBuildingManagers({ limit: 500, offset: 0 })); 
+  }, [dispatch]);
+
   const debouncedSearch = useCallback(
     debounce((term: string) => {
       setPage(1);
-      fetchProperties(1, term);
+      fetchMappings(1, term);
     }, 500),
-    [fetchProperties]
+    [fetchMappings]
   );
+
+  useEffect(() => {
+    setPage(1);
+    fetchMappings(1, searchTerm);
+  }, [searchTerm, fetchMappings]);
 
   useEffect(() => {
     if (searchTerm.trim()) {
       debouncedSearch(searchTerm.trim());
     } else {
-      fetchProperties(page);
+      fetchMappings(page);
     }
     return () => debouncedSearch.cancel();
-  }, [page, searchTerm, debouncedSearch, fetchProperties]);
+  }, [page, searchTerm, debouncedSearch, fetchMappings]);
 
-  // Toast notifications
   useEffect(() => {
-    if (error) toast.error(error);
-    if (addError) toast.error(addError);
-    if (editError) toast.error(editError);
-    if (removeError) toast.error(removeError);
-    if (removeSuccess) toast.success('Property deleted successfully');
-  }, [error, addError, editError, removeError, removeSuccess]);
+    if (error) {
+      toast.error(error);
+    }
+  }, [error]);
 
   const handleOpenAdd = () => {
     setIsEditMode(false);
     setEditingId(null);
-    setFormData({
-      nameEn: '',
-      nameAr: '',
-      locationEn: '',
-      locationAr: '',
-      area: '',
-      bedrooms: '',
-      floor: '',
-      noOfAdults: '',
-      buildingId: '',
-      buildingTowerId: '',
-    });
+    setFormData({ userId: '', buildingId: '' });
     setOpen(true);
   };
 
-  const handleOpenEdit = (property: any) => {
+  const handleOpenEdit = (mapping: any) => {
     setIsEditMode(true);
-    setEditingId(property.id);
+    setEditingId(mapping.id);
     setFormData({
-      nameEn: property.name?.en || '',
-      nameAr: property.name?.ar || '',
-      locationEn: property.location?.en || '',
-      locationAr: property.location?.ar || '',
-      area: property.area?.toString() || '',
-      bedrooms: property.bedrooms?.toString() || '',
-      floor: property.floor?.toString() || '',
-      noOfAdults: property.noOfAdults?.toString() || '',
-      buildingId: property.buildingId || '',
-      buildingTowerId: property.buildingTowerId || '',
+      userId: mapping.userId,
+      buildingId: mapping.buildingId,
     });
     setOpen(true);
   };
 
   const handleSubmit = async () => {
-    const payload: any = {
-      name: { en: formData.nameEn.trim() },
-      location: { en: formData.locationEn.trim() },
-      area: parseInt(formData.area) || 0,
-      bedrooms: parseInt(formData.bedrooms) || 0,
-      floor: parseInt(formData.floor) || 0,
-      noOfAdults: parseInt(formData.noOfAdults) || 0,
-      buildingId: formData.buildingId,
-      buildingTowerId: formData.buildingTowerId || undefined,
-      isHandedOver: false,
-      ownerId: 'temp-owner-id',
-    };
-
-    if (formData.nameAr.trim()) payload.name.ar = formData.nameAr.trim();
-    if (formData.locationAr.trim()) payload.location.ar = formData.locationAr.trim();
+    if (!formData.userId || !formData.buildingId) {
+      toast.error('Please select both a manager and a building');
+      return;
+    }
 
     let result;
     if (isEditMode && editingId) {
-      result = await dispatch(editProperty({ propertyId: editingId, ...payload }));
+      result = await dispatch(
+        editBuildingManagerMapping({
+          buildingManagerMappingId: editingId,
+          userId: formData.userId,
+          buildingId: formData.buildingId,
+        })
+      );
     } else {
-      result = await dispatch(addProperty(payload));
+      result = await dispatch(
+        addBuildingManagerMapping({
+          userId: formData.userId,
+          buildingId: formData.buildingId,
+        })
+      );
     }
 
-    if (addProperty.fulfilled.match(result) || editProperty.fulfilled.match(result)) {
-      toast.success(isEditMode ? 'Property updated successfully!' : 'Property added successfully!');
+    if (
+      addBuildingManagerMapping.fulfilled.match(result) ||
+      editBuildingManagerMapping.fulfilled.match(result)
+    ) {
+      toast.success(isEditMode ? 'Mapping updated successfully!' : 'Mapping added successfully!');
       setOpen(false);
-      fetchProperties(page, searchTerm);
+      fetchMappings(page, searchTerm);
+    } else {
+      toast.error((result.payload as string) || 'Operation failed');
     }
   };
 
   const handleDelete = async () => {
     if (!deleteId) return;
-    const result = await dispatch(removeProperty({ propertyId: deleteId }));
-    if (removeProperty.fulfilled.match(result)) {
-      if (properties.length === 1 && page > 1) setPage(p => p - 1);
-      else fetchProperties(page, searchTerm);
+
+    const result = await dispatch(
+      removeBuildingManagerMapping({ buildingManagerMappingId: deleteId })
+    );
+
+    if (removeBuildingManagerMapping.fulfilled.match(result)) {
+      toast.success('Mapping removed successfully');
+      if (mappings.length === 1 && page > 1) {
+        setPage((p) => p - 1);
+      } else {
+        fetchMappings(page, searchTerm);
+      }
+    } else {
+      toast.error((result.payload as string) || 'Failed to remove mapping');
     }
     setDeleteId(null);
   };
 
-  const getPropertyName = (property: any) => {
-    return currentLang === 'ar' && property.name?.ar
-      ? property.name.ar
-      : property.name?.en || '—';
+  const getManagerName = (mapping: any) => {
+    const user = mapping.user;
+    if (!user) return '—';
+    const first = currentLang === 'ar' && user.firstName?.ar ? user.firstName.ar : user.firstName?.en || '';
+    const last = currentLang === 'ar' && user.lastName?.ar ? user.lastName.ar : user.lastName?.en || '';
+    return `${first} ${last}`.trim() || user.email;
   };
 
-  const getBuildingName = (building: any) => {
-    return currentLang === 'ar' && building?.name?.ar
-      ? building.name.ar
-      : building?.name?.en || '—';
-  };
-
-  const getOwnerName = (owner: any) => {
-    if (!owner) return '—';
-    const first = currentLang === 'ar' && owner.firstName?.ar ? owner.firstName.ar : owner.firstName?.en || '';
-    const last = currentLang === 'ar' && owner.lastName?.ar ? owner.lastName.ar : owner.lastName?.en || '';
-    return `${first} ${last}`.trim() || '—';
+  const getBuildingName = (mapping: any) => {
+    const building = mapping.building;
+    if (!building) return '—';
+    return building.name?.[currentLang] || building.name?.en || 'Unnamed Building';
   };
 
   return (
@@ -238,13 +237,13 @@ export default function PropertiesTable() {
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
-              <span className="text-sm text-muted-foreground">Total Properties</span>
+              <span className="text-sm text-muted-foreground">Total Mappings</span>
               <span className="text-4xl font-bold">
                 {loading ? <Skeleton className="h-10 w-24" /> : totalCount}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-blue-100">
-              <Home className="h-8 w-8 text-blue-700" />
+              <UserCheck className="h-8 w-8 text-blue-700" />
             </div>
           </CardContent>
         </Card>
@@ -252,13 +251,13 @@ export default function PropertiesTable() {
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
-              <span className="text-sm text-muted-foreground">Occupied</span>
+              <span className="text-sm text-muted-foreground">Active</span>
               <span className="text-4xl font-bold">
-                {loading ? <Skeleton className="h-10 w-24" /> : properties.filter(p => p.isHandedOver).length}
+                {loading ? <Skeleton className="h-10 w-24" /> : activeCount}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-teal-100">
-              <Home className="h-8 w-8 text-teal-700" />
+              <UserCheck className="h-8 w-8 text-teal-700" />
             </div>
           </CardContent>
         </Card>
@@ -266,13 +265,13 @@ export default function PropertiesTable() {
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
-              <span className="text-sm text-muted-foreground">Vacant</span>
+              <span className="text-sm text-muted-foreground">Inactive</span>
               <span className="text-4xl font-bold">
-                {loading ? <Skeleton className="h-10 w-24" /> : properties.filter(p => !p.isHandedOver).length}
+                {loading ? <Skeleton className="h-10 w-24" /> : totalCount - activeCount}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-orange-100">
-              <Home className="h-8 w-8 text-orange-700" />
+              <UserCheck className="h-8 w-8 text-orange-700" />
             </div>
           </CardContent>
         </Card>
@@ -281,12 +280,12 @@ export default function PropertiesTable() {
       <Card className="p-4">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl font-bold">Properties</CardTitle>
+            <CardTitle className="text-2xl font-bold">Building Manager Mappings</CardTitle>
             <div className="flex items-center gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search properties..."
+                  placeholder="Search mappings..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10 w-64"
@@ -296,14 +295,64 @@ export default function PropertiesTable() {
               <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger asChild>
                   <Button onClick={handleOpenAdd} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
-                    <Plus className="h-4 w-4" /> Add Property
+                    <Plus className="h-4 w-4" /> Add Mapping
                   </Button>
                 </DialogTrigger>
 
-                {/* Add/Edit Form - unchanged */}
-                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-                  {/* ... your full form from before ... */}
-                  {/* (kept exactly the same) */}
+                <DialogContent className="max-w-lg">
+                  <DialogHeader>
+                    <DialogTitle className="text-2xl">
+                      {isEditMode ? 'Edit Mapping' : 'Add New Mapping'}
+                    </DialogTitle>
+                  </DialogHeader>
+
+                  <div className="grid gap-6 py-4">
+                    <div className="space-y-2">
+                      <Label>Building Manager *</Label>
+                      <Select
+                        value={formData.userId}
+                        onValueChange={(value) => setFormData((p) => ({ ...p, userId: value }))}
+                        disabled={managerLoading}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder={managerLoading ? 'Loading managers...' : 'Select a manager'} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {buildingManagers.map((user: any) => (
+                            <SelectItem key={user.id} value={user.id}>
+                              {getManagerName({ user })}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Building *</Label>
+                      <Select
+                        value={formData.buildingId}
+                        onValueChange={(value) => setFormData((p) => ({ ...p, buildingId: value }))}
+                        disabled={buildingsLoading}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder={buildingsLoading ? 'Loading buildings...' : 'Select a building'} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {buildings.map((building: any) => (
+                            <SelectItem key={building.id} value={building.id}>
+                              {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <DialogFooter>
+                    <Button onClick={handleSubmit} disabled={actionLoading}>
+                      {actionLoading ? 'Saving...' : isEditMode ? 'Update Mapping' : 'Create Mapping'}
+                    </Button>
+                  </DialogFooter>
                 </DialogContent>
               </Dialog>
             </div>
@@ -315,12 +364,10 @@ export default function PropertiesTable() {
             <Table>
               <TableHeader className="bg-gray-100">
                 <TableRow>
-                  <TableHead>Name</TableHead>
+                  <TableHead>Manager</TableHead>
                   <TableHead>Building</TableHead>
-                  <TableHead>Location</TableHead>
-                  <TableHead>Owner</TableHead>
-                  <TableHead>Bedrooms</TableHead>
-                  <TableHead>Occupancy</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -328,57 +375,36 @@ export default function PropertiesTable() {
                 {loading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
-                      <TableCell><Skeleton className="h-16 w-16 rounded-lg" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-48" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-40" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-40" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-36" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                       <TableCell><Skeleton className="h-8 w-20 rounded-full" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-8 w-32 ml-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
                     </TableRow>
                   ))
-                ) : properties.length === 0 ? (
+                ) : mappings.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
-                      No properties found
+                    <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
+                      No mappings found
                     </TableCell>
                   </TableRow>
                 ) : (
-                  properties.map((property: any) => (
-                    <TableRow key={property.id}>
-                      <TableCell className="font-medium">{getPropertyName(property)}</TableCell>
-                      <TableCell>{getBuildingName(property.building)}</TableCell>
-                      <TableCell className='text-ellipsis truncate'>
-                        {currentLang === 'ar' && property.location?.ar
-                          ? property.location.ar
-                          : property.location?.en || '—'}
-                      </TableCell>
-                      <TableCell>{getOwnerName(property.owner)}</TableCell>
-                      <TableCell>{property.bedrooms || '—'}</TableCell>
+                  mappings.map((mapping: any) => (
+                    <TableRow key={mapping.id}>
+                      <TableCell className="font-medium">{getManagerName(mapping)}</TableCell>
+                      <TableCell>{getBuildingName(mapping)}</TableCell>
+                      <TableCell>{mapping.user?.email || '—'}</TableCell>
                       <TableCell>
-                        <Badge variant={property.isHandedOver ? 'default' : 'secondary'}>
-                          {property.isHandedOver ? 'Occupied' : 'Vacant'}
+                        <Badge variant={mapping.status === 'ACTIVE' ? 'default' : 'secondary'}>
+                          {mapping.status}
                         </Badge>
                       </TableCell>
-
-                      {/* Actions with Eye Icon */}
                       <TableCell className="text-right space-x-1">
-                        {property.media?.url && (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="bg-blue-600 hover:bg-blue-700 rounded-xl"
-                            onClick={() => setPreviewImage(property.media.url)}
-                          >
-                            <Eye className="h-4 w-4 text-white" />
-                          </Button>
-                        )}
                         <Button
                           size="icon"
                           variant="ghost"
                           className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
-                          onClick={() => handleOpenEdit(property)}
+                          onClick={() => handleOpenEdit(mapping)}
                         >
                           <Edit className="h-4 w-4 text-white" />
                         </Button>
@@ -386,7 +412,7 @@ export default function PropertiesTable() {
                           size="icon"
                           variant="ghost"
                           className="bg-red-600/70 hover:bg-red-700 rounded-xl"
-                          onClick={() => setDeleteId(property.id)}
+                          onClick={() => setDeleteId(mapping.id)}
                         >
                           <Trash2 className="h-4 w-4 text-white" />
                         </Button>
@@ -433,42 +459,19 @@ export default function PropertiesTable() {
         </div>
       </Card>
 
-      {/* Image Preview Modal */}
-      <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
-        <DialogContent className="max-w-4xl p-0 overflow-hidden bg-black/90">
-          <div className="relative">
-            <Button
-              size="icon"
-              variant="ghost"
-              className="absolute right-4 top-4 z-10 bg-black/50 hover:bg-black/70"
-              onClick={() => setPreviewImage(null)}
-            >
-              <X className="h-5 w-5 text-white" />
-            </Button>
-            {previewImage && (
-              <img
-                src={previewImage}
-                alt="Property"
-                className="w-full h-auto max-h-[85vh] object-contain"
-              />
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Property?</AlertDialogTitle>
+            <AlertDialogTitle>Remove Mapping?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the property and all associated data.
+              This will detach the manager from the building. The user and building will remain intact.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive" disabled={removing}>
-              {removing ? 'Deleting...' : 'Delete'}
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
+              Remove
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

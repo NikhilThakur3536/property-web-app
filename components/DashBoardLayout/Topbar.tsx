@@ -2,31 +2,70 @@
 
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { Globe, User } from "lucide-react";
+import { Globe, User, Bell, CheckCircle } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import type { RootState, AppDispatch } from "@/redux/store";
 import { setLanguage } from "@/redux/slices/languageSlice";
-import { getProfile } from "@/redux/slices/domainAuthProfile"; 
+import { getProfile } from "@/redux/slices/domainAuthProfile";
+import { listNotifications, markNotificationsAsRead } from "@/redux/slices/domain/notificationSlice";
+import { toast } from "sonner";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
+import { formatDistanceToNow } from "date-fns";
+
 export default function Topbar() {
   const pathname = usePathname();
   const title = pathname.split("/").filter(Boolean).pop()?.replace(/-/g, " ") || "Dashboard";
 
   const dispatch = useDispatch<AppDispatch>();
   const lang = useSelector((state: RootState) => state.language.code);
-  const { profile, loading } = useSelector((state: RootState) => state.domainAuthProfile);
+  const { profile, loading: profileLoading } = useSelector((state: RootState) => state.domainAuthProfile);
+  const { list: notifications, total, loading: notifLoading } = useSelector(
+    (state: RootState) => state.notification || { list: [], total: 0 }
+  );
 
-  const [open, setOpen] = useState(false);
+  const [openLang, setOpenLang] = useState(false);
+  const [openNotif, setOpenNotif] = useState(false);
 
-  // Fetch profile on mount
   useEffect(() => {
-    if (!profile && !loading) {
+    if (!profile && !profileLoading) {
       dispatch(getProfile());
     }
-  }, [dispatch, profile, loading]);
+  }, [dispatch, profile, profileLoading]);
+
+  useEffect(() => {
+    dispatch(listNotifications({ limit: 50, offset: 0 }));
+  }, [dispatch]);
+
+  const unreadCount = notifications.filter(n => !n.isRead).length;
+  const recentNotifications = notifications.slice(0, 8); // Show latest 8
 
   const displayName = profile?.name || "Loading...";
   const displayEmail = profile?.email || "";
   const avatarUrl = profile?.media?.url;
+
+  const handleMarkAllAsRead = async () => {
+    const unreadIds = notifications.filter(n => !n.isRead).map(n => n.id);
+    if (unreadIds.length === 0) return;
+
+    const result = await dispatch(markNotificationsAsRead({ notificationIds: unreadIds }));
+    if (markNotificationsAsRead.fulfilled.match(result)) {
+      toast.success("All notifications marked as read");
+    }
+  };
+
+  const getTimeAgo = (date: string) => {
+    try {
+      return formatDistanceToNow(new Date(date), { addSuffix: true });
+    } catch {
+      return "Just now";
+    }
+  };
 
   return (
     <div className="w-full px-4 bg-white">
@@ -36,27 +75,26 @@ export default function Topbar() {
 
         <div className="flex items-center gap-6">
 
-          {/* Language Switcher */}
           <div className="relative">
             <button
-              onClick={() => setOpen(!open)}
-              className="flex items-center gap-1 border rounded-md px-2 py-1 bg-white hover:bg-gray-50"
+              onClick={() => setOpenLang(!openLang)}
+              className="flex items-center gap-1 border rounded-md px-2 py-1 bg-white hover:bg-gray-50 transition"
             >
               <Globe className="w-4 h-4" />
-              <span className="text-sm font-medium">{lang}</span>
+              <span className="text-sm font-medium">{lang.toUpperCase()}</span>
             </button>
 
-            {open && (
-              <div className="absolute right-0 mt-2 w-28 bg-white border rounded-md shadow-md z-20">
+            {openLang && (
+              <div className="absolute right-0 mt-2 w-36 bg-white border rounded-md shadow-lg z-50">
                 <button
-                  className="w-full text-left px-3 py-2 hover:bg-gray-100"
-                  onClick={() => { dispatch(setLanguage("en")); setOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 hover:bg-gray-100 text-sm"
+                  onClick={() => { dispatch(setLanguage("en")); setOpenLang(false); }}
                 >
                   English (EN)
                 </button>
                 <button
-                  className="w-full text-left px-3 py-2 hover:bg-gray-100"
-                  onClick={() => { dispatch(setLanguage("ar")); setOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 hover:bg-gray-100 text-sm"
+                  onClick={() => { dispatch(setLanguage("ar")); setOpenLang(false); }}
                 >
                   Arabic (AR)
                 </button>
@@ -64,10 +102,90 @@ export default function Topbar() {
             )}
           </div>
 
-          {/* Dynamic User Info */}
+          <DropdownMenu open={openNotif} onOpenChange={setOpenNotif}>
+            <DropdownMenuTrigger asChild>
+              <button className="relative p-2 hover:bg-gray-100 rounded-full transition">
+                <Bell className="w-5 h-5" />
+                {unreadCount > 0 && (
+                  <Badge
+                    className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs font-bold bg-red-500 text-white border-2 border-white"
+                  >
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </Badge>
+                )}
+              </button>
+            </DropdownMenuTrigger>
+
+            <DropdownMenuContent align="end" className="w-80 p-0">
+              <div className="flex items-center justify-between p-4 border-b">
+                <h3 className="font-semibold">Notifications</h3>
+                {unreadCount > 0 && (
+                  <button
+                    onClick={handleMarkAllAsRead}
+                    className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                  >
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    Mark all as read
+                  </button>
+                )}
+              </div>
+
+              <div className="max-h-96 overflow-y-auto">
+                {notifLoading ? (
+                  <div className="p-8 text-center text-muted-foreground">
+                    Loading notifications...
+                  </div>
+                ) : recentNotifications.length === 0 ? (
+                  <div className="p-8 text-center text-muted-foreground">
+                    <Bell className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                    <p>No notifications yet</p>
+                  </div>
+                ) : (
+                  recentNotifications.map((notif) => (
+                    <DropdownMenuItem
+                      key={notif.id}
+                      className="p-4 border-b last:border-b-0 cursor-pointer hover:bg-gray-50"
+                      onSelect={(e) => e.preventDefault()}
+                    >
+                      <div className="flex gap-3 w-full">
+                        <div className="shrink-0">
+                          {notif.isRead ? (
+                            <div className="w-2 h-2 mt-2 rounded-full bg-gray-400" />
+                          ) : (
+                            <div className="w-2 h-2 mt-2 rounded-full bg-blue-600" />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className={`text-sm font-medium ${!notif.isRead ? 'text-foreground' : 'text-muted-foreground'}`}>
+                            {notif.title}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+                            {notif.message}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-2">
+                            {getTimeAgo(notif.createdAt)}
+                          </p>
+                        </div>
+                      </div>
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </div>
+
+              {total > recentNotifications.length && (
+                <div className="p-3 border-t text-center">
+                  <button className="text-sm text-blue-600 hover:text-blue-700">
+                    View all notifications
+                  </button>
+                </div>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* User Profile */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-gray-200 overflow-hidden border-2 border-white shadow-sm">
-              {loading ? (
+              {profileLoading ? (
                 <div className="w-full h-full bg-gray-300 animate-pulse" />
               ) : avatarUrl ? (
                 <img
@@ -87,7 +205,6 @@ export default function Topbar() {
               <span className="text-xs text-gray-500">{displayEmail || "..."}</span>
             </div>
           </div>
-
         </div>
       </div>
     </div>
