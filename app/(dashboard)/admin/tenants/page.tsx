@@ -887,7 +887,7 @@ export default function TenantsTable() {
             <Table>
               <TableHeader className="bg-gray-100">
                 <TableRow>
-                  <TableHead>Name</TableHead>
+                  <TableHead>Tenant</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
                   <TableHead>Building</TableHead>

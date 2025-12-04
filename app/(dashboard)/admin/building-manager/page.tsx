@@ -378,7 +378,7 @@ export default function BuildingManagersTable() {
             <Table>
               <TableHeader className='bg-gray-100'>
                 <TableRow>
-                  <TableHead>Name</TableHead>
+                  <TableHead>Building Manager</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
                   <TableHead>Status</TableHead>

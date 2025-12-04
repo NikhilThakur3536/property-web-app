@@ -596,7 +596,7 @@ export default function PropertiesTable() {
             <Table>
               <TableHeader className="bg-gray-100">
                 <TableRow>
-                  <TableHead>Name</TableHead>
+                  <TableHead>Property</TableHead>
                   <TableHead>Building</TableHead>
                   <TableHead>Location</TableHead>
                   <TableHead>Owner</TableHead>

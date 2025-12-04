@@ -431,7 +431,7 @@ export default function BuildingTowersTable() {
             <Table>
               <TableHeader className="bg-gray-100">
                 <TableRow>
-                  <TableHead>Name</TableHead>
+                  <TableHead>Building Tower</TableHead>
                   <TableHead>Building</TableHead>
                   <TableHead>Units</TableHead>
                   <TableHead>Floors</TableHead>
