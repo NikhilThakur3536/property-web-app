@@ -446,7 +446,7 @@ const handleDownloadReport = async () => {
                           <SelectValue placeholder="All amenities" />
                         </SelectTrigger>
                         <SelectContent>
-                          {bookings.map((b)=>(<SelectItem value={b.id} key={b.id}>{b.amenity.name?.[currentLang]}</SelectItem>))}
+                          {bookings.map((b)=>(<SelectItem value={b.id} key={b.id}>{b.amenity?.name?.[currentLang]}</SelectItem>))}
                         </SelectContent>
                       </Select>
                     </div>

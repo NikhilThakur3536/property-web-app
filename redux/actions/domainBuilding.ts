@@ -122,7 +122,6 @@ export const addDomainBuilding = createAsyncThunk<
   }
 });
 
-// Edit Building (Domain)
 export const editDomainBuilding = createAsyncThunk<
   BuildingResponse,
   {

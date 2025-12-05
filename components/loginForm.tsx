@@ -24,7 +24,7 @@ export function LoginForm() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
 
-  const router = useRouter()  // Correct usage
+  const router = useRouter()  
   const dispatch = useDispatch<AppDispatch>()
   
   const role = useSelector((state: RootState) => state.role.role)
