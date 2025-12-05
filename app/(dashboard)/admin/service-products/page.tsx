@@ -77,6 +77,9 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+
   const [formData, setFormData] = useState({
     nameEn: '',
     nameAr: '',
@@ -85,7 +88,6 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
   const activeCount = list.filter((p: any) => p.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
 
-  // Fetch products
   const fetchProducts = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
@@ -100,7 +102,23 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
     [dispatch, homeServiceId]
   );
 
-  // Debounced search
+   const getDisplayName = (product: any): string => {
+    return currentLang === 'ar' && product.name?.ar
+      ? product.name.ar
+      : product.name?.en || '—';
+  };
+
+
+  const productToDelete = deleteId
+    ? list.find((p: any) => p.id === deleteId)
+    : null;
+
+  const targetConfirmationText = productToDelete
+    ? getDisplayName(productToDelete)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
+
   const debouncedSearch = useCallback(
     debounce((term: string) => {
       setPage(1);
@@ -118,7 +136,6 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
     return () => debouncedSearch.cancel();
   }, [page, searchTerm, debouncedSearch, fetchProducts]);
 
-  // Toast feedback
   useEffect(() => {
     if (error) {
       toast.error(error);
@@ -192,15 +209,8 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
 
   const handleDelete = async () => {
     if (!deleteId) return;
-    // Note: No delete API provided — you can add one later
     toast.info('Delete not implemented yet');
     setDeleteId(null);
-  };
-
-  const getDisplayName = (product: any): string => {
-    return currentLang === 'ar' && product.name?.ar
-      ? product.name.ar
-      : product.name?.en || '—';
   };
 
   return (
@@ -243,11 +253,11 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
                 {loading ? (
                   <Skeleton className="h-10 w-24" />
                 ) : list.length > 0 ? (
-                  `SAR ${Math.round(
+                  `AED ${Math.round(
                     list.reduce((a: number, p: any) => a + (p.price || 0), 0) / list.length
                   )}`
                 ) : (
-                  'SAR 0'
+                  'AED 0'
                 )}
               </span>
             </div>
@@ -367,7 +377,7 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
                       <TableCell className="font-medium">
                         {getDisplayName(product)}
                       </TableCell>
-                      <TableCell>SAR {product.price ?? 0}</TableCell>
+                      <TableCell>AED {product.price ?? 0}</TableCell>
                       <TableCell>
                         <Badge
                           variant={product.status === 'ACTIVE' ? 'default' : 'secondary'}
@@ -446,19 +456,62 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
         </div>
       </Card>
 
-      {/* Delete Confirmation (optional - no API yet) */}
-      <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
-        <AlertDialogContent>
+      <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Product?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl">Permanently Delete Product?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone.
+              This action <strong>cannot be undone</strong>. This will permanently delete the product
+              and remove it from all booking options.
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {productToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm deletion, type the product name exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-product-input">
+                  Enter the name above to continue:
+                </Label>
+                <Input
+                  id="confirm-product-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Type the product name..."
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
-              Delete
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || loading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {loading ? 'Deleting...' : 'Delete Product'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

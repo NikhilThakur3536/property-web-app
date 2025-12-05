@@ -93,10 +93,14 @@ export default function BuildingManagerMappingsTable() {
     buildingId: '',
   });
 
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+
   const activeCount = mappings.filter((m: any) => m.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
 
 
+  
   const fetchMappings = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
@@ -109,6 +113,37 @@ export default function BuildingManagerMappingsTable() {
     },
     [dispatch]
   );
+
+  const getBuildingName = (mapping: any) => {
+    const building = mapping.building;
+    if (!building) return '—';
+    return building.name?.[currentLang] || building.name?.en || 'Unnamed Building';
+  };
+
+  const getManagerName = (mapping: any) => {
+    const user = mapping.user;
+    if (!user) return '—';
+    const first = currentLang === 'ar' && user.firstName?.ar ? user.firstName.ar : user.firstName?.en || '';
+    const last = currentLang === 'ar' && user.lastName?.ar ? user.lastName.ar : user.lastName?.en || '';
+    return `${first} ${last}`.trim() || user.email;
+  };
+
+  const mappingToDelete = deleteId
+    ? mappings.find((m: any) => m.id === deleteId)
+    : null;
+
+  const getMappingDisplayText = (mapping: any) => {
+    if (!mapping) return '';
+    const managerName = getManagerName(mapping);
+    const buildingName = getBuildingName(mapping);
+    return `${managerName} → ${buildingName}`;
+  };
+
+  const targetConfirmationText = mappingToDelete
+    ? getMappingDisplayText(mappingToDelete)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
 
   const debouncedSearch = useCallback(
     debounce((term: string) => {
@@ -198,7 +233,7 @@ export default function BuildingManagerMappingsTable() {
   };
 
   const handleDelete = async () => {
-    if (!deleteId) return;
+    if (!deleteId || !isDeleteConfirmed) return;
 
     const result = await dispatch(
       removeBuildingManagerMapping({ buildingManagerMappingId: deleteId })
@@ -214,22 +249,12 @@ export default function BuildingManagerMappingsTable() {
     } else {
       toast.error((result.payload as string) || 'Failed to remove mapping');
     }
+
     setDeleteId(null);
+    setConfirmText('');
+    setConfirmError('');
   };
 
-  const getManagerName = (mapping: any) => {
-    const user = mapping.user;
-    if (!user) return '—';
-    const first = currentLang === 'ar' && user.firstName?.ar ? user.firstName.ar : user.firstName?.en || '';
-    const last = currentLang === 'ar' && user.lastName?.ar ? user.lastName.ar : user.lastName?.en || '';
-    return `${first} ${last}`.trim() || user.email;
-  };
-
-  const getBuildingName = (mapping: any) => {
-    const building = mapping.building;
-    if (!building) return '—';
-    return building.name?.[currentLang] || building.name?.en || 'Unnamed Building';
-  };
 
   return (
     <div className="space-y-8 p-6">
@@ -462,17 +487,60 @@ export default function BuildingManagerMappingsTable() {
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove Mapping?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl">Remove Manager from Building?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will detach the manager from the building. The user and building will remain intact.
+              This will detach the manager from the building. Both will remain active.
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {mappingToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm removal, type the mapping exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-mapping-input">
+                  Type the text above to confirm:
+                </Label>
+                <Input
+                  id="confirm-mapping-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Manager Name → Building Name"
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
-              Remove
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || actionLoading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {actionLoading ? 'Removing...' : 'Remove Mapping'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

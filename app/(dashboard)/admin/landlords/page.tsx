@@ -96,7 +96,8 @@ export default function LandlordsTable() {
   );
 
   const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
-
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
@@ -142,8 +143,26 @@ export default function LandlordsTable() {
     status: 'ACTIVE' as 'ACTIVE' | 'INACTIVE',
   });
 
+
+  
+  const getFullName = (landlord: any): string => {
+    const first = currentLang === 'ar' && landlord.firstName?.ar ? landlord.firstName.ar : landlord.firstName?.en || '';
+    const last = currentLang === 'ar' && landlord.lastName?.ar ? landlord.lastName.ar : landlord.lastName?.en || '';
+    return `${first} ${last}`.trim() || '—';
+  };
+  
   const activeCount = landlords.filter((l: any) => l.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
+
+  const landlordToDelete = deleteId
+    ? landlords.find((l: any) => l.id === deleteId)
+    : null;
+
+  const targetConfirmationText = landlordToDelete
+    ? getFullName(landlordToDelete)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
 
   useEffect(() => {
       const to = new Date();
@@ -404,11 +423,6 @@ export default function LandlordsTable() {
     setDeleteId(null);
   };
 
-  const getFullName = (landlord: any): string => {
-    const first = currentLang === 'ar' && landlord.firstName?.ar ? landlord.firstName.ar : landlord.firstName?.en || '';
-    const last = currentLang === 'ar' && landlord.lastName?.ar ? landlord.lastName.ar : landlord.lastName?.en || '';
-    return `${first} ${last}`.trim() || '—';
-  };
 
   return (
     <div className="space-y-8 p-6">
@@ -995,17 +1009,61 @@ export default function LandlordsTable() {
       </Card>
 
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Landlord?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl">Permanently Delete Landlord?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the landlord and all associated data.
+              This action <strong>cannot be undone</strong>. This will permanently delete the landlord
+              and all associated data (units, bookings, etc.).
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {landlordToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm deletion, type the landlord's full name exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-landlord-input">
+                  Enter the name above to continue:
+                </Label>
+                <Input
+                  id="confirm-landlord-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Type the full name here..."
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
-              Delete
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || actionLoading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {actionLoading ? 'Deleting...' : 'Delete Landlord'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

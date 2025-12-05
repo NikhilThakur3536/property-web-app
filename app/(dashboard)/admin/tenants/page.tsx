@@ -93,7 +93,8 @@ export default function TenantsTable() {
     (state: RootState) => state.property 
   );
 
-  console.log("properties",properties)
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
 
   const { loadingTenantReport } = useSelector(
     (state: RootState) => state.reportDownload || {}
@@ -133,7 +134,23 @@ export default function TenantsTable() {
     isCsv: false,
   });
 
+  const getFullName = (tenant: any): string => {
+    const first = currentLang === 'ar' && tenant.firstName?.ar ? tenant.firstName.ar : tenant.firstName?.en || '';
+    const last = currentLang === 'ar' && tenant.lastName?.ar ? tenant.lastName.ar : tenant.lastName?.en || '';
+    return `${first} ${last}`.trim() || '—';
+  };
+
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
+
+  const tenantToDelete = deleteId
+    ? tenants.find((t: any) => t.id === deleteId)
+    : null;
+
+  const targetConfirmationText = tenantToDelete
+    ? getFullName(tenantToDelete)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
 
   const [formData, setFormData] = useState({
     firstNameEn: '',
@@ -399,11 +416,6 @@ export default function TenantsTable() {
     setDeleteId(null);
   };
 
-  const getFullName = (tenant: any): string => {
-    const first = currentLang === 'ar' && tenant.firstName?.ar ? tenant.firstName.ar : tenant.firstName?.en || '';
-    const last = currentLang === 'ar' && tenant.lastName?.ar ? tenant.lastName.ar : tenant.lastName?.en || '';
-    return `${first} ${last}`.trim() || '—';
-  };
 
   const getBuildingName = (tenant: any): string => currentLang === 'ar' && tenant.building?.name?.ar ? tenant.building.name.ar : tenant.building?.name?.en || '—';
   const getBuildingTowerName = (tenant: any): string => currentLang === 'ar' && tenant.buildingTower?.name?.ar ? tenant.buildingTower.name.ar : tenant.buildingTower?.name?.en || '—';
@@ -1040,17 +1052,61 @@ export default function TenantsTable() {
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Tenant?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl">Permanently Delete Tenant?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the tenant and all associated data.
+              This action <strong>cannot be undone</strong>. This will permanently delete the tenant,
+              their bookings, payments, and all associated data.
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {tenantToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm deletion, type the tenant's full name exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-tenant-input">
+                  Enter the name above to continue:
+                </Label>
+                <Input
+                  id="confirm-tenant-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Type the full name here..."
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
-              Delete
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || tenantLoading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {tenantLoading ? 'Deleting...' : 'Delete Tenant'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

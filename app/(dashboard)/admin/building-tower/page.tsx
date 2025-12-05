@@ -70,7 +70,6 @@ const ITEMS_PER_PAGE = 10;
 export default function BuildingTowersTable() {
   const dispatch = useDispatch<AppDispatch>();
 
-  // Redux state
   const towerState = useSelector((state: RootState) => state.domainBuildingTower);
   const buildingState = useSelector((state: RootState) => state.domainBuilding);
 
@@ -82,7 +81,6 @@ export default function BuildingTowersTable() {
   const buildings: DomainBuilding[] = buildingState?.buildings ?? [];
   const currentLang = useSelector((state: RootState) => (state.language.code || 'en') as 'en' | 'ar');
 
-  // Local state
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
@@ -102,8 +100,10 @@ export default function BuildingTowersTable() {
 
   const activeCount = towers.filter((t) => t.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
+  const [filterBuildingId, setFilterBuildingId] = useState<string>('');
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
 
-  // Fetch towers with search & pagination
   const fetchTowers = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
@@ -111,18 +111,33 @@ export default function BuildingTowersTable() {
           limit: ITEMS_PER_PAGE,
           offset: (currentPage - 1) * ITEMS_PER_PAGE,
           searchKey: search?.trim() || undefined,
+          buildingId:filterBuildingId
         })
       );
     },
-    [dispatch]
+    [dispatch,filterBuildingId]
   );
 
-  // Load buildings for dropdown
+  const getTowerName = (tower: BuildingTower): string => {
+    return currentLang === 'ar' && tower.name?.ar
+      ? tower.name.ar
+      : tower.name?.en || '—';
+  };
+
   useEffect(() => {
     dispatch(listDomainBuildings({ limit: 200, offset: 0 }));
   }, [dispatch]);
 
-  // Debounced search
+  const towerToDelete = deleteId
+    ? towers.find((t) => t.id === deleteId)
+    : null;
+
+  const targetConfirmationText = towerToDelete
+    ? getTowerName(towerToDelete)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
+
   const debouncedSearch = useCallback(
     debounce((term: string) => {
       setPage(1);
@@ -239,11 +254,7 @@ export default function BuildingTowersTable() {
     setDeleteId(null);
   };
 
-  const getTowerName = (tower: BuildingTower): string => {
-    return currentLang === 'ar' && tower.name?.ar
-      ? tower.name.ar
-      : tower.name?.en || '—';
-  };
+  
 
   const getBuildingName = (buildingId: string): string => {
     const building = buildings.find((b) => b.id === buildingId);
@@ -314,6 +325,19 @@ export default function BuildingTowersTable() {
                   className="pl-10 w-64"
                 />
               </div>
+
+              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder="All Buildings" />
+                </SelectTrigger>
+                <SelectContent>
+                  {buildings.map((building: any) => (
+                    <SelectItem key={building.id} value={building.id}>
+                      {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
               <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger asChild>
@@ -539,18 +563,62 @@ export default function BuildingTowersTable() {
       </Card>
 
       {/* Delete Confirmation */}
-      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
-        <AlertDialogContent>
+      <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Tower?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl">Permanently Delete Tower?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the tower.
+              This action <strong>cannot be undone</strong>. This will permanently delete the tower
+              and all associated units, tenants, and data.
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {towerToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm deletion, type the tower name exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-tower-input">
+                  Enter the name above to continue:
+                </Label>
+                <Input
+                  id="confirm-tower-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Type the tower name..."
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
-              Delete
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || actionLoading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {actionLoading ? 'Deleting...' : 'Delete Tower'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

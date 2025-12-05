@@ -84,8 +84,11 @@ export default function ServiceProvidersTable() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+
   const [formData, setFormData] = useState({
-    serviceId: '',        // ← This was missing!
+    serviceId: '',        
     nameEn: '',
     nameAr: '',
     phone: '',
@@ -95,8 +98,6 @@ export default function ServiceProvidersTable() {
   const activeCount = list?.filter((sp: any) => sp.status === 'ACTIVE').length || 0;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
 
-  // You need to have a list of services to choose from
-  // Replace this with your actual service list (e.g. from Redux or API)
   const availableServices = [
     { id: 'svc-1', title: { en: 'Cleaning', ar: 'تنظيف' } },
     { id: 'svc-2', title: { en: 'Maintenance', ar: 'صيانة' } },
@@ -139,6 +140,22 @@ export default function ServiceProvidersTable() {
     if (editError) toast.error(editError);
     if (removeError) toast.error(removeError);
   }, [error, addError, editError, removeError, dispatch]);
+
+  const getDisplayName = (provider: any): string => {
+    return currentLang === 'ar' && provider.name?.ar
+      ? provider.name.ar
+      : provider.name?.en || '—';
+  };
+
+  const providerToDelete = deleteId
+    ? list?.find((p: any) => p.id === deleteId)
+    : null;
+
+  const targetConfirmationText = providerToDelete
+    ? getDisplayName(providerToDelete)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
 
   const handleOpenAdd = () => {
     setIsEditMode(false);
@@ -219,12 +236,6 @@ export default function ServiceProvidersTable() {
     setDeleteId(null);
   };
 
-  const getDisplayName = (provider: any): string => {
-    return currentLang === 'ar' && provider.name?.ar
-      ? provider.name.ar
-      : provider.name?.en || '—';
-  };
-
   const getServiceTitle = (serviceId: string) => {
     const service = availableServices.find(s => s.id === serviceId);
     return currentLang === 'ar' ? service?.title.ar : service?.title.en || '—';
@@ -232,7 +243,6 @@ export default function ServiceProvidersTable() {
 
   return (
     <div className="space-y-8 p-6">
-      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
@@ -488,18 +498,62 @@ export default function ServiceProvidersTable() {
         </div>
       </Card>
 
-      <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
-        <AlertDialogContent>
+      <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Service Provider?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl">Permanently Delete Service Provider?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone.
+              This action <strong>cannot be undone</strong>. This will permanently delete the provider
+              and remove them from all service assignments.
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {providerToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm deletion, type the provider name exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-provider-input">
+                  Enter the name above to continue:
+                </Label>
+                <Input
+                  id="confirm-provider-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Type the provider name..."
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} disabled={removeLoading} className="bg-destructive">
-              {removeLoading ? 'Deleting...' : 'Delete'}
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || removeLoading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {removeLoading ? 'Deleting...' : 'Delete Provider'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

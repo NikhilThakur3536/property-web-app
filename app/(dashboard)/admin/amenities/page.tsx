@@ -79,6 +79,9 @@ export default function AmenitiesTable() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+
   const [formData, setFormData] = useState({
     propertyId: '', 
     nameEn: '',
@@ -106,6 +109,23 @@ export default function AmenitiesTable() {
     },
     [dispatch,filterBuildingId]
   );
+
+  const getDisplayName = (amenity: any): string => {
+    return currentLang === 'ar' && amenity.name?.ar
+      ? amenity.name.ar
+      : amenity.name?.en || '—';
+  };
+
+  const amenityToDelete = deleteId
+    ? amenities.find((a: any) => a.id === deleteId)
+    : null;
+
+
+  const targetConfirmationText = amenityToDelete
+    ? getDisplayName(amenityToDelete)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
 
   useEffect(() => {
   if (!buildingsLoading && buildings.length > 0 && !filterBuildingId) {
@@ -239,11 +259,7 @@ export default function AmenitiesTable() {
     setDeleteId(null);
   };
 
-  const getDisplayName = (amenity: any): string => {
-    return currentLang === 'ar' && amenity.name?.ar
-      ? amenity.name.ar
-      : amenity.name?.en || '—';
-  };
+  
 
   const getBuildingName = (amenity: any): string =>    {
     const name = amenity.building?.name || amenity.buildingTower?.name;
@@ -341,7 +357,6 @@ export default function AmenitiesTable() {
                   <SelectValue placeholder="All Buildings" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Buildings</SelectItem>
                   {buildings.map((building: any) => (
                     <SelectItem key={building.id} value={building.id}>
                       {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
@@ -565,17 +580,61 @@ export default function AmenitiesTable() {
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Amenity?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl">Permanently Delete Amenity?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the amenity from the system.
+              This action <strong>cannot be undone</strong>. This will permanently delete the amenity
+              and remove it from all booking options.
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {amenityToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm deletion, type the amenity name exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-amenity-input">
+                  Enter the name above to continue:
+                </Label>
+                <Input
+                  id="confirm-amenity-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Type the amenity name..."
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
-              Delete
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || loading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {loading ? 'Deleting...' : 'Delete Amenity'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

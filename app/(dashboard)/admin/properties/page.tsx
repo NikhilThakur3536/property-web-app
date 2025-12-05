@@ -113,6 +113,9 @@ export default function PropertiesTable() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+
   const [formData, setFormData] = useState({
     nameEn: '',
     nameAr: '',
@@ -123,10 +126,10 @@ export default function PropertiesTable() {
     floor: '',
     noOfAdults: '',
     ownerId: '',
-    tenantId: 'none',
     buildingId: '',
     unit:'',
     buildingTowerId: '',
+    propertyStatus:'',
     isHandedOver: false,
     mediaFile: null as File | null,
     uploadedMedia: null as MediaFile | null,
@@ -145,6 +148,9 @@ export default function PropertiesTable() {
     dispatch(uploadMediaDomain({ files: [file] }));
   };
 
+  const getPropertyName = (property: any) =>
+    currentLang === 'ar' && property.name?.ar ? property.name.ar : property.name?.en || '—';
+
   useEffect(() => {
       if (filterBuildingId || formData.buildingId) {
         dispatch(listDomainBuildingTowers({
@@ -154,6 +160,17 @@ export default function PropertiesTable() {
         }));
       }
     }, [filterBuildingId, dispatch, formData.buildingId]);
+
+
+    const propertyToDelete = deleteId
+    ? properties.find((p: any) => p.id === deleteId)
+    : null;
+
+  const targetConfirmationText = propertyToDelete
+    ? getPropertyName(propertyToDelete)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
     
 
   useEffect(() => {
@@ -246,9 +263,9 @@ export default function PropertiesTable() {
       unit:'',
       noOfAdults: '',
       ownerId: '',
-      tenantId: 'none',
       buildingId: '',
       buildingTowerId: '',
+      propertyStatus:"",
       isHandedOver: false,
       mediaFile: null,
       uploadedMedia: null,
@@ -270,7 +287,7 @@ export default function PropertiesTable() {
       noOfAdults: property.noOfAdults?.toString() || '',
       ownerId: property.ownerId || '',
       unit:property.unit||'',
-      tenantId: property.tenantId || 'none',
+      propertyStatus:property.propertyStatus||'',
       buildingId: property.buildingId || '',
       buildingTowerId: property.buildingTowerId || '',
       isHandedOver: !!property.isHandedOver,
@@ -294,7 +311,7 @@ export default function PropertiesTable() {
       floor: parseInt(formData.floor) || 0,
       noOfAdults: parseInt(formData.noOfAdults) || 0,
       ownerId: formData.ownerId || undefined,
-      tenantId: formData.tenantId === 'none' ? undefined : formData.tenantId,
+      propertyStatus:formData.propertyStatus ||undefined,
       buildingId: formData.buildingId || undefined,
       buildingTowerId: formData.buildingTowerId || undefined,
       isHandedOver: formData.isHandedOver,
@@ -326,8 +343,6 @@ export default function PropertiesTable() {
     setDeleteId(null);
   };
 
-  const getPropertyName = (property: any) =>
-    currentLang === 'ar' && property.name?.ar ? property.name.ar : property.name?.en || '—';
 
   const getBuildingName = (building: any) =>
     currentLang === 'ar' && building?.name?.ar ? building.name.ar : building?.name?.en || '—';
@@ -543,19 +558,6 @@ export default function PropertiesTable() {
                       </Select>
                     </div>
 
-                    {/* Tenant */}
-                    <div className="space-y-2">
-                      <Label>Tenant (Optional)</Label>
-                      <Select value={formData.tenantId} onValueChange={(v) => setFormData({ ...formData, tenantId: v })}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {mockTenants.map((t) => (
-                            <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-
                     {/* Building & Tower */}
                     <div className="space-y-2">
                       <Label>Building *</Label>
@@ -576,6 +578,16 @@ export default function PropertiesTable() {
                           {towers.map((t) => (
                             <SelectItem key={t.id} value={t.id}>{getTowerName(t)}</SelectItem>
                           ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Status</Label>
+                      <Select value={formData.propertyStatus} onValueChange={(v) => setFormData({ ...formData, propertyStatus: v })}>
+                        <SelectTrigger><SelectValue placeholder="Select building first" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem key={'AVAILABLE'} value={'AVAILABLE'}>AVAILABLE</SelectItem>
+                            <SelectItem key={'OCCUPIED'} value={'OCCUPIED'}>OCCUPIED</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -748,15 +760,61 @@ export default function PropertiesTable() {
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Property?</AlertDialogTitle>
-            <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+            <AlertDialogTitle className="text-xl">Permanently Delete Property?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action <strong>cannot be undone</strong>. This will permanently delete the property,
+              all bookings, payments, and associated data.
+            </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {propertyToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm deletion, type the property name exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-property-input">
+                  Enter the name above to continue:
+                </Label>
+                <Input
+                  id="confirm-property-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Type the property name..."
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive" disabled={removing}>
-              {removing ? 'Deleting...' : 'Delete'}
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || removing}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {removing ? 'Deleting...' : 'Delete Property'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -46,6 +46,7 @@ import {
   removeCommunityWall,
 } from '@/redux/actions/domain/communityWalls';
 import { AppDispatch, RootState } from '@/redux/store';
+import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import {
   Pagination,
   PaginationContent,
@@ -66,6 +67,10 @@ export default function CommunityWallsTable() {
     (state: RootState) => state.communityWall || {}
   );
 
+  const { buildings, loading: buildingsLoading } = useSelector(
+    (state: RootState) => state.domainBuilding || { buildings: [] }
+  );
+
   const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
 
   const walls = list?.rows || [];
@@ -79,17 +84,30 @@ export default function CommunityWallsTable() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
+
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+
   const [formData, setFormData] = useState({
     nameEn: '',
     nameAr: '',
     descriptionEn: '',
     descriptionAr: '',
+    buildingId:'',
     communityType: 'ANNOUNCEMENT' as CommunityType,
   });
 
+  const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
-  // Fetch walls
+  const getDisplayName = (name: { en: string; ar?: string }): string => {
+    return currentLang === 'ar' && name.ar ? name.ar : name.en;
+  };
+
+  useEffect(()=>{
+    dispatch(listDomainBuildings({limit:20,offset:0}))
+  },[dispatch])
+
   const fetchWalls = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
@@ -102,6 +120,16 @@ export default function CommunityWallsTable() {
     },
     [dispatch]
   );
+
+  const wallToDelete = deleteId
+    ? walls.find((w: any) => w.id === deleteId)
+    : null;
+
+  const targetConfirmationText = wallToDelete
+    ? getDisplayName(wallToDelete.name)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
 
   const debouncedSearch = useCallback(
     debounce((term: string) => {
@@ -120,7 +148,6 @@ export default function CommunityWallsTable() {
     return () => debouncedSearch.cancel();
   }, [page, searchTerm, debouncedSearch, fetchWalls]);
 
-  // Show error toasts
   useEffect(() => {
     const errors = [error, addError, editError, removeError].filter(Boolean);
     if (errors.length > 0) {
@@ -144,6 +171,7 @@ export default function CommunityWallsTable() {
       nameAr: '',
       descriptionEn: '',
       descriptionAr: '',
+      buildingId:'',
       communityType: 'ANNOUNCEMENT',
     });
     setFormErrors({});
@@ -156,6 +184,7 @@ export default function CommunityWallsTable() {
     setFormData({
       nameEn: wall.name.en || '',
       nameAr: wall.name.ar || '',
+      buildingId:wall.buildngId,
       descriptionEn: wall.description?.en || '',
       descriptionAr: wall.description?.ar || '',
       communityType: wall.communityType,
@@ -186,7 +215,7 @@ export default function CommunityWallsTable() {
     if (isEditMode && editingId) {
       result = await dispatch(editCommunityWall({ communityWallId: editingId, ...payload }));
     } else {
-      result = await dispatch(addCommunityWall({ buildingId: 'dummy', ...payload })); // adjust buildingId as needed
+      result = await dispatch(addCommunityWall({ buildingId: formData.buildingId, ...payload })); // adjust buildingId as needed
     }
 
     const success = isEditMode
@@ -211,9 +240,12 @@ export default function CommunityWallsTable() {
     setDeleteId(null);
   };
 
-  const getDisplayName = (name: { en: string; ar?: string }): string => {
-    return currentLang === 'ar' && name.ar ? name.ar : name.en;
-  };
+  const typeBgMap: Record<string, string> = {
+  EVENT: "bg-green-100",
+  ANNOUNCEMENT: "bg-yellow-100",
+  NEWS_LETTER: "bg-purple-100",
+};
+
 
   const getTypeIcon = (type: CommunityType) => {
     switch (type) {
@@ -255,19 +287,33 @@ export default function CommunityWallsTable() {
               <p className="text-sm text-muted-foreground">Total Walls</p>
               <span className="text-3xl font-bold">{loading ? <Skeleton className="h-10 w-20" /> : total}</span>
             </div>
-            <Megaphone className="h-10 w-10 text-blue-600 opacity-20" />
+            <div className="p-3 rounded-xl bg-blue-100">
+              <Megaphone className="h-10 w-10 text-blue-600 bg-blue-100 " />
+            </div>
           </CardContent>
         </Card>
         {['EVENT', 'ANNOUNCEMENT', 'NEWS_LETTER'].map((type) => (
-          <Card key={type} className="border-0 shadow-sm">
+          <Card 
+            key={type} 
+            className="border-0 shadow-sm"
+          >
             <CardContent className="flex items-center justify-between p-6">
               <div>
-                <p className="text-sm text-muted-foreground">{type.replace('_', ' ')}s</p>
+                <p className="text-sm text-muted-foreground">
+                  {type.replace('_', ' ')}s
+                </p>
+
                 <span className="text-3xl font-bold">
-                  {loading ? <Skeleton className="h-10 w-16" /> : walls.filter(w => w.communityType === type).length}
+                  {loading 
+                    ? <Skeleton className="h-10 w-16" /> 
+                    : walls.filter(w => w.communityType === type).length
+                  }
                 </span>
               </div>
-              {getTypeIcon(type as CommunityType)}
+
+              <div className={`p-3 rounded-xl text-2xl  ${typeBgMap[type]}`}>
+                {getTypeIcon(type as CommunityType)}
+              </div>
             </CardContent>
           </Card>
         ))}
@@ -288,17 +334,30 @@ export default function CommunityWallsTable() {
                 />
               </div>
 
+              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder="All Buildings" />
+                </SelectTrigger>
+                <SelectContent>
+                  {buildings.map((building: any) => (
+                    <SelectItem key={building.id} value={building.id}>
+                      {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               <Dialog open={openDialog} onOpenChange={setOpenDialog}>
                 <DialogTrigger asChild>
                   <Button onClick={handleOpenAdd} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
-                    <Plus className="h-4 w-4" /> Add Wall
+                    <Plus className="h-4 w-4" />Add Community Wall
                   </Button>
                 </DialogTrigger>
 
                 <DialogContent className="sm:max-w-lg">
                   <DialogHeader>
                     <DialogTitle className="text-2xl">
-                      {isEditMode ? 'Edit Community Wall' : 'Create New Wall'}
+                      {isEditMode ? 'Edit Community Wall' : 'Create New Community Wall'}
                     </DialogTitle>
                   </DialogHeader>
 
@@ -339,6 +398,26 @@ export default function CommunityWallsTable() {
                           <SelectItem value="NEWS_LETTER">News Letter</SelectItem>
                         </SelectContent>
                       </Select>
+                    </div>
+                    <div>
+                      <Label>Building *</Label>
+                      <Select
+                        value={formData.buildingId}
+                        onValueChange={(v) => setFormData(prev => ({ ...prev, buildingId: v }))}
+                        disabled={buildingsLoading}
+                      >
+                        <SelectTrigger className={formErrors.buildingId ? 'border-red-500' : ''}>
+                          <SelectValue placeholder={buildingsLoading ? "Loading buildings..." : "Select building"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {buildings.map((b: any) => (
+                            <SelectItem key={b.id} value={b.id}>
+                              {currentLang === 'ar' && b.name?.ar ? b.name.ar : b.name?.en || b.id}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {formErrors.buildingId && <p className="text-xs text-red-500 mt-1">{formErrors.buildingId}</p>}
                     </div>
 
                     <div>
@@ -427,17 +506,17 @@ export default function CommunityWallsTable() {
                           size="icon"
                           variant="ghost"
                           onClick={() => handleOpenEdit(wall)}
-                          className="hover:bg-emerald-100"
+                          className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
                         >
-                          <Edit className="h-4 w-4 text-emerald-600" />
+                          <Edit className="h-4 w-4 text-white" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
                           onClick={() => setDeleteId(wall.id)}
-                          className="hover:bg-red-100"
+                          className="bg-red-600/70 hover:bg-red-700 rounded-xl"
                         >
-                          <Trash2 className="h-4 w-4 text-red-600" />
+                          <Trash2 className="h-4 w-4 text-white" />
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -484,19 +563,62 @@ export default function CommunityWallsTable() {
         </div>
       </Card>
 
-      {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Community Wall?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl">Permanently Delete Community Wall?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This wall will be permanently removed.
+              This action <strong>cannot be undone</strong>. This will permanently delete the wall
+              and all its posts/comments.
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {wallToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm deletion, type the wall name exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-wall-input">
+                  Enter the name above to continue:
+                </Label>
+                <Input
+                  id="confirm-wall-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Type the wall name..."
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} disabled={removeLoading} className="bg-destructive">
-              {removeLoading ? 'Deleting...' : 'Delete'}
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || removeLoading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {removeLoading ? 'Deleting...' : 'Delete Wall'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

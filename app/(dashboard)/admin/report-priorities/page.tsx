@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, Plus, Edit, Trash2, AlertCircle } from 'lucide-react';
+import { Search, Plus, Edit, Trash2, AlertCircle, CheckCircle, CircleX } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -72,6 +72,9 @@ export default function ReportPrioritiesTable() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+
   const [formData, setFormData] = useState({
     nameEn: '',
     nameAr: '',
@@ -80,7 +83,9 @@ export default function ReportPrioritiesTable() {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Fetch priorities
+  const getDisplayName = (name: { en: string; ar?: string }): string => {
+    return currentLang === 'ar' && name.ar ? name.ar : name.en;
+  };
   const fetchPriorities = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
@@ -101,6 +106,16 @@ export default function ReportPrioritiesTable() {
     }, 500),
     [fetchPriorities]
   );
+
+  const priorityToDelete = deleteId
+    ? priorities.find((p: any) => p.id === deleteId)
+    : null;
+
+  const targetConfirmationText = priorityToDelete
+    ? getDisplayName(priorityToDelete.name)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
 
   useEffect(() => {
     if (searchTerm.trim()) {
@@ -173,7 +188,6 @@ export default function ReportPrioritiesTable() {
     if (success) {
       toast.success(isEditMode ? 'Priority updated!' : 'Priority added!');
       setOpenDialog(false);
-      // No need to refetch — slice already updates optimistically
     }
   };
 
@@ -189,10 +203,6 @@ export default function ReportPrioritiesTable() {
       }
     }
     setDeleteId(null);
-  };
-
-  const getDisplayName = (name: { en: string; ar?: string }): string => {
-    return currentLang === 'ar' && name.ar ? name.ar : name.en;
   };
 
   return (
@@ -222,7 +232,7 @@ export default function ReportPrioritiesTable() {
               </span>
             </div>
             <div className="p-3 rounded-xl bg-green-100">
-              <Badge className="bg-green-600 text-white">A</Badge>
+              <CheckCircle className="h-8 w-8 text-green-700"/>
             </div>
           </CardContent>
         </Card>
@@ -235,8 +245,8 @@ export default function ReportPrioritiesTable() {
                 {loading ? <Skeleton className="h-10 w-20" /> : priorities.filter(p => p.status === 'INACTIVE').length}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-gray-100">
-              <Badge variant="secondary">I</Badge>
+            <div className="p-3 rounded-xl bg-red-100">
+              <CircleX className="h-8 w-8 text-red-700"/>
             </div>
           </CardContent>
         </Card>
@@ -364,17 +374,17 @@ export default function ReportPrioritiesTable() {
                           size="icon"
                           variant="ghost"
                           onClick={() => handleOpenEdit(priority)}
-                          className="hover:bg-emerald-100"
+                          className="bg-emerald-600 rounded-xl hover:bg-emerald-700"
                         >
-                          <Edit className="h-4 w-4 text-emerald-600" />
+                          <Edit className="h-4 w-4 text-white" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
                           onClick={() => setDeleteId(priority.id)}
-                          className="hover:bg-red-100"
+                          className="bg-red-600/70 hover:bg-red-700 rounded-xl"
                         >
-                          <Trash2 className="h-4 w-4 text-red-600" />
+                          <Trash2 className="h-4 w-4 text-white" />
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -421,19 +431,62 @@ export default function ReportPrioritiesTable() {
         </div>
       </Card>
 
-      {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Report Priority?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl">Permanently Delete Report Priority?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This priority will be permanently removed.
+              This action <strong>cannot be undone</strong>. This will permanently delete the priority
+              and may affect existing reports.
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {priorityToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm deletion, type the priority name exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-priority-input">
+                  Enter the name above to continue:
+                </Label>
+                <Input
+                  id="confirm-priority-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Type the priority name..."
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} disabled={loading} className="bg-destructive">
-              {loading ? 'Deleting...' : 'Delete'}
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || loading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {loading ? 'Deleting...' : 'Delete Priority'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -88,6 +88,9 @@ export default function HomeServicesTable() {
   const count = list?.count || 0;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
 
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+
   const [searchTerm, setSearchTerm] = useState('');
   const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const [page, setPage] = useState(1);
@@ -125,6 +128,19 @@ export default function HomeServicesTable() {
     },
     [dispatch,filterBuildingId]
   );
+
+  const getDisplayTitle = (service: any) =>
+    currentLang === 'ar' && service.title?.ar ? service.title.ar : service.title?.en || '—';
+
+  const serviceToDelete = deleteId
+    ? services.find((s: any) => s.id === deleteId)
+    : null;
+
+  const targetConfirmationText = serviceToDelete
+    ? getDisplayTitle(serviceToDelete)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
 
     useEffect(() => {
   if (!buildingsLoading && buildings.length > 0 && !filterBuildingId) {
@@ -281,9 +297,6 @@ export default function HomeServicesTable() {
     setDeleteId(null);
     if (services.length === 1 && page > 1) setPage(p => p - 1);
   };
-
-  const getDisplayTitle = (service: any) =>
-    currentLang === 'ar' && service.title?.ar ? service.title.ar : service.title?.en || '—';
 
   const getBuildingName = (service: any) => {
     const name = service.building?.name || service.buildingTower?.name || {};
@@ -622,16 +635,62 @@ export default function HomeServicesTable() {
       </Dialog>
 
       {/* Delete Confirmation */}
-      <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
-        <AlertDialogContent>
+      <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Service?</AlertDialogTitle>
-            <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+            <AlertDialogTitle className="text-xl">Permanently Delete Home Service?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action <strong>cannot be undone</strong>. This will permanently delete the service
+              and remove it from all booking options.
+            </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {serviceToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm deletion, type the service title exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-service-input">
+                  Enter the title above to continue:
+                </Label>
+                <Input
+                  id="confirm-service-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Type the service title..."
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
-              Delete
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || loading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {loading ? 'Deleting...' : 'Delete Service'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

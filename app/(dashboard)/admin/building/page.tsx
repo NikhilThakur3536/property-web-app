@@ -93,6 +93,9 @@ export default function BuildingsTable() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+
   const [formData, setFormData] = useState({
     nameEn: '',
     nameAr: '',
@@ -181,6 +184,22 @@ export default function BuildingsTable() {
     return Object.keys(newErrors).length === 0;
   };
 
+  const getBuildingName = (building: Building): string => {
+    return currentLang === 'ar' && building.name?.ar
+      ? building.name.ar
+      : building.name?.en || '—';
+  };
+
+  const buildingToDelete = deleteId
+    ? buildings.find((b: any) => b.id === deleteId)
+    : null;
+
+  const targetConfirmationText = buildingToDelete
+    ? getBuildingName(buildingToDelete)
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
+
   const handleSubmit = async () => {
     if (!validateForm()) {
       toast.error('Please fix the errors in the form');
@@ -238,11 +257,7 @@ export default function BuildingsTable() {
     setDeleteId(null);
   };
 
-  const getBuildingName = (building: Building): string => {
-    return currentLang === 'ar' && building.name?.ar
-      ? building.name.ar
-      : building.name?.en || '—';
-  };
+  
 
   const getAddress = (building: Building): string => {
     return currentLang === 'ar' && building.address?.ar
@@ -550,18 +565,62 @@ export default function BuildingsTable() {
         </div>
       </Card>
 
-      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
-        <AlertDialogContent>
+      <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+        <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Building?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl">Permanently Delete Building?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the building.
+              This action <strong>cannot be undone</strong>. This will permanently delete the building
+              and all associated towers, units, tenants, and data.
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {buildingToDelete && (
+            <div className="space-y-4 py-4">
+              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+                <p className="text-sm font-medium text-orange-900">
+                  To confirm deletion, type the building name exactly as shown:
+                </p>
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                  {targetConfirmationText}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirm-building-input">
+                  Enter the name above to continue:
+                </Label>
+                <Input
+                  id="confirm-building-input"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="Type the building name..."
+                  className="font-mono"
+                  autoFocus
+                />
+                {confirmError && (
+                  <p className="text-sm text-red-600">{confirmError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
-              Delete
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteId(null);
+                setConfirmText('');
+                setConfirmError('');
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={!isDeleteConfirmed || actionLoading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {actionLoading ? 'Deleting...' : 'Delete Building'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

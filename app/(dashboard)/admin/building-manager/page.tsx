@@ -76,6 +76,21 @@ export default function BuildingManagersTable() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [confirmText, setConfirmText] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+
+  const managerToDelete = deleteId
+    ? buildingManagers.find(m => m.id === deleteId)
+    : null;
+
+  const targetText = managerToDelete
+    ? (managerToDelete.email || 
+      `${managerToDelete.firstName?.[currentLang] || managerToDelete.firstName?.en || ''} ${
+        managerToDelete.lastName?.[currentLang] || managerToDelete.lastName?.en || ''
+      }`.trim())
+    : '';
+
+  const isDeleteConfirmed = confirmText.trim() === managerToDelete?.email?.trim() || confirmText.trim() === targetText.trim();
 
   const [formData, setFormData] = useState({
     firstName: '',
@@ -459,20 +474,68 @@ export default function BuildingManagersTable() {
         </div>
       </Card>
 
-      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Manager?</AlertDialogTitle>
-            <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive">
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* GitHub-style Delete Confirmation Dialog */}
+<AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+  <AlertDialogContent className="max-w-md">
+    <AlertDialogHeader>
+      <AlertDialogTitle className="text-xl">Delete Building Manager</AlertDialogTitle>
+      <AlertDialogDescription>
+        This action <strong>cannot be undone</strong>. This will permanently delete the building manager
+        and remove them from all associated buildings.
+      </AlertDialogDescription>
+    </AlertDialogHeader>
+
+    {deleteId && (
+      <div className="space-y-4 py-4">
+        <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+          <p className="text-sm font-medium text-orange-900">
+            To confirm deletion, type the manager's full name or email below:
+          </p>
+          <p className="text-sm text-orange-800 mt-1 font-mono">
+            {buildingManagers.find(m => m.id === deleteId)?.email ||
+             `${buildingManagers.find(m => m.id === deleteId)?.firstName?.[currentLang] || ''} ${
+               buildingManagers.find(m => m.id === deleteId)?.lastName?.[currentLang] || ''
+             }`.trim()}
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="confirm-delete-input">
+            Enter the email or name above to continue:
+          </Label>
+          <Input
+            id="confirm-delete-input"
+            value={confirmText}
+            onChange={(e) => setConfirmText(e.target.value)}
+            placeholder="Type here to confirm..."
+            className="font-mono"
+            autoFocus
+          />
+          {confirmError && (
+            <p className="text-sm text-red-600">{confirmError}</p>
+          )}
+        </div>
+      </div>
+    )}
+
+    <AlertDialogFooter>
+      <AlertDialogCancel onClick={() => {
+        setDeleteId(null);
+        setConfirmText('');
+        setConfirmError('');
+      }}>
+        Cancel
+      </AlertDialogCancel>
+      <AlertDialogAction
+        onClick={handleDelete}
+        disabled={!isDeleteConfirmed || actionLoading}
+        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+      >
+        {actionLoading ? 'Deleting...' : 'Delete Manager'}
+      </AlertDialogAction>
+    </AlertDialogFooter>
+  </AlertDialogContent>
+</AlertDialog>
     </div>
   );
 }
