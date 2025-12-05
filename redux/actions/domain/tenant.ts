@@ -16,6 +16,7 @@ export interface Tenant {
   id: string;
   firstName: Name;
   lastName: Name;
+  buildingId:string,
   email: string;
   phoneNumber: string;
   homeAddress: Address;

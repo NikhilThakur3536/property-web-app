@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
+import { Select, SelectTrigger, SelectItem, SelectValue, SelectContent } from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -14,6 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { listHomeServices } from '@/redux/actions/domain/homeService';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Search, Plus, Edit, Trash2, Package, CheckCircle2, DollarSign } from 'lucide-react';
@@ -37,6 +39,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
+import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import {
   listHomeServiceProducts,
   addHomeServiceProduct,
@@ -55,14 +58,30 @@ import {
 const ITEMS_PER_PAGE = 10;
 
 interface Props {
-  homeServiceId: string; // Required: this table is for products under a specific home service
+  homeServiceId?: string;
 }
 
-export default function HomeServiceProductsTable({ homeServiceId }: Props) {
+export default function HomeServiceProductsTable({ homeServiceId: propServiceId }: Props) {
   const dispatch = useDispatch<AppDispatch>();
 
-  const { list, count, loading, error, addLoading, editLoading } = useSelector(
-    (state: RootState) => state.homeServiceProduct || {}
+  const {
+    list: products = [],
+    count = 0,
+    loading: productsLoading,
+    error: productsError,
+    addLoading,
+    editLoading,
+  } = useSelector((state: RootState) => state.homeServiceProduct || {});
+
+  const { list: homeServiceListResponse, loading: servicesLoading } = useSelector(
+    (state: RootState) => state.homeService || {}
+  );
+
+  const homeServices = homeServiceListResponse?.rows || [];
+  const homeServicesCount = homeServiceListResponse?.count || 0;
+
+  const { buildings, loading: buildingsLoading } = useSelector(
+    (state: RootState) => state.domainBuilding || { buildings: [] }
   );
 
   const currentLang = useSelector(
@@ -70,6 +89,7 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
   );
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -80,37 +100,68 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
   const [confirmText, setConfirmText] = useState('');
   const [confirmError, setConfirmError] = useState('');
 
+  const [selectedServiceId, setSelectedServiceId] = useState<string>('');
+
   const [formData, setFormData] = useState({
     nameEn: '',
     nameAr: '',
   });
 
-  const activeCount = list.filter((p: any) => p.status === 'ACTIVE').length;
+  const activeCount = products.filter((p: any) => p.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
+
+  useEffect(() => {
+    dispatch(listHomeServices({ limit: 100, offset: 0, buildingId:filterBuildingId}));
+    
+  }, [dispatch,filterBuildingId]);
+
+  useEffect(()=>{
+    dispatch(listDomainBuildings({limit:20,offset:0}))
+  },[dispatch])
+
+  useEffect(() => {
+    if (
+      !servicesLoading &&
+      homeServices.length > 0 &&
+      !selectedServiceId &&
+      !propServiceId
+    ) {
+      setSelectedServiceId(homeServices[0].id);
+    }
+  }, [homeServices, servicesLoading, selectedServiceId, propServiceId]);
+
+  useEffect(() => {
+    if (propServiceId) {
+      setSelectedServiceId(propServiceId);
+    }
+  }, [propServiceId]);
+
+  const activeServiceId = selectedServiceId || propServiceId || '';
 
   const fetchProducts = useCallback(
     (currentPage: number, search?: string) => {
+      if (!activeServiceId) return;
+
       dispatch(
         listHomeServiceProducts({
-          homeServiceId,
+          homeServiceId: activeServiceId,
           limit: ITEMS_PER_PAGE,
-          offset: ITEMS_PER_PAGE,
+          offset: (currentPage - 1) * ITEMS_PER_PAGE,
           searchKey: search?.trim() || undefined,
         })
       );
     },
-    [dispatch, homeServiceId]
+    [dispatch, activeServiceId]
   );
 
-   const getDisplayName = (product: any): string => {
-    return currentLang === 'ar' && product.name?.ar
-      ? product.name.ar
-      : product.name?.en || '—';
+  const getDisplayName = (item: any): string => {
+    return currentLang === 'ar' && item.name?.ar
+      ? item.name.ar
+      : item.name?.en || '—';
   };
 
-
   const productToDelete = deleteId
-    ? list.find((p: any) => p.id === deleteId)
+    ? products.find((p: any) => p.id === deleteId)
     : null;
 
   const targetConfirmationText = productToDelete
@@ -137,10 +188,10 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
   }, [page, searchTerm, debouncedSearch, fetchProducts]);
 
   useEffect(() => {
-    if (error) {
-      toast.error(error);
+    if (productsError) {
+      toast.error(productsError);
     }
-  }, [error, dispatch]);
+  }, [productsError]);
 
   const handleOpenAdd = () => {
     setIsEditMode(false);
@@ -176,25 +227,22 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
       return;
     }
 
-    const payload: any = {
-      homeServiceId,
+    if (!activeServiceId) {
+      toast.error('Please select a home service');
+      return;
+    }
+
+    const payload = {
+      homeServiceId: activeServiceId,
       name: {
         en: formData.nameEn.trim(),
         ...(formData.nameAr.trim() && { ar: formData.nameAr.trim() }),
       },
     };
 
-    let result;
-    if (isEditMode && editingId) {
-      result = await dispatch(
-        editHomeServiceProduct({
-          homeServiceProductId: editingId,
-          ...payload,
-        })
-      );
-    } else {
-      result = await dispatch(addHomeServiceProduct(payload));
-    }
+    const result = isEditMode && editingId
+      ? await dispatch(editHomeServiceProduct({ homeServiceProductId: editingId, ...payload }))
+      : await dispatch(addHomeServiceProduct(payload));
 
     const success = isEditMode
       ? editHomeServiceProduct.fulfilled.match(result)
@@ -222,7 +270,7 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Total Products</span>
               <span className="text-4xl font-bold">
-                {loading ? <Skeleton className="h-10 w-24" /> : count}
+                {productsLoading ? <Skeleton className="h-10 w-24" /> : count}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-indigo-100">
@@ -236,7 +284,7 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Active</span>
               <span className="text-4xl font-bold">
-                {loading ? <Skeleton className="h-10 w-20" /> : activeCount}
+                {productsLoading ? <Skeleton className="h-10 w-20" /> : activeCount}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-teal-100">
@@ -250,11 +298,11 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Avg Price</span>
               <span className="text-4xl font-bold">
-                {loading ? (
+                {productsLoading ? (
                   <Skeleton className="h-10 w-24" />
-                ) : list.length > 0 ? (
+                ) : products.length > 0 ? (
                   `AED ${Math.round(
-                    list.reduce((a: number, p: any) => a + (p.price || 0), 0) / list.length
+                    products.reduce((a: number, p: any) => a + (p.price || 0), 0) / products.length
                   )}`
                 ) : (
                   'AED 0'
@@ -283,11 +331,60 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
                 />
               </div>
 
+              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder="All Buildings" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Buildings</SelectItem>
+                  {buildings.map((building: any) => (
+                    <SelectItem key={building.id} value={building.id}>
+                      {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={selectedServiceId}
+                onValueChange={(val) => {
+                  setSelectedServiceId(val);
+                  setPage(1); 
+                }}
+                disabled={servicesLoading || !!propServiceId}
+              >
+                <SelectTrigger className="w-64">
+                  <SelectValue
+                    placeholder={
+                      servicesLoading
+                        ? 'Loading services...'
+                        : homeServices.length === 0
+                        ? 'No services'
+                        : 'Select Service'
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {homeServices.length === 0 ? (
+                    <SelectItem value="none" disabled>
+                      {servicesLoading ? 'Loading...' : 'No home services found'}
+                    </SelectItem>
+                  ) : (
+                    homeServices.map((service: any) => (
+                      <SelectItem key={service.id} value={service.id}>
+                        {service?.title?.[currentLang]}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+
               <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger asChild>
                   <Button
                     onClick={handleOpenAdd}
                     className="gap-2 bg-emerald-600 hover:bg-emerald-700"
+                    disabled={!activeServiceId}
                   >
                     <Plus className="h-4 w-4" /> Add Product
                   </Button>
@@ -306,23 +403,17 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
                         <Label>Name (English) *</Label>
                         <Input
                           value={formData.nameEn}
-                          onChange={(e) =>
-                            setFormData((p) => ({ ...p, nameEn: e.target.value }))
-                          }
+                          onChange={(e) => setFormData((p) => ({ ...p, nameEn: e.target.value }))}
                           placeholder="Premium Cleaning"
                           className={errors.nameEn ? 'border-red-500' : ''}
                         />
-                        {errors.nameEn && (
-                          <p className="text-xs text-red-500 mt-1">{errors.nameEn}</p>
-                        )}
+                        {errors.nameEn && <p className="text-xs text-red-500 mt-1">{errors.nameEn}</p>}
                       </div>
                       <div>
                         <Label>Name (Arabic)</Label>
                         <Input
                           value={formData.nameAr}
-                          onChange={(e) =>
-                            setFormData((p) => ({ ...p, nameAr: e.target.value }))
-                          }
+                          onChange={(e) => setFormData((p) => ({ ...p, nameAr: e.target.value }))}
                           placeholder="تنظيف مميز"
                           dir={currentLang === 'ar' ? 'rtl' : 'ltr'}
                         />
@@ -333,7 +424,7 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
                   <DialogFooter>
                     <Button
                       onClick={handleSubmit}
-                      disabled={loading || addLoading || editLoading}
+                      disabled={productsLoading || addLoading || editLoading}
                     >
                       {addLoading || editLoading ? 'Saving...' : isEditMode ? 'Update' : 'Create'}
                     </Button>
@@ -356,7 +447,7 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {loading ? (
+                {productsLoading ? (
                   Array.from({ length: 6 }).map((_, i) => (
                     <TableRow key={i}>
                       <TableCell><Skeleton className="h-4 w-64" /></TableCell>
@@ -365,23 +456,21 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
                       <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
                     </TableRow>
                   ))
-                ) : list.length === 0 ? (
+                ) : products.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={4} className="text-center py-12 text-muted-foreground">
-                      No products found
+                      {activeServiceId
+                        ? 'No products found for this service'
+                        : 'Please select a home service to view products'}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  list.map((product: any) => (
+                  products.map((product: any) => (
                     <TableRow key={product.id}>
-                      <TableCell className="font-medium">
-                        {getDisplayName(product)}
-                      </TableCell>
+                      <TableCell className="font-medium">{getDisplayName(product)}</TableCell>
                       <TableCell>AED {product.price ?? 0}</TableCell>
                       <TableCell>
-                        <Badge
-                          variant={product.status === 'ACTIVE' ? 'default' : 'secondary'}
-                        >
+                        <Badge variant={product.status === 'ACTIVE' ? 'default' : 'secondary'}>
                           {product.status}
                         </Badge>
                       </TableCell>
@@ -412,57 +501,57 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
         </CardContent>
 
         {/* Pagination */}
-        <div className="px-4 pb-4">
-          <Pagination>
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious
-                  href="#"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (page > 1) setPage(page - 1);
-                  }}
-                  className={page === 1 ? 'pointer-events-none opacity-50' : ''}
-                />
-              </PaginationItem>
-
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <PaginationItem key={p}>
-                  <PaginationLink
+        {count > ITEMS_PER_PAGE && (
+          <div className="px-4 pb-4">
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
                     href="#"
-                    isActive={p === page}
                     onClick={(e) => {
                       e.preventDefault();
-                      setPage(p);
+                      if (page > 1) setPage(page - 1);
                     }}
-                  >
-                    {p}
-                  </PaginationLink>
+                    className={page === 1 ? 'pointer-events-none opacity-50' : ''}
+                  />
                 </PaginationItem>
-              ))}
-
-              <PaginationItem>
-                <PaginationNext
-                  href="#"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (page < totalPages) setPage(page + 1);
-                  }}
-                  className={page === totalPages ? 'pointer-events-none opacity-50' : ''}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
-        </div>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                  <PaginationItem key={p}>
+                    <PaginationLink
+                      href="#"
+                      isActive={p === page}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setPage(p);
+                      }}
+                    >
+                      {p}
+                    </PaginationLink>
+                  </PaginationItem>
+                ))}
+                <PaginationItem>
+                  <PaginationNext
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (page < totalPages) setPage(page + 1);
+                    }}
+                    className={page === totalPages ? 'pointer-events-none opacity-50' : ''}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </div>
+        )}
       </Card>
 
+      {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-xl">Permanently Delete Product?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action <strong>cannot be undone</strong>. This will permanently delete the product
-              and remove it from all booking options.
+              This action <strong>cannot be undone</strong>. This will permanently delete the product.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -470,28 +559,21 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
             <div className="space-y-4 py-4">
               <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
                 <p className="text-sm font-medium text-orange-900">
-                  To confirm deletion, type the product name exactly as shown:
+                  Type the product name to confirm:
                 </p>
                 <p className="text-sm font-mono font-bold text-orange-800 mt-2">
                   {targetConfirmationText}
                 </p>
               </div>
-
               <div className="space-y-2">
-                <Label htmlFor="confirm-product-input">
-                  Enter the name above to continue:
-                </Label>
+                <Label>Confirm by typing the name</Label>
                 <Input
-                  id="confirm-product-input"
                   value={confirmText}
                   onChange={(e) => setConfirmText(e.target.value)}
-                  placeholder="Type the product name..."
+                  placeholder="Type name here..."
                   className="font-mono"
                   autoFocus
                 />
-                {confirmError && (
-                  <p className="text-sm text-red-600">{confirmError}</p>
-                )}
               </div>
             </div>
           )}
@@ -501,17 +583,16 @@ export default function HomeServiceProductsTable({ homeServiceId }: Props) {
               onClick={() => {
                 setDeleteId(null);
                 setConfirmText('');
-                setConfirmError('');
               }}
             >
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
-              disabled={!isDeleteConfirmed || loading}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={!isDeleteConfirmed}
+              className="bg-destructive"
             >
-              {loading ? 'Deleting...' : 'Delete Product'}
+              Delete Product
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

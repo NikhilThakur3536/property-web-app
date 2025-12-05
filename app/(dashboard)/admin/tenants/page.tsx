@@ -103,6 +103,7 @@ export default function TenantsTable() {
   const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [connectingTenantBuildingId, setConnectingTenantBuildingId] = useState<string>('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -361,8 +362,12 @@ export default function TenantsTable() {
   };
 
   const openConnectDialog = (tenantId: string) => {
+    const tenant = tenants.find(t => t.id === tenantId);
+    const buildingId = tenant?.buildingId || '';
+
     setConnectingTenant(tenantId);
-    setConnectProperty('');
+    setConnectingTenantBuildingId(buildingId);
+    setConnectProperty(''); 
     setConnectOpen(true);
   };
 
@@ -419,7 +424,9 @@ export default function TenantsTable() {
 
   const getBuildingName = (tenant: any): string => currentLang === 'ar' && tenant.building?.name?.ar ? tenant.building.name.ar : tenant.building?.name?.en || '—';
   const getBuildingTowerName = (tenant: any): string => currentLang === 'ar' && tenant.buildingTower?.name?.ar ? tenant.buildingTower.name.ar : tenant.buildingTower?.name?.en || '—';
-
+const availablePropertiesForAssignment = connectingTenantBuildingId
+    ? properties.filter(p => p.buildingId === connectingTenantBuildingId)
+    : properties;
   const formatPhone = (phone: string) => {
     if (!phone) return '—';
     if (phone.startsWith('+971') && phone.length === 13) {
@@ -1021,30 +1028,44 @@ export default function TenantsTable() {
       </Card>
 
       <Dialog open={connectOpen} onOpenChange={setConnectOpen}>
-        <DialogContent className='w-[550px]'>
+        <DialogContent className="w-[550px]">
           <DialogHeader>
             <DialogTitle>Assign Property</DialogTitle>
-            <DialogDescription>Select a property to assign to this tenant.</DialogDescription>
+            <DialogDescription>
+              {connectingTenantBuildingId
+                ? `Only showing properties from ${getBuildingName(tenants.find(t => t.id === connectingTenant))}`
+                : 'Tenant has no building assigned — showing all properties'}
+            </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <Select value={connectProperty} onValueChange={setConnectProperty}>
               <SelectTrigger>
-                <SelectValue placeholder="Choose property" />
+                <SelectValue placeholder={
+                  availablePropertiesForAssignment.length === 0
+                    ? "No properties available in this building"
+                    : "Select a property"
+                } />
               </SelectTrigger>
               <SelectContent>
-                {properties.map((p: any) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name?.[currentLang] || p.name?.en || p.id}
-                    {p.building?.name?.[currentLang] && ` (${p.building.name[currentLang]})`}
+                {availablePropertiesForAssignment.length === 0 ? (
+                  <SelectItem value="none" disabled>
+                    No properties found in this building
                   </SelectItem>
-                ))}
+                ) : (
+                  availablePropertiesForAssignment.map((p: any) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name?.[currentLang] || p.name?.en || p.id}
+                      {p.unit && ` (Unit ${p.unit})`}
+                    </SelectItem>
+                  ))
+                )}
               </SelectContent>
             </Select>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConnectOpen(false)}>Cancel</Button>
             <Button onClick={handleConnectSubmit} disabled={isSubmitting || !connectProperty}>
-              {isSubmitting ? 'Assigning...' : 'Assign'}
+              {isSubmitting ? 'Assigning...' : 'Assign Property'}
             </Button>
           </DialogFooter>
         </DialogContent>
