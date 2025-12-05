@@ -150,7 +150,7 @@ export default function LandlordsTable() {
     const last = currentLang === 'ar' && landlord.lastName?.ar ? landlord.lastName.ar : landlord.lastName?.en || '';
     return `${first} ${last}`.trim() || '—';
   };
-  
+
   const activeCount = landlords.filter((l: any) => l.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
 
@@ -523,7 +523,7 @@ export default function LandlordsTable() {
                 <DialogTrigger asChild>
                   <Button className="gap-2 whitespace-nowrap">
                     <Download className="h-4 w-4" />
-                    Download Report
+                    Report
                   </Button>
                 </DialogTrigger>
 

@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
-import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, Plus, Edit, Trash2, DollarSign, Users, Building2,CheckCircle2 } from 'lucide-react';
+import { Search, Plus, Edit, Trash2, DollarSign, Users, Building2, CheckCircle2, ImageIcon, Eye, X } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -26,7 +26,6 @@ import {
   DialogFooter,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,7 +45,10 @@ import {
   editAmenity,
   removeAmenity,
 } from '@/redux/actions/domain/amenities';
+import { listDomainBuildings } from '@/redux/actions/domainBuilding';
+import { uploadMediaDomain } from '@/redux/actions/domain/media';
 import { AppDispatch, RootState } from '@/redux/store';
+import type { MediaFile } from '@/redux/actions/domain/media';
 import {
   Pagination,
   PaginationContent,
@@ -60,14 +62,18 @@ const ITEMS_PER_PAGE = 10;
 
 export default function AmenitiesTable() {
   const dispatch = useDispatch<AppDispatch>();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { amenities, count, loading, error } = useSelector(
     (state: RootState) => state.amenity || {}
   );
 
   const { buildings, loading: buildingsLoading } = useSelector(
-      (state: RootState) => state.domainBuilding || { buildings: [] }
-    );
+    (state: RootState) => state.domainBuilding || { buildings: [] }
+  );
+
+  const mediaState = useSelector((state: RootState) => state.media || { files: [], loading: false, error: null });
+  const { files: uploadedMediaList, loading: mediaLoading, error: mediaError } = mediaState;
 
   const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
 
@@ -77,21 +83,24 @@ export default function AmenitiesTable() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [confirmText, setConfirmText] = useState('');
   const [confirmError, setConfirmError] = useState('');
 
   const [formData, setFormData] = useState({
-    propertyId: '', 
     nameEn: '',
     nameAr: '',
     descriptionEn: '',
     descriptionAr: '',
+    buildingId:'',
     capacity: '',
     price: '',
-    mediaId: '',
+    mediaFile: null as File | null,
+    uploadedMedia: null as MediaFile | null,
   });
+
   const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const activeCount = amenities.filter((a: any) => a.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
@@ -103,11 +112,11 @@ export default function AmenitiesTable() {
           limit: ITEMS_PER_PAGE,
           offset: (currentPage - 1) * ITEMS_PER_PAGE,
           searchKey: search?.trim() || undefined,
-          buildingId:filterBuildingId || undefined,
+          buildingId: filterBuildingId || undefined,
         })
       );
     },
-    [dispatch,filterBuildingId]
+    [dispatch, filterBuildingId]
   );
 
   const getDisplayName = (amenity: any): string => {
@@ -120,7 +129,6 @@ export default function AmenitiesTable() {
     ? amenities.find((a: any) => a.id === deleteId)
     : null;
 
-
   const targetConfirmationText = amenityToDelete
     ? getDisplayName(amenityToDelete)
     : '';
@@ -128,14 +136,40 @@ export default function AmenitiesTable() {
   const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
 
   useEffect(() => {
-  if (!buildingsLoading && buildings.length > 0 && !filterBuildingId) {
-    setFilterBuildingId(buildings[0].id);
-  }
-}, [buildings, buildingsLoading, filterBuildingId]);
+    if (!buildingsLoading && buildings.length > 0 && !filterBuildingId) {
+      setFilterBuildingId(buildings[0].id);
+    }
+  }, [buildings, buildingsLoading, filterBuildingId]);
 
-  useEffect(()=>{
-    dispatch(listDomainBuildings({limit:20,offset:0}))
-  },[dispatch])
+  useEffect(() => {
+    dispatch(listDomainBuildings({ limit: 20, offset: 0 }));
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (uploadedMediaList.length > 0) {
+      const latestMedia = uploadedMediaList[uploadedMediaList.length - 1];
+      setFormData(prev => ({ ...prev, uploadedMedia: latestMedia }));
+    }
+  }, [uploadedMediaList]);
+
+  useEffect(() => {
+    if (mediaError) {
+      toast.error(mediaError || 'Failed to upload image');
+      setFormData(prev => ({ ...prev, mediaFile: null, uploadedMedia: null }));
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }, [mediaError]);
+
+  useEffect(() => {
+    if (!open) {
+      setFormData(prev => ({
+        ...prev,
+        mediaFile: null,
+        uploadedMedia: null,
+      }));
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }, [open]);
 
   const debouncedSearch = useCallback(
     debounce((term: string) => {
@@ -154,19 +188,32 @@ export default function AmenitiesTable() {
     return () => debouncedSearch.cancel();
   }, [page, searchTerm, debouncedSearch, fetchAmenities]);
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setFormData(prev => ({
+      ...prev,
+      mediaFile: file,
+      uploadedMedia: null,
+    }));
+
+    dispatch(uploadMediaDomain({ files: [file] }));
+  };
 
   const handleOpenAdd = () => {
     setIsEditMode(false);
     setEditingId(null);
     setFormData({
-      propertyId: '',
       nameEn: '',
       nameAr: '',
       descriptionEn: '',
       descriptionAr: '',
+      buildingId:'',
       capacity: '',
       price: '',
-      mediaId: '',
+      mediaFile: null,
+      uploadedMedia: null,
     });
     setErrors({});
     setOpen(true);
@@ -176,14 +223,15 @@ export default function AmenitiesTable() {
     setIsEditMode(true);
     setEditingId(amenity.id);
     setFormData({
-      propertyId: amenity.buildingId || '',
       nameEn: amenity.name?.en || '',
       nameAr: amenity.name?.ar || '',
+      buildingId:amenity.buildingId||'',
       descriptionEn: amenity.description?.en || '',
       descriptionAr: amenity.description?.ar || '',
       capacity: amenity.capacity?.toString() || '',
       price: amenity.price?.toString() || '',
-      mediaId: amenity.mediaId || '',
+      mediaFile: null,
+      uploadedMedia: amenity.media || null,
     });
     setErrors({});
     setOpen(true);
@@ -208,8 +256,12 @@ export default function AmenitiesTable() {
       return;
     }
 
+    if (!formData.uploadedMedia) {
+      toast.error('Please upload an image for the amenity');
+      return;
+    }
+
     const payload: any = {
-      propertyId: formData.propertyId || undefined,
       name: {
         en: formData.nameEn.trim(),
         ...(formData.nameAr.trim() && { ar: formData.nameAr.trim() }),
@@ -222,9 +274,10 @@ export default function AmenitiesTable() {
             },
           }
         : {}),
+        buildingId:formData.buildingId,
       capacity: Number(formData.capacity),
       price: Number(formData.price),
-      ...(formData.mediaId && { mediaId: formData.mediaId }),
+      mediaId: formData.uploadedMedia.id,
     };
 
     let result;
@@ -259,9 +312,7 @@ export default function AmenitiesTable() {
     setDeleteId(null);
   };
 
-  
-
-  const getBuildingName = (amenity: any): string =>    {
+  const getBuildingName = (amenity: any): string => {
     const name = amenity.building?.name || amenity.buildingTower?.name;
     return currentLang === 'ar' && name?.ar ? name.ar : name?.en || '—';
   };
@@ -303,7 +354,7 @@ export default function AmenitiesTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Avg Capacity</span>
               <span className="text-4xl font-bold">
-                {loading ? <Skeleton className="h-10 w-16" /> : 
+                {loading ? <Skeleton className="h-10 w-16" /> :
                   amenities.length > 0
                     ? Math.round(
                         amenities.reduce((acc: number, a: any) => acc + a.capacity, 0) / amenities.length
@@ -322,7 +373,7 @@ export default function AmenitiesTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Avg Price</span>
               <span className="text-4xl font-bold">
-                {loading ? <Skeleton className="h-10 w-24" /> : 
+                {loading ? <Skeleton className="h-10 w-24" /> :
                   amenities.length > 0
                     ? `AED ${Math.round(
                         amenities.reduce((acc: number, a: any) => acc + a.price, 0) / amenities.length
@@ -430,7 +481,7 @@ export default function AmenitiesTable() {
                         <Input
                           type="number"
                           value={formData.capacity}
-                          onChange={(e) => setFormData((p => ({ ...p, capacity: e.target.value })))}
+                          onChange={(e) => setFormData((p) => ({ ...p, capacity: e.target.value }))}
                           placeholder="50"
                           className={errors.capacity ? 'border-red-500' : ''}
                         />
@@ -447,13 +498,68 @@ export default function AmenitiesTable() {
                         />
                         {errors.price && <p className="text-xs text-red-500 mt-1">{errors.price}</p>}
                       </div>
+                      <div>
+                        <Label>Building *</Label>
+                      <Select value={formData.buildingId} onValueChange={(v) => setFormData({ ...formData, buildingId: v})}>
+                        <SelectTrigger><SelectValue placeholder="Select building" /></SelectTrigger>
+                        <SelectContent>
+                          {buildings.map((b) => (
+                            <SelectItem key={b.id} value={b.id}>{b.name?.[currentLang]}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      </div>
                     </div>
 
+
+
+                    {/* Media Upload */}
+                    <div className="col-span-full space-y-3">
+                      <Label>Amenity Image *</Label>
+                      <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleFileChange}
+                          className="hidden"
+                          id="amenity-media-upload"
+                          disabled={mediaLoading}
+                        />
+                        <label htmlFor="amenity-media-upload" className="cursor-pointer">
+                          {!formData.uploadedMedia?.url &&(<div className="mx-auto w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mb-4">
+                            <ImageIcon className="h-8 w-8 text-gray-500" />
+                          </div>)}
+                          <p className="text-sm text-muted-foreground">
+                            {mediaLoading
+                              ? 'Uploading image...'
+                              : formData.mediaFile
+                              ? formData.mediaFile.name
+                              : formData.uploadedMedia
+                              ? 'Image ready'
+                              : 'Click to upload image'}
+                            {!formData.uploadedMedia?.url && (' | ')}
+                            {!formData.uploadedMedia?.url && (<span className="text-primary font-medium">Browse</span>)}
+                          </p>
+                        </label>
+
+                        {formData.uploadedMedia?.url && (
+                          <div className="mt-4 flex justify-center">
+                            <img
+                              src={formData.uploadedMedia.url}
+                              alt="Amenity preview"
+                              className="h-32 w-32 object-cover rounded-lg border"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   <DialogFooter>
-                    <Button onClick={handleSubmit} disabled={loading}>
-                      {loading ? 'Saving...' : isEditMode ? 'Update Amenity' : 'Create Amenity'}
+                    <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                    <Button onClick={handleSubmit} disabled={loading || mediaLoading}>
+                      {loading || mediaLoading ? 'Saving...' : isEditMode ? 'Update Amenity' : 'Create Amenity'}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -479,6 +585,7 @@ export default function AmenitiesTable() {
                 {loading ? (
                   Array.from({ length: 6 }).map((_, i) => (
                     <TableRow key={i}>
+                      <TableCell><Skeleton className="h-12 w-12 rounded-lg" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-48" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-16" /></TableCell>
@@ -489,7 +596,7 @@ export default function AmenitiesTable() {
                   ))
                 ) : amenities.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
                       No amenities found
                     </TableCell>
                   </TableRow>
@@ -510,6 +617,16 @@ export default function AmenitiesTable() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right space-x-1">
+                        {amenity.media?.url && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="bg-blue-600 hover:bg-blue-700 rounded-xl"
+                            onClick={() => setPreviewImage(amenity.media.url)}
+                          >
+                            <Eye className="h-4 w-4 text-white" />
+                          </Button>
+                        )}
                         <Button
                           size="icon"
                           variant="ghost"
@@ -568,7 +685,7 @@ export default function AmenitiesTable() {
                   href="#"
                   onClick={(e) => {
                     e.preventDefault();
-                    if (page < totalPages) setPage(page + 1);
+                    if (page < totalPages) setPage(page + +1);
                   }}
                   className={page === totalPages ? 'pointer-events-none opacity-50' : ''}
                 />
@@ -577,6 +694,29 @@ export default function AmenitiesTable() {
           </Pagination>
         </div>
       </Card>
+
+      {/* Large Image Preview Dialog */}
+      <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
+        <DialogContent className="max-w-4xl p-0 overflow-hidden bg-black/90">
+          <div className="relative">
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute right-4 top-4 z-10 bg-black/50 hover:bg-black/70"
+              onClick={() => setPreviewImage(null)}
+            >
+              <X className="h-5 w-5 text-white" />
+            </Button>
+            {previewImage && (
+              <img
+                src={previewImage}
+                alt="Amenity preview"
+                className="w-full h-auto max-h-[85vh] object-contain"
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
