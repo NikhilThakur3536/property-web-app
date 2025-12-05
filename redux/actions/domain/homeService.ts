@@ -99,14 +99,14 @@ export interface ApiResponse<T> {
 // List Home Services
 export const listHomeServices = createAsyncThunk<
   HomeServiceListResponse,
-  { propertyId?: string; offset?: number; limit?: number,searchKey?: string },
+  { buildingId?: string; offset?: number; limit?: number,searchKey?: string },
   { rejectValue: string }
 >('homeService/list', async (params, { rejectWithValue }) => {
   try {
-    const { propertyId, offset = 0, limit = 20 } = params;
+    const { buildingId, offset = 0, limit = 20 } = params;
     const response = await api.post<ApiResponse<HomeServiceListResponse>>(
       'domain/home/service/list',
-      { propertyId, offset, limit }
+      { buildingId, offset, limit }
     );
 
     if (!response.data.success || !response.data.data) {

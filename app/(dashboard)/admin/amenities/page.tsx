@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -25,6 +26,7 @@ import {
   DialogFooter,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -59,14 +61,16 @@ const ITEMS_PER_PAGE = 10;
 export default function AmenitiesTable() {
   const dispatch = useDispatch<AppDispatch>();
 
-  // Redux state from amenity slice
   const { amenities, count, loading, error } = useSelector(
     (state: RootState) => state.amenity || {}
   );
 
+  const { buildings, loading: buildingsLoading } = useSelector(
+      (state: RootState) => state.domainBuilding || { buildings: [] }
+    );
+
   const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
 
-  // Local state
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
@@ -76,20 +80,19 @@ export default function AmenitiesTable() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [formData, setFormData] = useState({
-    propertyId: '', // You may want to make this a select if you have buildings/towers list
+    propertyId: '', 
     nameEn: '',
     nameAr: '',
     descriptionEn: '',
     descriptionAr: '',
     capacity: '',
     price: '',
-    mediaId: '', // Optional image upload can be added later
+    mediaId: '',
   });
-
+  const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const activeCount = amenities.filter((a: any) => a.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
 
-  // Fetch amenities
   const fetchAmenities = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
@@ -97,13 +100,23 @@ export default function AmenitiesTable() {
           limit: ITEMS_PER_PAGE,
           offset: (currentPage - 1) * ITEMS_PER_PAGE,
           searchKey: search?.trim() || undefined,
+          buildingId:filterBuildingId || undefined,
         })
       );
     },
-    [dispatch]
+    [dispatch,filterBuildingId]
   );
 
-  // Debounced search
+  useEffect(() => {
+  if (!buildingsLoading && buildings.length > 0 && !filterBuildingId) {
+    setFilterBuildingId(buildings[0].id);
+  }
+}, [buildings, buildingsLoading, filterBuildingId]);
+
+  useEffect(()=>{
+    dispatch(listDomainBuildings({limit:20,offset:0}))
+  },[dispatch])
+
   const debouncedSearch = useCallback(
     debounce((term: string) => {
       setPage(1);
@@ -295,10 +308,10 @@ export default function AmenitiesTable() {
               <span className="text-4xl font-bold">
                 {loading ? <Skeleton className="h-10 w-24" /> : 
                   amenities.length > 0
-                    ? `SAR ${Math.round(
+                    ? `AED ${Math.round(
                         amenities.reduce((acc: number, a: any) => acc + a.price, 0) / amenities.length
                       )}`
-                    : 'SAR 0'}
+                    : 'AED 0'}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-amber-100">
@@ -322,6 +335,20 @@ export default function AmenitiesTable() {
                   className="pl-10 w-64"
                 />
               </div>
+
+              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder="All Buildings" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Buildings</SelectItem>
+                  {buildings.map((building: any) => (
+                    <SelectItem key={building.id} value={building.id}>
+                      {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
               <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger asChild>
@@ -395,7 +422,7 @@ export default function AmenitiesTable() {
                         {errors.capacity && <p className="text-xs text-red-500 mt-1">{errors.capacity}</p>}
                       </div>
                       <div>
-                        <Label>Price (SAR) *</Label>
+                        <Label>Price (AED) *</Label>
                         <Input
                           type="number"
                           value={formData.price}
@@ -407,7 +434,6 @@ export default function AmenitiesTable() {
                       </div>
                     </div>
 
-                    {/* Optional: Add building/tower selector or media upload here later */}
                   </div>
 
                   <DialogFooter>
@@ -462,7 +488,7 @@ export default function AmenitiesTable() {
                       <TableCell>
                         <Badge variant="outline">{amenity.capacity} people</Badge>
                       </TableCell>
-                      <TableCell>SAR {amenity.price}</TableCell>
+                      <TableCell>AED {amenity.price}</TableCell>
                       <TableCell>
                         <Badge variant={amenity.status === 'ACTIVE' ? 'default' : 'secondary'}>
                           {amenity.status}

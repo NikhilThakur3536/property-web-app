@@ -484,7 +484,7 @@ export default function HomeServiceBookingsTable() {
                           <SelectValue placeholder="All Services" />
                         </SelectTrigger>
                         <SelectContent>
-                          {homeServiceList?.rows?.map((h)=>(<SelectItem value={h.id} key={h.id}>{h?.title?.[currentLang]}</SelectItem>))}
+                          {homeServiceList?.rows?.map((h)=>(<SelectItem value={h.id} key={h.id}>{h.title?.[currentLang]}</SelectItem>))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -583,7 +583,7 @@ export default function HomeServiceBookingsTable() {
                         {getName(booking.homeService.title)}
                       </TableCell>
                       <TableCell>
-                        {getName(booking.homeServiceProduct?.title)}
+                        {getName(booking.homeServiceProduct?.name)}
                       </TableCell>
                       <TableCell>{getStatusBadge(booking.homeServiceStatus)}</TableCell>
                       <TableCell>
@@ -653,7 +653,7 @@ export default function HomeServiceBookingsTable() {
             <div className="text-sm text-muted-foreground space-y-1">
               <div><strong>Customer:</strong> {selectedBooking && `${getName(selectedBooking.user.firstName)} ${getName(selectedBooking.user.lastName)}`}</div>
               <div><strong>Service:</strong> {selectedBooking && getName(selectedBooking.homeService.title)}</div>
-              <div><strong>Product:</strong> {selectedBooking && getName(selectedBooking?.homeServiceProduct?.title )}</div>
+              <div><strong>Product:</strong> {selectedBooking && getName(selectedBooking?.homeServiceProduct?.name )}</div>
               <div><strong>Date:</strong> {selectedBooking && formatDate(selectedBooking.bookingDate)}</div>
             </div>
 

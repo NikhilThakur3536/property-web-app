@@ -6,6 +6,13 @@ export interface Name {
   ar?: string;
 }
 
+export interface BuildingProperty {
+  name:{
+    ar?:string;
+    en?:string;
+  }
+}
+
 export interface User {
   id: string;
   firstName: Name;
@@ -37,6 +44,8 @@ export interface Payment {
   stripeSessionId?: string | null;
   paymentStatus: 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED';
   domainId: string;
+  building:BuildingProperty;
+  property:BuildingProperty;
   isDeleted: boolean;
   status: string;
   createdAt: string;

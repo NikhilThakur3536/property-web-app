@@ -133,9 +133,9 @@ export default function BuildingsTable() {
     }
   }, [searchTerm, debouncedSearch]);
 
-  // useEffect(() => {
-  //   fetchBuildings(page, searchTerm.trim() || undefined);
-  // }, [page, fetchBuildings, searchTerm]);
+  useEffect(() => {
+    fetchBuildings(page, searchTerm.trim() || undefined);
+  }, [page, fetchBuildings, searchTerm]);
 
   const handleOpenAdd = () => {
     setIsEditMode(false);
@@ -181,7 +181,6 @@ export default function BuildingsTable() {
     return Object.keys(newErrors).length === 0;
   };
 
-  // THIS IS THE CORRECT PATTERN — same as your working BuildingsTab
   const handleSubmit = async () => {
     if (!validateForm()) {
       toast.error('Please fix the errors in the form');
@@ -434,7 +433,7 @@ export default function BuildingsTable() {
             <Table>
               <TableHeader className="bg-gray-100">
                 <TableRow>
-                  <TableHead>Name</TableHead>
+                  <TableHead>Building</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>Address</TableHead>
                   <TableHead>Area (sqm)</TableHead>
@@ -469,7 +468,7 @@ export default function BuildingsTable() {
                             </span>
                           </TooltipTrigger>
 
-                          <TooltipContent className="max-w-xs break-words p-2">
+                          <TooltipContent className="max-w-xs  p-2">
                             {getAddress(building)}
                           </TooltipContent>
                         </Tooltip>

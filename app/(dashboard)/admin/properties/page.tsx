@@ -71,6 +71,9 @@ const ITEMS_PER_PAGE = 10;
 export default function PropertiesTable() {
   const dispatch = useDispatch<AppDispatch>();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [filterBuildingId, setFilterBuildingId] = useState<string>('');
+  const [filterTowerId, setFilterTowerId] = useState<string>('');
+
 
   const {
     properties = [],
@@ -129,7 +132,6 @@ export default function PropertiesTable() {
     uploadedMedia: null as MediaFile | null,
   });
 
-  // Handle single file selection and auto-upload
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -137,14 +139,23 @@ export default function PropertiesTable() {
     setFormData(prev => ({
       ...prev,
       mediaFile: file,
-      uploadedMedia: null, // Reset previous upload
+      uploadedMedia: null, 
     }));
 
-    // Auto-upload using uploadMediaDomain
     dispatch(uploadMediaDomain({ files: [file] }));
   };
 
-  // Sync the latest uploaded media (only one)
+  useEffect(() => {
+      if (filterBuildingId || formData.buildingId) {
+        dispatch(listDomainBuildingTowers({
+          buildingId: filterBuildingId||formData?.buildingId,
+          limit: 100,
+          offset: 0,
+        }));
+      }
+    }, [filterBuildingId, dispatch, formData.buildingId]);
+    
+
   useEffect(() => {
     if (uploadedMediaList.length > 0) {
       const latestMedia = uploadedMediaList[uploadedMediaList.length - 1];
@@ -152,7 +163,6 @@ export default function PropertiesTable() {
     }
   }, [uploadedMediaList]);
 
-  // Show upload errors
   useEffect(() => {
     if (mediaError) {
       toast.error(mediaError || 'Failed to upload image');
@@ -161,7 +171,6 @@ export default function PropertiesTable() {
     }
   }, [mediaError]);
 
-  // Reset media when dialog closes
   useEffect(() => {
     if (!open) {
       setFormData(prev => ({
@@ -184,10 +193,12 @@ export default function PropertiesTable() {
           limit: ITEMS_PER_PAGE,
           offset: (currentPage - 1) * ITEMS_PER_PAGE,
           searchKey: search?.trim() || undefined,
+          buildingId:filterBuildingId || undefined,
+          buildingTowerId:filterTowerId || undefined, 
         })
       );
     },
-    [dispatch]
+    [dispatch,filterBuildingId,filterTowerId]
   );
 
   const debouncedSearch = useCallback(
@@ -400,6 +411,39 @@ export default function PropertiesTable() {
                 />
               </div>
 
+              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder="All Buildings" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Buildings</SelectItem>
+                  {buildings.map((building: any) => (
+                    <SelectItem key={building.id} value={building.id}>
+                      {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={filterTowerId}
+                onValueChange={(val) => setFilterTowerId(val === 'all' ? '' : val)}
+                disabled={!filterBuildingId}
+              >
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder={filterBuildingId ? "All Towers" : "Select building first"} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Towers</SelectItem>
+                  {towers.map((tower: any) => (
+                    <SelectItem key={tower.id} value={tower.id}>
+                      {tower.name?.[currentLang] || tower.name?.en || 'Unnamed Tower'}
+                      {tower.totalUnits ? ` (${tower.totalUnits} units)` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger asChild>
                   <Button onClick={handleOpenAdd} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
@@ -598,6 +642,7 @@ export default function PropertiesTable() {
                 <TableRow>
                   <TableHead>Property</TableHead>
                   <TableHead>Building</TableHead>
+                  <TableHead>Building Tower</TableHead>
                   <TableHead>Location</TableHead>
                   <TableHead>Owner</TableHead>
                   <TableHead>Bedrooms</TableHead>
@@ -627,11 +672,12 @@ export default function PropertiesTable() {
                     <TableRow key={property.id}>
                       <TableCell className="font-medium">{getPropertyName(property)}</TableCell>
                       <TableCell>{getBuildingName(property.building)}</TableCell>
-                      <TableCell className="max-w-xs truncate">
+                      <TableCell>{property.buildingTower?.name?.[currentLang]}</TableCell>
+                      <TableCell className="max-w-12 ">
                         <TooltipProvider>
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <span className="block truncate cursor-help">
+                              <span className="block truncate cursor-help  line-clamp-2">
                                 {currentLang === 'ar' && property.location?.ar ? property.location.ar : property.location?.en || '—'}
                               </span>
                             </TooltipTrigger>

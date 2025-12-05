@@ -15,6 +15,13 @@ export interface Details{
   }
 }
 
+export interface Name{
+  name:{
+    ar?:string;
+    en:string;
+  }
+}
+
 export interface Service{
   title:{
     ar:string;
@@ -40,7 +47,7 @@ export interface BookingRow {
   property: Details;
   homeService: Service;
   serviceProvider: Details;
-  homeServiceProduct: Details;
+  homeServiceProduct: Name;
   domainId: string;
   homeServiceStatus: HomeServiceStatus;
   paymentStatus: string;

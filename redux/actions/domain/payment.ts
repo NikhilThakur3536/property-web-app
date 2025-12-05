@@ -7,6 +7,13 @@ export interface Name {
   ar?: string;
 }
 
+export interface BuildingProperty {
+  name:{
+    ar?:string;
+    en?:string;
+  }
+}
+
 export interface User {
   id: string;
   firstName: Name;
@@ -42,6 +49,8 @@ export interface Payment {
   domainId: string;
   isDeleted: boolean;
   status: string;
+  building:BuildingProperty;
+  property:BuildingProperty;
   createdAt: string;
   updatedAt: string;
   user?: User;

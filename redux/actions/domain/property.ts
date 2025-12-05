@@ -130,13 +130,21 @@ export type PropertyListResponse = PropertyListData;
 // List Properties
 export const listProperties = createAsyncThunk<
   PropertyListResponse,
-  { limit?: number; offset?: number,searchKey?: string },
+  { limit?: number; offset?: number,searchKey?: string,buildingId?:string, buildingTowerId?:string },
   { rejectValue: string }
 >('property/list', async (params, { rejectWithValue }) => {
+  const param: Record<string, any> = {
+      ...(params.limit !== undefined && { limit: params.limit }),
+      ...(params.offset !== undefined && { offset: params.offset }),
+      ...(params.searchKey?.trim() && { searchKey: params.searchKey.trim() }),
+      ...(params.buildingId?.trim() && { buildingId: params.buildingId.trim() }),
+      ...(params.buildingTowerId?.trim() && { buildingTowerId: params.buildingTowerId.trim() }),
+    };
+  
   try {
     const response = await api.post<ApiResponse<PropertyListResponse>>(
       'domain/property/list',
-      params
+      param
     );
 
     if (!response.data.success || !response.data.data) {

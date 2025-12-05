@@ -55,59 +55,73 @@ export function LoginForm() {
   }, [error])
 
   return (
-    <Card className="w-full max-w-md p-8 shadow-2xl border-0">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-foreground mb-2">Welcome</h1>
-        <p className="text-muted-foreground">Sign in to your account</p>
-      </div>
+  <main className="relative h-screen w-full flex items-center justify-center overflow-hidden">
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="space-y-2">
-          <Label>Email</Label>
-          <Input
-            type="email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+    {/* Background Image (fills entire screen) */}
+    <div 
+      className="absolute inset-0 bg-cover bg-center bg-no-repeat z-0"
+      style={{ backgroundImage: "url('/bg.jpg')" }}
+    />
+
+    {/* Blurred dark overlay */}
+    <div className="absolute inset-0 bg-black/40 backdrop-blur-sm z-10"></div>
+
+    {/* Login Card */}
+    <div className="relative z-20 w-full flex justify-center ">
+      <Card className="w-full max-w-md p-6 shadow-2xl border-0 bg-white/90 backdrop-blur-md">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-foreground mb-2 text-center">Welcome</h1>
+          <p className="text-muted-foreground text-center">Sign in to your account</p>
         </div>
 
-        <div className="space-y-2">
-          <Label>Password</Label>
-          <Input
-            type="password"
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </div>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-2">
+            <Label>Email</Label>
+            <Input
+              type="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
 
-        <div className="space-y-2">
-          <Label>Role</Label>
-          <Select
-            value={role}
-            onValueChange={(value) => dispatch(setRole(value as "admin" | "buildingManager" | ""))}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select your role" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="buildingManager">Building Manager</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+          <div className="space-y-2">
+            <Label>Password</Label>
+            <Input
+              type="password"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
 
-        <Button
-          type="submit"
-          disabled={loading}
-          className="w-full h-10 mt-8"
-        >
-          {loading ? "Signing in..." : "Sign In"}
-        </Button>
-      </form>
-    </Card>
-  )
+          <div className="space-y-2">
+            <Label>Role</Label>
+            <Select
+              value={role}
+              onValueChange={(value) =>
+                dispatch(setRole(value as "admin" | "buildingManager" | ""))
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select your role" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="admin">Admin</SelectItem>
+                <SelectItem value="buildingManager">Building Manager</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Button type="submit" disabled={loading} className="w-full h-10 mt-8">
+            {loading ? "Signing in..." : "Sign In"}
+          </Button>
+        </form>
+      </Card>
+    </div>
+  </main>
+);
+
 }

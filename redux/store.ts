@@ -33,6 +33,7 @@ import buildingManagerMappingReducer from './slices/domain/buildingManagerMappin
 import mediaReducer from './slices/domain/mediaSlice'
 import paymentReducer from './slices/domain/paymentSlice'
 import advertisementReducer from  './slices/domain/advertisementsSlice'
+import dashboardReducer from './slices/domain/domainDashBoardSlice'
 
 export const store = configureStore({
     reducer:{
@@ -68,7 +69,8 @@ export const store = configureStore({
         buildingManagerMapping:buildingManagerMappingReducer,
         media:mediaReducer,
         payment:paymentReducer,
-        advertisement:advertisementReducer
+        advertisement:advertisementReducer,
+        dashboard:dashboardReducer
     }
 })
 

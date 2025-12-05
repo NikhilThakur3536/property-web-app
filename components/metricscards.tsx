@@ -108,7 +108,7 @@ export default function MetricCards() {
 
         const chartOptions = {
           responsive: true,
-          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          plugins: { legend: { display: false }, tooltip: { enabled: false }, dottedBackground: false, },
           scales: { x: { display: false }, y: { display: false } },
         };
 

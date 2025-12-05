@@ -287,8 +287,10 @@ export default function PaymentsTable() {
               <TableHeader className="bg-gray-50">
                 <TableRow>
                   <TableHead>Invoice</TableHead>
-                  <TableHead>User</TableHead>
                   <TableHead>Event Type</TableHead>
+                  <TableHead>User</TableHead>
+                  <TableHead>Building</TableHead>
+                  <TableHead>Property</TableHead>
                   <TableHead>Amount</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead>Status</TableHead>
@@ -315,11 +317,11 @@ export default function PaymentsTable() {
                 ) : (
                   payments.map((payment) => (
                     <TableRow key={payment.id}>
-                      <TableCell className="font-medium">
+                      <TableCell className="font-medium truncate max-w-12">
                         <TooltipProvider>
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <span className="text-blue-600 hover:underline cursor-help">
+                              <span className="text-blue-600 hover:underline cursor-help ">
                                 {payment.invoiceNumber}
                               </span>
                             </TooltipTrigger>
@@ -331,17 +333,28 @@ export default function PaymentsTable() {
                       </TableCell>
 
                       <TableCell>
+                        <Badge className={getTypeBadgeVariant(payment.type)}>
+                          {getTypeLabel(payment.type)}
+                        </Badge>
+                      </TableCell>
+
+                      <TableCell>
                         <div className="flex items-center gap-2">
                           <User className="h-4 w-4 text-muted-foreground" />
                           <span className="font-medium">{getUserName(payment)}</span>
                         </div>
                       </TableCell>
-
                       <TableCell>
-                        <Badge className={getTypeBadgeVariant(payment.type)}>
-                          {getTypeLabel(payment.type)}
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{payment?.building?.name?.[currentLang]}</span>
+                        </div>
                       </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{payment?.property?.name?.[currentLang]}</span>
+                        </div>
+                      </TableCell>
+
 
                       <TableCell className="font-semibold text-emerald-600">
                         AED {parseFloat(payment.amount).toFixed(2)}

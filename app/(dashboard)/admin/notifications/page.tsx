@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Bell, Search, CheckCircle, Circle } from 'lucide-react';
+import { Bell, Search, CheckCircle, CircleX,  } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import {
@@ -142,7 +142,7 @@ export default function NotificationsTable() {
               </span>
             </div>
             <div className="p-3 rounded-xl bg-red-100">
-              <Circle className="h-8 w-8 text-red-600" />
+              <CircleX className="h-8 w-8 text-red-600" />
             </div>
           </CardContent>
         </Card>

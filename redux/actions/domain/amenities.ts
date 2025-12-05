@@ -80,7 +80,7 @@ export interface ApiResponse<T> {
 // List Amenities
 export const listAmenities = createAsyncThunk<
   AmenityListResponse,
-  { limit?: number; offset?: number,searchKey?: string },
+  { limit?: number; offset?: number,searchKey?: string, buildingId?:string },
   { rejectValue: string }
 >('amenity/list', async (params, { rejectWithValue }) => {
   try {

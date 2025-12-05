@@ -2,7 +2,6 @@ import { createAsyncThunk } from '@reduxjs/toolkit';
 import api from '@/lib/axiosInstance';
 
 // ====================== Interfaces ======================
-
 export interface AdvertisementMedia {
   id: string;
   type: string;
@@ -17,6 +16,8 @@ export interface AdvertisementMedia {
   updatedAt: string;
 }
 
+export type AdvertisementEntity = 'Payments' | 'HomeServiceBooking' | 'Community';
+
 export interface Advertisement {
   id: string;
   buildingId: string;
@@ -27,6 +28,7 @@ export interface Advertisement {
   domainId: string;
   status: 'ACTIVE' | 'INACTIVE';
   isDeleted: boolean;
+  entityType: AdvertisementEntity,
   createdAt: string;
   updatedAt: string;
   media: AdvertisementMedia;
@@ -40,9 +42,22 @@ export interface AdvertisementListResponse {
 export interface CreateAdvertisementPayload {
   buildingId: string;
   mediaId: string;
+  status?: 'ACTIVE' | 'INACTIVE';
   priority: number;
   title: string;
-  description: string;
+  description?: string;
+  entityType?: AdvertisementEntity;
+}
+
+export interface EditAdvertisementPayload {
+  advertisementId: string;
+  mediaId?: string;
+  status?: 'ACTIVE' | 'INACTIVE';
+  priority?: number;
+  title?: string;
+  description?: string;
+  buildingId?: string;
+  entityType?: AdvertisementEntity;
 }
 
 export interface ApiResponse<T> {
@@ -80,14 +95,22 @@ export const listAdvertisements = createAsyncThunk<
   {
     limit?: number;
     offset?: number;
-    searchKey?: string;
+    buildingId?: string;
+    searchKey?:string
   },
   { rejectValue: string }
->('advertisement/list', async (params = { limit: 20, offset: 0 }, { rejectWithValue }) => {
+>('advertisement/list', async (params, { rejectWithValue }) => {
+  const param: Record<string, any> = {
+      ...(params.limit !== undefined && { limit: params.limit }),
+      ...(params.offset !== undefined && { offset: params.offset }),
+      ...(params.searchKey?.trim() && { searchKey: params.searchKey.trim() }),
+      ...(params.buildingId?.trim() && { buildingId: params.buildingId.trim() }),
+    };
+  
   try {
     const response = await api.post<ApiResponse<AdvertisementListResponse>>(
       '/domain/advertisement/list',
-      params
+      param
     );
 
     if (!response.data.success || !response.data.data) {
@@ -95,6 +118,57 @@ export const listAdvertisements = createAsyncThunk<
     }
 
     return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
+  }
+});
+
+export const editAdvertisement = createAsyncThunk<
+  Advertisement,
+  EditAdvertisementPayload,
+  { rejectValue: string }
+>('advertisement/edit', async (payload, { rejectWithValue }) => {
+  try {
+    const { advertisementId, ...updateData } = payload;
+
+    const response = await api.post<ApiResponse<Advertisement>>(
+      '/domain/advertisement/edit',
+      {
+        advertisementId,
+        ...updateData,
+      }
+    );
+
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to update advertisement');
+    }
+
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
+  }
+});
+
+export const removeAdvertisement = createAsyncThunk<
+  { advertisementId: string },
+  { advertisementId: string },
+  { rejectValue: string }
+>('advertisement/remove', async ({ advertisementId }, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<{ advertisementId: string }>>(
+      '/domain/advertisement/remove',
+      { advertisementId }
+    );
+
+    if (!response.data.success) {
+      return rejectWithValue(response.data.message || 'Failed to delete advertisement');
+    }
+
+    return { advertisementId };
   } catch (error: any) {
     return rejectWithValue(
       error.response?.data?.message || error.message || 'Network error'
