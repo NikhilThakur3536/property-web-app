@@ -102,6 +102,7 @@ export default function BuildingsTable() {
     type: '' as BuildingType | '',
     totalArea: '',
     totalParking: '',
+    status:'',
     addressEn: '',
     addressAr: '',
   });
@@ -148,6 +149,7 @@ export default function BuildingsTable() {
       nameAr: '',
       type: '',
       totalArea: '',
+      status:"",
       totalParking: '',
       addressEn: '',
       addressAr: '',
@@ -164,6 +166,7 @@ export default function BuildingsTable() {
       nameEn: building.name?.en || '',
       nameAr: building.name?.ar || '',
       type: building.type,
+      status:building.status ||'',
       totalArea: building.totalArea?.toString() ?? '',
       totalParking: building.totalParking?.toString() ?? '',
       addressEn: building.address?.en || '',
@@ -218,6 +221,7 @@ export default function BuildingsTable() {
         en: formData.addressEn.trim(),
         ...(formData.addressAr.trim() && { ar: formData.addressAr.trim() }),
       },
+      status:formData.status
     };
 
     let result;
@@ -429,6 +433,21 @@ export default function BuildingsTable() {
                           dir="rtl"
                         />
                       </div>
+                    </div>
+                    <div>
+                      <Label>Status *</Label>
+                      <Select
+                        value={formData.status}
+                        onValueChange={(value) => setFormData((p) => ({ ...p, status: value  }))}
+                      >
+                        <SelectTrigger className={errors.type ? 'border-red-500' : ''}>
+                          <SelectValue placeholder="Select type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ACTIVE">ACTIVE</SelectItem>
+                          <SelectItem value="INACTIVE">INACTIVE</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
 
