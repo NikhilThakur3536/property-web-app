@@ -3,8 +3,10 @@ import {
   listHomeServiceProducts,
   addHomeServiceProduct,
   editHomeServiceProduct,
+  deleteHomeServiceProduct, // ← Added
   HomeServiceProduct,
   HomeServiceProductListResponse,
+  HomeServiceProductResponse,
 } from '@/redux/actions/domain/serviceProducts';
 
 interface HomeServiceProductState {
@@ -12,10 +14,15 @@ interface HomeServiceProductState {
   count: number;
   loading: boolean;
   error: string | null;
+
   addLoading: boolean;
   addError: string | null;
+
   editLoading: boolean;
   editError: string | null;
+
+  deleteLoading: boolean;     // ← New
+  deleteError: string | null; // ← New
 }
 
 const initialState: HomeServiceProductState = {
@@ -27,6 +34,8 @@ const initialState: HomeServiceProductState = {
   addError: null,
   editLoading: false,
   editError: null,
+  deleteLoading: false,
+  deleteError: null,
 };
 
 const homeServiceProductSlice = createSlice({
@@ -37,10 +46,12 @@ const homeServiceProductSlice = createSlice({
       state.error = null;
       state.addError = null;
       state.editError = null;
+      state.deleteError = null; // ← Clear delete error too
     },
   },
   extraReducers: (builder) => {
     builder
+      // ==================== LIST ====================
       .addCase(listHomeServiceProducts.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -55,16 +66,17 @@ const homeServiceProductSlice = createSlice({
         state.error = action.payload || 'Failed to load home service products';
       })
 
+      // ==================== ADD ====================
       .addCase(addHomeServiceProduct.pending, (state) => {
         state.addLoading = true;
         state.addError = null;
       })
-      .addCase(addHomeServiceProduct.fulfilled, (state, action) => {
+      .addCase(addHomeServiceProduct.fulfilled, (state, action: PayloadAction<HomeServiceProductResponse>) => {
         state.addLoading = false;
         state.list.unshift({
-          ...action.payload,
           id: action.payload.id,
           propertyId: action.payload.homeServiceId,
+          homeServiceId: action.payload.homeServiceId,
           title: action.payload.name,
           name: action.payload.name,
           mediaId: null,
@@ -83,11 +95,12 @@ const homeServiceProductSlice = createSlice({
         state.addError = action.payload || 'Failed to add home service product';
       })
 
+      // ==================== EDIT ====================
       .addCase(editHomeServiceProduct.pending, (state) => {
         state.editLoading = true;
         state.editError = null;
       })
-      .addCase(editHomeServiceProduct.fulfilled, (state, action) => {
+      .addCase(editHomeServiceProduct.fulfilled, (state, action: PayloadAction<HomeServiceProductResponse>) => {
         state.editLoading = false;
         const index = state.list.findIndex((item) => item.id === action.payload.id);
         if (index !== -1) {
@@ -95,6 +108,7 @@ const homeServiceProductSlice = createSlice({
             ...state.list[index],
             ...action.payload,
             propertyId: action.payload.homeServiceId,
+            homeServiceId: action.payload.homeServiceId,
             name: action.payload.name,
             title: action.payload.name,
           };
@@ -103,6 +117,20 @@ const homeServiceProductSlice = createSlice({
       .addCase(editHomeServiceProduct.rejected, (state, action) => {
         state.editLoading = false;
         state.editError = action.payload || 'Failed to edit home service product';
+      })
+
+      .addCase(deleteHomeServiceProduct.pending, (state) => {
+        state.deleteLoading = true;
+        state.deleteError = null;
+      })
+      .addCase(deleteHomeServiceProduct.fulfilled, (state, action: PayloadAction<HomeServiceProductResponse>) => {
+        state.deleteLoading = false;
+        state.list = state.list.filter((item) => item.id !== action.payload.id);
+        state.count -= 1;
+      })
+      .addCase(deleteHomeServiceProduct.rejected, (state, action) => {
+        state.deleteLoading = false;
+        state.deleteError = action.payload || 'Failed to delete home service product';
       });
   },
 });

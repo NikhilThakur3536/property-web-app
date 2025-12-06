@@ -177,8 +177,7 @@ export default function BuildingManagersTable() {
       firstName: { [currentLang]: formData.firstName.trim() },
       lastName: { [currentLang]: formData.lastName.trim() },
       email: formData.email.trim(),
-      phoneNumber: formData.phoneNumber.trim(),
-      // Addresses are NOT translatable — send as { city: "..." }
+      phoneNumber: `+971${formData.phoneNumber.trim()}`,
       homeAddress: { city: formData.homeAddress.trim() },
       deliveryAddress: { city: formData.deliveryAddress.trim() },
     };
@@ -338,11 +337,25 @@ export default function BuildingManagersTable() {
                     </div>
 
                     <div>
-                      <Label>Phone</Label>
-                      <Input
-                        value={formData.phoneNumber}
-                        onChange={(e) => setFormData(p => ({ ...p, phoneNumber: e.target.value }))}
-                      />
+                      <Label>Phone Number *</Label>
+                        <div className="flex">
+                          <div className="inline-flex items-center px-3 text-gray-700 bg-gray-100 border border-r-0 border-gray-300 rounded-l-md text-sm font-medium">
+                            +971
+                          </div>
+                          <Input
+                            type="tel"
+                            value={formData.phoneNumber}
+                            onChange={(e) => {
+                              const value = e.target.value.replace(/\D/g, '').slice(0, 8);
+                              setFormData(prev => ({ ...prev, phoneNumber: value }));
+                            }}
+                            placeholder="501234567"
+                            className={`rounded-l-none border-l-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${
+                              errors.phoneNumber ? 'border-red-500' : ''
+                            }`}
+                            maxLength={8}
+                          />
+                        </div>
                     </div>
 
                     {!isEditMode && (

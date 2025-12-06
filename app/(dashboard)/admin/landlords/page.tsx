@@ -373,7 +373,7 @@ export default function LandlordsTable() {
         ...(formData.lastNameAr.trim() && { ar: formData.lastNameAr.trim() }),
       },
       email: formData.email.trim(),
-      phoneNumber: formData.phoneNumber.trim(),
+      phoneNumber: `+971${formData.phoneNumber.trim()}`,
       homeAddress: {
         city: formData.homeAddressCity.trim(),
         ...(formData.homeAddressArea.trim() && { area: formData.homeAddressArea.trim() }),

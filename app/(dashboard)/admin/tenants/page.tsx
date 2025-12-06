@@ -422,7 +422,7 @@ export default function TenantsTable() {
   };
 
 
-  const getBuildingName = (tenant: any): string => currentLang === 'ar' && tenant.building?.name?.ar ? tenant.building.name.ar : tenant.building?.name?.en || '—';
+  const getBuildingName = (tenant: any): string => currentLang === 'ar' && tenant.building?.name?.ar ? tenant.building.name.ar : tenant?.building?.name?.en || '—';
   const getBuildingTowerName = (tenant: any): string => currentLang === 'ar' && tenant.buildingTower?.name?.ar ? tenant.buildingTower.name.ar : tenant.buildingTower?.name?.en || '—';
 const availablePropertiesForAssignment = connectingTenantBuildingId
     ? properties.filter(p => p.buildingId === connectingTenantBuildingId)
@@ -760,12 +760,24 @@ const availablePropertiesForAssignment = connectingTenantBuildingId
                       </div>
                       <div>
                         <Label>Phone Number *</Label>
-                        <Input
-                          value={formData.phoneNumber}
-                          onChange={(e) => setFormData(p => ({ ...p, phoneNumber: e.target.value }))}
-                          placeholder="+966 50 123 4567"
-                          className={errors.phoneNumber ? 'border-red-500' : ''}
-                        />
+                        <div className="flex">
+                          <div className="inline-flex items-center px-3 text-gray-700 bg-gray-100 border border-r-0 border-gray-300 rounded-l-md text-sm font-medium">
+                            +971
+                          </div>
+                          <Input
+                            type="tel"
+                            value={formData.phoneNumber}
+                            onChange={(e) => {
+                              const value = e.target.value.replace(/\D/g, '').slice(0, 8);
+                              setFormData(prev => ({ ...prev, phoneNumber: value }));
+                            }}
+                            placeholder="501234567"
+                            className={`rounded-l-none border-l-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${
+                              errors.phoneNumber ? 'border-red-500' : ''
+                            }`}
+                            maxLength={8}
+                          />
+                        </div>
                         {errors.phoneNumber && <p className="text-xs text-red-500 mt-1">{errors.phoneNumber}</p>}
                       </div>
                     </div>

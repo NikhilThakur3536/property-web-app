@@ -171,7 +171,7 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" className="w-[250px] bg-white border-r">
       <SidebarHeader className="p-3 border-b bg-gray-50">
         <div className="flex items-center gap-3 w-full group-data-[state=collapsed]:justify-center">
-          <div className="w-10 h-10 rounded-full bg-black p-2 border-2 border-white flex items-center justify-center overflow-hidden shrink-0">
+          <div className="w-10 h-10 rounded-full bg-black p-2 border-2 border-white flex items-center justify-center overflow-hidden shrink-0 group-data-[state=collapsed]:hidden">
             <Image src="/almaha.png" width={40} height={40} alt="logo" />
           </div>
 

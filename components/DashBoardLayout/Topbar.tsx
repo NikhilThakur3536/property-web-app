@@ -43,7 +43,7 @@ export default function Topbar() {
   }, [dispatch]);
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
-  const recentNotifications = notifications.slice(0, 8); // Show latest 8
+  const recentNotifications = notifications.slice(0, 8);
 
   const displayName = profile?.name || "Loading...";
   const displayEmail = profile?.email || "";
@@ -56,6 +56,7 @@ export default function Topbar() {
     const result = await dispatch(markNotificationsAsRead({ notificationIds: unreadIds }));
     if (markNotificationsAsRead.fulfilled.match(result)) {
       toast.success("All notifications marked as read");
+      dispatch(listNotifications({ limit: 50, offset: 0 }))
     }
   };
 

@@ -62,7 +62,7 @@ export interface ApiResponse<T> {
 // List Home Service Products
 export const listHomeServiceProducts = createAsyncThunk<
   HomeServiceProductListResponse,
-  { homeServiceId: string; offset: 10; limit?: number,searchKey?: string },
+  { homeServiceId: string; offset: number; limit?: number,searchKey?: string },
   { rejectValue: string }
 >('homeServiceProduct/list', async (params, { rejectWithValue }) => {
   try {
@@ -130,5 +130,29 @@ export const editHomeServiceProduct = createAsyncThunk<
     return response.data.data;
   } catch (error: any) {
     return rejectWithValue(error.response?.data?.message || error.message || 'Network error');
+  }
+});
+
+// Delete Home Service Product
+export const deleteHomeServiceProduct = createAsyncThunk<
+  HomeServiceProductResponse,
+  { homeServiceProductId: string },
+  { rejectValue: string }
+>('homeServiceProduct/delete', async ({ homeServiceProductId }, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<HomeServiceProductResponse>>(
+      'domain/home/service/product/remove',
+      { homeServiceProductId }
+    );
+
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to delete home service product');
+    }
+
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
   }
 });

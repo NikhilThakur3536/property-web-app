@@ -317,7 +317,7 @@ const DashboardLayout = () => {
                         "w-full rounded-t-lg shadow-md hover:shadow-xl transition-all duration-300",
                         isOccupied ? "bg-[#F5A627]" : "bg-[#64C7A7]"
                       )}
-                      style={{ height: "140px" }}
+                      style={{ height: "260px" }}
                     />
                   </div>
                 );
