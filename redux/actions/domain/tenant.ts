@@ -36,6 +36,7 @@ export interface TenantResponse {
   firstName: Name;
   lastName: Name;
   email: string;
+  buildingId: string;
   phoneNumber: string;
   homeAddress: Address;
   deliveryAddress: Address;
