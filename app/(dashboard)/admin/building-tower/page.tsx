@@ -374,7 +374,7 @@ export default function BuildingTowersTable() {
                         />
                       </div>
                     </div>
-
+                    <div className='flex gap-10'>
                     <div>
                       <Label>Building *</Label>
                       <Select
@@ -394,32 +394,6 @@ export default function BuildingTowersTable() {
                       </Select>
                       {errors.buildingId && <p className="text-xs text-red-500 mt-1">{errors.buildingId}</p>}
                     </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label>Total Units *</Label>
-                        <Input
-                          type="number"
-                          value={formData.totalUnits}
-                          onChange={(e) => setFormData((p) => ({ ...p, totalUnits: e.target.value }))}
-                          placeholder="120"
-                          className={errors.totalUnits ? 'border-red-500' : ''}
-                        />
-                        {errors.totalUnits && <p className="text-xs text-red-500 mt-1">{errors.totalUnits}</p>}
-                      </div>
-                      <div>
-                        <Label>Floors *</Label>
-                        <Input
-                          type="number"
-                          value={formData.floors}
-                          onChange={(e) => setFormData((p) => ({ ...p, floors: e.target.value }))}
-                          placeholder="25"
-                          className={errors.floors ? 'border-red-500' : ''}
-                        />
-                        {errors.floors && <p className="text-xs text-red-500 mt-1">{errors.floors}</p>}
-                      </div>
-                    </div>
-
                     <div>
                       <Label>Status</Label>
                       <Select
@@ -437,7 +411,32 @@ export default function BuildingTowersTable() {
                         </SelectContent>
                       </Select>
                     </div>
-                  </div>
+                    <div>
+                        <Label>Total Units *</Label>
+                        <Input
+                          type="number"
+                          value={formData.totalUnits}
+                          onChange={(e) => setFormData((p) => ({ ...p, totalUnits: e.target.value }))}
+                          placeholder="120"
+                          className={errors.totalUnits ? 'border-red-500' : ''}
+                          style={{width:"150px"}}
+                        />
+                        {errors.totalUnits && <p className="text-xs text-red-500 mt-1">{errors.totalUnits}</p>}
+                      </div>
+                      <div>
+                        <Label>Floors *</Label>
+                        <Input
+                          type="number"
+                          value={formData.floors}
+                          onChange={(e) => setFormData((p) => ({ ...p, floors: e.target.value }))}
+                          placeholder="25"
+                          className={errors.floors ? 'border-red-500' : ''}
+                        />
+                        {errors.floors && <p className="text-xs text-red-500 mt-1">{errors.floors}</p>}
+                      </div>
+
+                    </div>
+                    </div>
 
                   <DialogFooter>
                     <Button onClick={handleSubmit} disabled={actionLoading}>

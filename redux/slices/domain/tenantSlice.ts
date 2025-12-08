@@ -38,6 +38,7 @@ const tenantSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
+    // List Tenants
     builder
       .addCase(listTenants.pending, (state) => {
         state.loading = true;
@@ -50,9 +51,10 @@ const tenantSlice = createSlice({
       })
       .addCase(listTenants.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || 'Failed to load tenants';
+        state.error = action.payload as string ?? 'Failed to load tenants';
       });
 
+    // Add Tenant
     builder
       .addCase(addTenant.pending, (state) => {
         state.loading = true;
@@ -66,9 +68,10 @@ const tenantSlice = createSlice({
       })
       .addCase(addTenant.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || 'Failed to add tenant';
+        state.error = action.payload as string ?? 'Failed to add tenant';
       });
 
+    // Edit Tenant
     builder
       .addCase(editTenant.pending, (state) => {
         state.loading = true;
@@ -76,17 +79,24 @@ const tenantSlice = createSlice({
       })
       .addCase(editTenant.fulfilled, (state, action: PayloadAction<Tenant>) => {
         state.loading = false;
-        const index = state.tenants.findIndex((t) => t.id === action.payload.id);
+        const updatedTenant = action.payload;
+
+        const index = state.tenants.findIndex((t) => t.id === updatedTenant.id);
         if (index !== -1) {
-          state.tenants[index] = action.payload;
+          state.tenants[index] = updatedTenant;
         }
-        state.currentTenant = action.payload;
+
+        // Update currentTenant if it's the one being edited
+        if (state.currentTenant?.id === updatedTenant.id) {
+          state.currentTenant = updatedTenant;
+        }
       })
       .addCase(editTenant.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || 'Failed to edit tenant';
+        state.error = action.payload as string ?? 'Failed to update tenant';
       });
 
+    // Remove Tenant
     builder
       .addCase(removeTenant.pending, (state) => {
         state.loading = true;
@@ -94,17 +104,20 @@ const tenantSlice = createSlice({
       })
       .addCase(removeTenant.fulfilled, (state, action: PayloadAction<string>) => {
         state.loading = false;
-        state.tenants = state.tenants.filter((t) => t.id !== action.payload);
+        const deletedId = action.payload;
+        state.tenants = state.tenants.filter((t) => t.id !== deletedId);
         state.count -= 1;
-        if (state.currentTenant?.id === action.payload) {
+
+        if (state.currentTenant?.id === deletedId) {
           state.currentTenant = null;
         }
       })
       .addCase(removeTenant.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || 'Failed to remove tenant';
+        state.error = action.payload as string ?? 'Failed to remove tenant';
       });
 
+    // Connect Property
     builder
       .addCase(connectPropertyToTenant.pending, (state) => {
         state.loading = true;
@@ -112,12 +125,14 @@ const tenantSlice = createSlice({
       })
       .addCase(connectPropertyToTenant.fulfilled, (state) => {
         state.loading = false;
+        // Optionally refetch tenant or update locally if needed
       })
       .addCase(connectPropertyToTenant.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || 'Failed to connect property';
+        state.error = action.payload as string ?? 'Failed to connect property';
       });
 
+    // Disconnect Property
     builder
       .addCase(disconnectPropertyFromTenant.pending, (state) => {
         state.loading = true;
@@ -128,7 +143,7 @@ const tenantSlice = createSlice({
       })
       .addCase(disconnectPropertyFromTenant.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || 'Failed to disconnect property';
+        state.error = action.payload as string ?? 'Failed to disconnect property';
       });
   },
 });

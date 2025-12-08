@@ -244,7 +244,7 @@ export default function UserActivitiesTable() {
                               </div>
                             )}
                           </div>
-                          <span className="font-medium text-sm">{activity.user?.firstName?.en || 'Unknown User'}</span>
+                          <span className="font-medium text-sm">{activity.user?.firstName?.[currentLang] || 'Unknown User'}</span>
                         </div>
                       </TableCell>
 

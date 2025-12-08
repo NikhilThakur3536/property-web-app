@@ -25,8 +25,10 @@ export interface PropertyDocument {
 
 export interface PropertyMedia {
   id: string;
-  type: 'image';
-  url: string;
+  media:{
+    type: 'image';
+    url: string;
+  };
   fileSize: number;
   userType: string;
   createdBy: string;
@@ -91,7 +93,9 @@ export interface Property {
   location: PropertyLocation;
   area: number;
   bedrooms: number;
-  mediaId:string;
+  parkingLot:string;
+  internalArea:number;
+  baclconyArea:string;
   floor: number;
   buildingTowerId:string;
   buildingId:string;
@@ -104,10 +108,10 @@ export interface Property {
   tenant:Owner;
   isHandedOver: boolean;
   tenantId?: string;
-  media:PropertyMedia;
+  propertyMedias:PropertyMedia;
   domainId: string;
   isDeleted: boolean;
-  status: 'ACTIVE';
+  propertyStatus: 'ACTIVE';
   createdAt: string;
   updatedAt: string;
   propertyDocuments?: PropertyDocumentFull[];

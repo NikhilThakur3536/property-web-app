@@ -467,6 +467,7 @@ export default function AdvertisementsPage() {
 
           <div className="space-y-6 py-4">
             {/* Status */}
+            <div className='flex gap-10'>
             <div className="space-y-2">
               <Label>Status *</Label>
               <Select
@@ -512,6 +513,32 @@ export default function AdvertisementsPage() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-2">
+              <Label>Link To (Optional)</Label>
+              <Select
+                value={formData.entity ?? ''}
+                onValueChange={(v) =>
+                  setFormData((p) => ({
+                    ...p,
+                    entity: v === '' ? undefined : (v as AdvertisementEntity),
+                  }))
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="None (General banner)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="None">None</SelectItem>
+                  <SelectItem value="Payments">Payments</SelectItem>
+                  <SelectItem value="HomeServiceBooking">Home Services</SelectItem>
+                  <SelectItem value="Community">Community</SelectItem>
+                </SelectContent>
+              </Select>
+              {/* <p className="text-xs text-muted-foreground">
+                Where should this ad redirect when clicked?
+              </p> */}
+            </div>
+            </div>
 
             <div className="space-y-2">
               <Label>Image *</Label>
@@ -553,34 +580,7 @@ export default function AdvertisementsPage() {
                   )}
                 </label>
               </div>
-            </div>
-
-            {/* Link To */}
-            <div className="space-y-2">
-              <Label>Link To (Optional)</Label>
-              <Select
-                value={formData.entity ?? ''}
-                onValueChange={(v) =>
-                  setFormData((p) => ({
-                    ...p,
-                    entity: v === '' ? undefined : (v as AdvertisementEntity),
-                  }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="None (General banner)" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="None">None</SelectItem>
-                  <SelectItem value="Payments">Payments</SelectItem>
-                  <SelectItem value="HomeServiceBooking">Home Services</SelectItem>
-                  <SelectItem value="Community">Community</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Where should this ad redirect when clicked?
-              </p>
-            </div>
+            </div>            
 
             {/* Priority */}
             <div className="space-y-2">

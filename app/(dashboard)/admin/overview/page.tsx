@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-
+import { ChartContainer, ChartTooltip,ChartTooltipContent } from '@/components/ui/chart';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,7 +25,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
-import { AlertCircle, DollarSign, Home, Calendar, FileText, User, ArrowRight } from 'lucide-react';
+import { AlertCircle, DollarSign, Home, Calendar, FileText, User, ArrowRight,TrendingUp} from 'lucide-react';
 import { format } from 'date-fns';
 
 import {
@@ -192,11 +192,11 @@ const DashboardLayout = () => {
   return (
     <div className="p-6 space-y-8 min-h-screen">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+        <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden h-32">
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
               <CardTitle className="text-sm font-medium text-gray-600">Total Revenue</CardTitle>
-              <div className="mt-3 text-4xl font-bold">AED {dashboardData.totalRevenue.toLocaleString()}</div>
+              <div className="mt-3 text-3xl font-bold">AED {dashboardData.totalRevenue.toLocaleString()}</div>
               <p className="text-xs text-gray-500 mt-2">All time revenue</p>
             </div>
             <div className="flex items-center justify-center pr-6">
@@ -207,11 +207,11 @@ const DashboardLayout = () => {
           </div>
         </Card>
 
-        <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+        <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden h-32">
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
               <CardTitle className="text-sm font-medium text-gray-600">Home Services</CardTitle>
-              <div className="mt-3 text-4xl font-bold">AED {dashboardData.homeServiceRevenue.toLocaleString()}</div>
+              <div className="mt-3 text-3xl font-bold">AED {dashboardData.homeServiceRevenue.toLocaleString()}</div>
               <p className="text-xs text-gray-500 mt-2">Service bookings</p>
             </div>
             <div className="flex items-center justify-center pr-6">
@@ -222,11 +222,11 @@ const DashboardLayout = () => {
           </div>
         </Card>
 
-        <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+        <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden h-32">
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
               <CardTitle className="text-sm font-medium text-gray-600">Amenity Revenue</CardTitle>
-              <div className="mt-3 text-4xl font-bold">AED {dashboardData.amenityRevenue.toLocaleString()}</div>
+              <div className="mt-3 text-3xl font-bold">AED {dashboardData.amenityRevenue.toLocaleString()}</div>
               <p className="text-xs text-gray-500 mt-2">Facility bookings</p>
             </div>
             <div className="flex items-center justify-center pr-6">
@@ -237,11 +237,11 @@ const DashboardLayout = () => {
           </div>
         </Card>
 
-        <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+        <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden h-32">
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
               <CardTitle className="text-sm font-medium text-gray-600">Total Reports</CardTitle>
-              <div className="mt-3 text-4xl font-bold text-orange-600">{dashboardData.totalReports}</div>
+              <div className="mt-3 text-3xl font-bold text-orange-600">{dashboardData.totalReports}</div>
               <p className="text-xs text-gray-500 mt-2">All submitted reports</p>
             </div>
             <div className="flex items-center justify-center pr-6">
@@ -254,52 +254,129 @@ const DashboardLayout = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <Card>
+        <Card className="max-h-[390px]">
           <CardHeader>
             <CardTitle className="text-xl">Booking Trends</CardTitle>
             <CardDescription>Daily bookings breakdown</CardDescription>
           </CardHeader>
-          <CardContent className="h-96">
+
+          <CardContent className="h-[200px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={barChartData} margin={{ top: 20, right: 30, left: 0, bottom: 10 }}>
-                <CartesianGrid strokeDasharray="4 4" stroke="#f3f4f6" vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#6b7280' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: '#6b7280' }} axisLine={false} tickLine={false} />
+              <BarChart
+                data={barChartData}
+                margin={{ top: 20, right: 30, left: 0, bottom: 10 }}
+              >
+                <defs>
+                  <pattern
+                    id="pattern-home"
+                    patternUnits="userSpaceOnUse"
+                    width="8"
+                    height="8"
+                    patternTransform="rotate(40)"
+                  >
+                    <rect width="8" height="8" fill="#10b981" opacity="0.35" />
+                    <line x1="0" y1="0" x2="0" y2="8" stroke="#10b981" strokeWidth="2" opacity={0.4} />
+                  </pattern>
+
+                  <pattern
+                    id="pattern-amenity"
+                    patternUnits="userSpaceOnUse"
+                    width="6"
+                    height="6"
+                  >
+                    <rect width="6" height="6" fill="#f59e0b" opacity="0.35" />
+                    <circle cx="3" cy="3" r="1" fill="#f59e0b" opacity="0.4" />
+                  </pattern>
+                </defs>
+
+                <CartesianGrid strokeDasharray="4 4" stroke="#f3f4f6" vertical />
+
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 12, fill: "#6b7280" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 12, fill: "#6b7280" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+
                 <RechartsTooltip
                   contentStyle={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '12px',
-                    boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
+                    backgroundColor: "rgba(255, 255, 255, 0.95)",
+                    border: "1px solid #e5e7eb",
+                    borderRadius: "12px",
+                    boxShadow: "0 10px 25px rgba(0,0,0,0.1)",
                   }}
-                  labelStyle={{ fontWeight: 'bold', color: '#1f2937' }}
+                  labelStyle={{ fontWeight: "bold", color: "#1f2937" }}
                 />
-                <Bar dataKey="homeService" stackId="a" radius={[8, 8, 0, 0]}>
+
+                <Bar dataKey="homeService" stackId="a" radius={[0, 0, 0, 0]}>
                   {barChartData.map((_, index) => (
-                    <Cell key={`home-${index}`} fill="#64C7A7" className="drop-shadow-md" />
+                    <Cell
+                      key={`home-${index}`}
+                      fill="url(#pattern-home)"
+                      stroke="#10b981"
+                      strokeWidth={1.6}
+                      strokeDasharray="4 3"
+                    />
                   ))}
                 </Bar>
+
                 <Bar dataKey="amenity" stackId="a" radius={[8, 8, 0, 0]}>
                   {barChartData.map((_, index) => (
-                    <Cell key={`amenity-${index}`} fill="#F5A627" className="drop-shadow-md" />
+                    <Cell
+                      key={`amenity-${index}`}
+                      fill="url(#pattern-amenity)"
+                      stroke="#f59e0b"
+                      strokeWidth={1.6}
+                      strokeDasharray="4 3"
+                    />
                   ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
-          <CardFooter className="flex justify-center gap-8 border-t pt-6 bg-gray-50/50">
+
+          <CardFooter className="flex justify-center gap-8 border-t pt-3 bg-gray-50/50">
+
             <div className="flex items-center gap-3">
-              <div className="w-4 h-4 rounded bg-emerald-500"></div>
+              <svg width="18" height="18">
+                <rect
+                  width="18"
+                  height="18"
+                  fill="url(#pattern-home)"
+                  stroke="#10b981"
+                  strokeWidth="1.6"
+                  strokeDasharray="4 3"
+                  rx="3"
+                />
+              </svg>
               <span className="text-sm font-medium text-gray-700">Home Services</span>
             </div>
+
             <div className="flex items-center gap-3">
-              <div className="w-4 h-4 rounded bg-orange-500"></div>
+              <svg width="18" height="18">
+                <rect
+                  width="18"
+                  height="18"
+                  fill="url(#pattern-amenity)"
+                  stroke="#f59e0b"
+                  strokeWidth="1.6"
+                  strokeDasharray="4 3"
+                  rx="3"
+                />
+              </svg>
               <span className="text-sm font-medium text-gray-700">Amenity Bookings</span>
             </div>
+
           </CardFooter>
         </Card>
 
-        <Card>
+
+        <Card className="max-h-[390px]">
           <CardHeader>
             <CardTitle className="text-xl">Property Overview</CardTitle>
             <CardDescription>
@@ -307,48 +384,127 @@ const DashboardLayout = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {Array.from({ length: dashboardData.totalProperties }, (_, i) => {
-                const isOccupied = i < dashboardData.occupiedProperties;
-                return (
-                  <div key={i} className="flex flex-col items-center group">
-                    <div
-                      className={cn(
-                        "w-full rounded-t-lg shadow-md hover:shadow-xl transition-all duration-300",
-                        isOccupied ? "bg-[#F5A627]" : "bg-[#64C7A7]"
-                      )}
-                      style={{ height: "260px" }}
-                    />
-                  </div>
-                );
-              })}
-            </div>
+            {(() => {
+              const barData = [
+                {
+                  status: "occupied",
+                  count: dashboardData.occupiedProperties,
+                  pattern: "pattern-occupied",
+                  colorVar: "var(--color-occupied)",
+                },
+                {
+                  status: "available",
+                  count: dashboardData.availableProperties,
+                  pattern: "pattern-available",
+                  colorVar: "var(--color-available)",
+                },
+              ];
+
+              return (
+                <ChartContainer
+                  config={{
+                    occupied: {
+                      label: "Occupied",
+                      color: "hsl(36.99, 91.15%, 55.69%)",
+                    },
+                    available: {
+                      label: "Available",
+                      color: "hsl(160.61, 46.92%, 58.63%)",
+                    },
+                  }}
+                  style={
+                    {
+                      ['--color-occupied' as any]: 'hsl(36.99, 91.15%, 55.69%)',
+                      ['--color-available' as any]: 'hsl(160.61, 46.92%, 58.63%)'
+                    } as React.CSSProperties
+                  }
+                  className="h-[220px] ml-2"
+                >
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      accessibilityLayer
+                      data={barData}
+                      layout="vertical"
+                      margin={{ left: 12, right: 12, top: 20, bottom: 20 }}
+                    >
+                      <defs>
+                        <pattern id="pattern-occupied" patternUnits="userSpaceOnUse" width="8" height="8">
+                          <rect width="8" height="8" fill={barData[0].colorVar} opacity="0.6" />
+                          <path d="M0 8L8 0" stroke="#f59e0b" strokeWidth="1" opacity="0.4" />
+                        </pattern>
+
+                        <pattern id="pattern-available" patternUnits="userSpaceOnUse" width="6" height="6">
+                          <rect width="6" height="6" fill={barData[1].colorVar} opacity="0.6" />
+                          <circle cx="3" cy="3" r="1" fill="#10b981" opacity="0.4" />
+                        </pattern>
+                        <linearGradient id="grad-occupied" x1="0" x2="1">
+                          <stop offset="0%" stopColor="rgba(255,255,255,0.06)" />
+                          <stop offset="100%" stopColor="rgba(0,0,0,0.02)" />
+                        </linearGradient>
+                      </defs>
+
+                      <YAxis
+                        dataKey="status"
+                        type="category"
+                        tickLine={false}
+                        axisLine={false}
+                        tickMargin={10}
+                        tickFormatter={(value) => (value === "occupied" ? "Occupied" : "Available")}
+                        style={{ fontSize: "14px", fill: "#374151" }}
+                      />
+                      <XAxis dataKey="count" type="number" hide />
+
+                      <ChartTooltip
+                        cursor={false}
+                        content={
+                          <ChartTooltipContent
+                            labelFormatter={(_, payload) =>
+                              payload?.[0]?.payload?.status === "occupied"
+                                ? "Occupied"
+                                : "Available"
+                            }
+                            formatter={(value) => `${value} properties`}
+                          />
+                        }
+                      />
+                      <Bar dataKey="count" layout="vertical" radius={8}>
+                        {barData.map((entry) => (
+                          <Cell
+                            key={entry.status}
+                            fill={`url(#${entry.pattern})`}
+                            stroke={`var(--color-${entry.status})`}    
+                            strokeWidth={1.8}
+                            strokeDasharray="4 3"
+                            fillOpacity={0.9}
+                            style={{ transition: "0.25s ease" }}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </ChartContainer>
+              );
+            })()}
           </CardContent>
-          <CardFooter className="border-t pt-6 bg-gray-50/50">
-            <div className="w-full space-y-6">
-              <div className="flex justify-center gap-8 text-sm font-medium">
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded bg-[#F5A627]"></div>
-                  <span>Occupied ({dashboardData.occupiedProperties})</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded bg-[#64C7A7]"></div>
-                  <span>Available ({dashboardData.availableProperties})</span>
-                </div>
+          <CardFooter className="flex-col items-center gap-4 border-t pt-4 bg-gray-50/50 text-sm">
+            <div className="flex gap-6 transform -translate-y-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-3 h-3 rounded-md"
+                  style={{ backgroundColor: "hsl(36.99, 91.15%, 55.69%)" }}
+                />
+                <span className="font-medium text-gray-700">
+                  Occupied: {dashboardData.occupiedProperties}
+                </span>
               </div>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="text-center bg-blue-50 p-4 rounded-xl border border-blue-200">
-                  <p className="text-3xl font-bold text-blue-600">{dashboardData.totalProperties}</p>
-                  <p className="text-xs text-gray-700 mt-1">Total</p>
-                </div>
-                <div className="text-center bg-[#F5A627]/20 p-4 rounded-xl border border-[#e69513]/50">
-                  <p className="text-3xl font-bold text-[#F5A627]">{dashboardData.occupiedProperties}</p>
-                  <p className="text-xs text-gray-700 mt-1">Occupied</p>
-                </div>
-                <div className="text-center bg-green-50 p-4 rounded-xl border border-green-200">
-                  <p className="text-3xl font-bold text-green-600">{dashboardData.availableProperties}</p>
-                  <p className="text-xs text-gray-700 mt-1">Available</p>
-                </div>
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-3 h-3 rounded-md"
+                  style={{ backgroundColor: "hsl(160.61, 46.92%, 58.63%)" }}
+                />
+                <span className="font-medium text-gray-700">
+                  Available: {dashboardData.availableProperties}
+                </span>
               </div>
             </div>
           </CardFooter>

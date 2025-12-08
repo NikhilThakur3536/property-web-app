@@ -370,28 +370,6 @@ export default function BuildingsTable() {
                       </div>
                     </div>
 
-                    <div>
-                      <Label>Building Type *</Label>
-                      <Select
-                        value={formData.type}
-                        onValueChange={(value) => setFormData((p) => ({ ...p, type: value as BuildingType }))}
-                      >
-                        <SelectTrigger className={errors.type ? 'border-red-500' : ''}>
-                          <SelectValue placeholder="Select type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="SOCIETY">Society</SelectItem>
-                          <SelectItem value="HOUSE">House</SelectItem>
-                          <SelectItem value="APARTMENT">Apartment</SelectItem>
-                          <SelectItem value="OFFICE">Office</SelectItem>
-                          <SelectItem value="MIXED">Mixed</SelectItem>
-                          <SelectItem value="VILLA_GROUP">Villa Group</SelectItem>
-                          <SelectItem value="BUILDING">Building</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      {errors.type && <p className="text-xs text-red-500 mt-1">{errors.type}</p>}
-                    </div>
-
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label>Total Area (sqm)</Label>
@@ -434,6 +412,28 @@ export default function BuildingsTable() {
                         />
                       </div>
                     </div>
+                    <div className='flex gap-10'>
+                    <div>
+                      <Label>Building Type *</Label>
+                      <Select
+                        value={formData.type}
+                        onValueChange={(value) => setFormData((p) => ({ ...p, type: value as BuildingType }))}
+                      >
+                        <SelectTrigger className={errors.type ? 'border-red-500' : ''}>
+                          <SelectValue placeholder="Select type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="SOCIETY">Society</SelectItem>
+                          <SelectItem value="HOUSE">House</SelectItem>
+                          <SelectItem value="APARTMENT">Apartment</SelectItem>
+                          <SelectItem value="OFFICE">Office</SelectItem>
+                          <SelectItem value="MIXED">Mixed</SelectItem>
+                          <SelectItem value="VILLA_GROUP">Villa Group</SelectItem>
+                          <SelectItem value="BUILDING">Building</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {errors.type && <p className="text-xs text-red-500 mt-1">{errors.type}</p>}
+                    </div>
                     <div>
                       <Label>Status *</Label>
                       <Select
@@ -448,6 +448,7 @@ export default function BuildingsTable() {
                           <SelectItem value="INACTIVE">INACTIVE</SelectItem>
                         </SelectContent>
                       </Select>
+                    </div>
                     </div>
                   </div>
 

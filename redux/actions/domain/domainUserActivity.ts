@@ -8,6 +8,12 @@ export interface UserActivity {
   eventId: string;
   userId: string;
   userName:string;
+  user:{
+    firstName:{
+      ar?:string;
+      en:string;
+    }
+  }
   userAvatar:string;
   domainId: string;
   message: string;

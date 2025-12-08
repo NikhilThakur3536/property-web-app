@@ -44,6 +44,7 @@ import {
   editServiceProvider,
   removeServiceProvider,
 } from '@/redux/actions/domain/serviceProvider';
+import { listHomeServices } from '@/redux/actions/domain/homeService';
 import { AppDispatch, RootState } from '@/redux/store';
 import {
   Pagination,
@@ -76,6 +77,13 @@ export default function ServiceProvidersTable() {
     (state: RootState) => (state.language?.code || 'en') as 'en' | 'ar'
   );
 
+  const { list:homeServiceList, loading:homeServiceLoading, error:homeServiceError, addSuccess, editSuccess, removeSuccess } = useSelector(
+    (state: RootState) => state.homeService || {}
+  );
+
+ 
+
+
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
@@ -98,11 +106,20 @@ export default function ServiceProvidersTable() {
   const activeCount = list?.filter((sp: any) => sp.status === 'ACTIVE').length || 0;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
 
+  useEffect(()=>{
+    if(open){
+      dispatch(listHomeServices({limit:20,offset:0}))
+    }  
+  },[open])
+ 
   const availableServices = [
     { id: 'svc-1', title: { en: 'Cleaning', ar: 'تنظيف' } },
     { id: 'svc-2', title: { en: 'Maintenance', ar: 'صيانة' } },
     { id: 'svc-3', title: { en: 'Pest Control', ar: 'مكافحة حشرات' } },
   ];
+
+
+
 
   const fetchProviders = useCallback(
     (currentPage: number, search?: string) => {
@@ -196,7 +213,7 @@ export default function ServiceProvidersTable() {
     }
 
     const payload = {
-      serviceId: formData.serviceId, // ← Now included!
+      serviceId: formData.serviceId, 
       name: {
         en: formData.nameEn.trim(),
         ...(formData.nameAr.trim() && { ar: formData.nameAr.trim() }),
@@ -327,7 +344,7 @@ export default function ServiceProvidersTable() {
                           <SelectValue placeholder="Select a home service" />
                         </SelectTrigger>
                         <SelectContent>
-                          {availableServices.map((svc) => (
+                          {homeServiceList?.rows?.map((svc) => (
                             <SelectItem key={svc.id} value={svc.id}>
                               {currentLang === 'ar' ? svc.title.ar : svc.title.en}
                             </SelectItem>
@@ -381,6 +398,7 @@ export default function ServiceProvidersTable() {
                       />
                       {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
                     </div>
+                    
                   </div>
 
                   <DialogFooter>
@@ -429,8 +447,8 @@ export default function ServiceProvidersTable() {
                   list?.map((provider: any) => (
                     <TableRow key={provider.id}>
                       <TableCell className="font-medium">
-                        {getServiceTitle(provider.serviceId)}
-                      </TableCell>
+                        {provider.homeService?.title?.[currentLang]}
+                      </TableCell>  
                       <TableCell className="font-medium">{getDisplayName(provider)}</TableCell>
                       <TableCell>{provider.phone || '—'}</TableCell>
                       <TableCell>{provider.email || '—'}</TableCell>

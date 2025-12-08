@@ -24,6 +24,12 @@ export interface Media {
 export interface ServiceProvider {
   id: string;
   serviceId: string;
+  homeService:{
+    title:{
+      ar?:string;
+      en:string;
+    }
+  }
   name: Name;
   email: string;
   phone: string;

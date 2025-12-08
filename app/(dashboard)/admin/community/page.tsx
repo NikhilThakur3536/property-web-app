@@ -346,15 +346,15 @@ export default function CommunityWallsTable() {
                   ))}
                 </SelectContent>
               </Select>
-
-              <Dialog open={openDialog} onOpenChange={setOpenDialog}>
+ 
+              <Dialog open={openDialog} onOpenChange={setOpenDialog} >
                 <DialogTrigger asChild>
                   <Button onClick={handleOpenAdd} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
                     <Plus className="h-4 w-4" />Add Community Wall
                   </Button>
                 </DialogTrigger>
 
-                <DialogContent className="sm:max-w-lg">
+                <DialogContent className="h-[90vh] overflow-y-auto sm:max-w-lg">
                   <DialogHeader>
                     <DialogTitle className="text-2xl">
                       {isEditMode ? 'Edit Community Wall' : 'Create New Community Wall'}
@@ -382,7 +382,7 @@ export default function CommunityWallsTable() {
                         dir={currentLang === 'ar' ? 'rtl' : 'ltr'}
                       />
                     </div>
-
+                    <div className='flex gap-10'>
                     <div>
                       <Label>Type *</Label>
                       <Select
@@ -418,6 +418,7 @@ export default function CommunityWallsTable() {
                         </SelectContent>
                       </Select>
                       {formErrors.buildingId && <p className="text-xs text-red-500 mt-1">{formErrors.buildingId}</p>}
+                    </div>
                     </div>
 
                     <div>

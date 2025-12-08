@@ -121,6 +121,9 @@ export default function PropertiesTable() {
     nameAr: '',
     locationEn: '',
     locationAr: '',
+    internalArea:'',
+    balconyArea:'',
+    parkingLot:'',
     area: '',
     bedrooms: '',
     floor: '',
@@ -258,6 +261,9 @@ export default function PropertiesTable() {
       locationEn: '',
       locationAr: '',
       area: '',
+      internalArea:'',
+      balconyArea:'',
+      parkingLot:'',
       bedrooms: '',
       floor: '',
       unit:'',
@@ -282,6 +288,9 @@ export default function PropertiesTable() {
       locationEn: property.location?.en || '',
       locationAr: property.location?.ar || '',
       area: property.area?.toString() || '',
+      internalArea:property.internalArea?.toString() || '',
+      balconyArea:property.balconyArea?.toString() || '',
+      parkingLot: property.parkingLot || '',
       bedrooms: property.bedrooms?.toString() || '',
       floor: property.floor?.toString() || '',
       noOfAdults: property.noOfAdults?.toString() || '',
@@ -306,12 +315,15 @@ export default function PropertiesTable() {
     const payload: any = {
       name: { en: formData.nameEn.trim() },
       location: { en: formData.locationEn.trim() },
+      internalArea: parseFloat(formData.internalArea) || 0,
+      balconyArea: parseFloat(formData.balconyArea.trim()) || '',
+      parkingLot: formData.parkingLot.trim() || '',
       area: parseFloat(formData.area) || 0,
       bedrooms: parseInt(formData.bedrooms) || 0,
       floor: parseInt(formData.floor) || 0,
       noOfAdults: parseInt(formData.noOfAdults) || 0,
       ownerId: formData.ownerId || undefined,
-      propertyStatus:formData.propertyStatus ||undefined,
+      propertyStatus:formData.propertyStatus ||'',
       buildingId: formData.buildingId || undefined,
       buildingTowerId: formData.buildingTowerId || undefined,
       isHandedOver: formData.isHandedOver,
@@ -466,7 +478,7 @@ export default function PropertiesTable() {
                   </Button>
                 </DialogTrigger>
 
-                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   <DialogHeader>
                     <DialogTitle>{isEditMode ? 'Edit Property' : 'Add New Property'}</DialogTitle>
                     <p className="text-sm text-muted-foreground">Fill in the property details below</p>
@@ -519,6 +531,20 @@ export default function PropertiesTable() {
                     <div className="space-y-2">
                       <Label>Area (sqft) *</Label>
                       <Input type="number" value={formData.area} onChange={(e) => setFormData({ ...formData, area: e.target.value })} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Internal Area (sqft)</Label>
+                      <Input type="number" value={formData.internalArea} onChange={(e) => setFormData({ ...formData, internalArea: e.target.value })} placeholder="Internal only" />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Balcony Area (sqft)</Label>
+                      <Input type="number" value={formData.balconyArea} onChange={(e) => setFormData({ ...formData, balconyArea: e.target.value })} placeholder="e.g. 120" />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Parking Lot</Label>
+                      <Input value={formData.parkingLot} onChange={(e) => setFormData({ ...formData, parkingLot: e.target.value })} placeholder="e.g. P-101, Basement A12" />
                     </div>
                     <div className="space-y-2">
                       <Label>Unit *</Label>
@@ -593,14 +619,14 @@ export default function PropertiesTable() {
                     </div>
 
                     {/* Handed Over */}
-                    <div className="col-span-2">
+                    {/* <div className="col-span-2">
                       <RadioGroup value={formData.isHandedOver ? 'yes' : 'no'} onValueChange={(v) => setFormData({ ...formData, isHandedOver: v === 'yes' })}>
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="yes" id="handedYes" />
                           <Label htmlFor="handedYes" className="font-normal cursor-pointer">Property handed over</Label>
                         </div>
                       </RadioGroup>
-                    </div>
+                    </div> */}
 
                     <div className="col-span-2 space-y-2">
                       <Label>Media *</Label>
@@ -657,6 +683,9 @@ export default function PropertiesTable() {
                   <TableHead>Building Tower</TableHead>
                   <TableHead>Location</TableHead>
                   <TableHead>Owner</TableHead>
+                  <TableHead>Internal Area</TableHead>
+                  <TableHead>Balcony Area</TableHead>
+                  <TableHead>Parking Lot</TableHead>
                   <TableHead>Bedrooms</TableHead>
                   <TableHead>Occupancy</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -698,15 +727,18 @@ export default function PropertiesTable() {
                         </TooltipProvider>
                       </TableCell>
                       <TableCell>{getOwnerName(property.owner)}</TableCell>
+                      <TableCell>{property.internalArea ||"-"}</TableCell>
+                      <TableCell>{property.balconyArea ||"-"}</TableCell>
+                      <TableCell>{property.parkingLot ||"-"}</TableCell>
                       <TableCell>{property.bedrooms || '—'}</TableCell>
                       <TableCell>
-                        <Badge variant={property.isHandedOver ? 'default' : 'secondary'}>
-                          {property.isHandedOver ? 'Occupied' : 'Vacant'}
+                        <Badge variant={property.propertyStatus === "AVAILABLE" ? 'default' : 'secondary'}>
+                          {property.propertyStatus}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right space-x-1">
-                        {property.media?.url && (
-                          <Button size="icon" variant="ghost" className="bg-blue-600 hover:bg-blue-700 rounded-xl" onClick={() => setPreviewImage(property.media.url)}>
+                        {property.propertyMedias?.[0].media?.url && (
+                          <Button size="icon" variant="ghost" className="bg-blue-600 hover:bg-blue-700 rounded-xl" onClick={() => setPreviewImage(property.propertyMedias?.[0].media?.url)}>
                             <Eye className="h-4 w-4 text-white" />
                           </Button>
                         )}
