@@ -54,6 +54,12 @@ export interface ServiceProviderResponse {
   serviceId: string;
   email: string;
   name: Name;
+  homeService:{
+    title:{
+      ar?:string;
+      en:string;
+    }
+  }
   phone: string;
   mediaId?: string | null;
   domainId: string;
