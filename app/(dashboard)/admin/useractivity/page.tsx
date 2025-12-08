@@ -200,7 +200,7 @@ export default function UserActivitiesTable() {
                   <TableHead className="w-12">User</TableHead>
                   <TableHead>Activity</TableHead>
                   <TableHead>Details</TableHead>
-                  <TableHead>Type</TableHead>
+                  <TableHead>User Type</TableHead>
                   <TableHead>Time</TableHead>
                 </TableRow>
               </TableHeader>
@@ -235,7 +235,7 @@ export default function UserActivitiesTable() {
                             {activity.userAvatar ? (
                               <img
                                 src={activity.userAvatar}
-                                alt={activity.userName}
+                                alt={activity.actor?.name}
                                 className="w-full h-full object-cover"
                               />
                             ) : (
@@ -244,7 +244,7 @@ export default function UserActivitiesTable() {
                               </div>
                             )}
                           </div>
-                          <span className="font-medium text-sm">{activity.user?.firstName?.[currentLang] || 'Unknown User'}</span>
+                          <span className="font-medium text-sm">{activity.actor?.name || 'Unknown User'}</span>
                         </div>
                       </TableCell>
 
