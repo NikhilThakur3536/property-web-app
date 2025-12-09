@@ -215,8 +215,7 @@ export default function MoveInsTable() {
                   className="pl-10 w-64"
                 />
               </div>
-            </div>
-            <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
               <SelectTrigger className="w-56">
                 <SelectValue placeholder="All Buildings" />
               </SelectTrigger>
@@ -229,6 +228,8 @@ export default function MoveInsTable() {
                 ))}
               </SelectContent>
             </Select>
+            </div>
+            
           </div>
         </CardHeader>
 
