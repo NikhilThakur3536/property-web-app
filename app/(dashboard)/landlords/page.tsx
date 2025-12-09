@@ -85,7 +85,7 @@ export default function LandlordsTable() {
     (state: RootState) => state.landlord || {}
   );
 
-  console.log("landlordstate",landlordstate)
+  // console.log("landlordstate",landlordstate)
 
   const { buildings, loading: buildingsLoading } = useSelector(
     (state: RootState) => state.domainBuilding || { buildings: [] }
@@ -95,7 +95,7 @@ export default function LandlordsTable() {
     (state: RootState) => state.domainBuildingTower || { rows: [] }
   );
 
-  const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
+  const currentLang = useSelector((state: RootState) => (state.language?.code || 'en'));
   const [confirmText, setConfirmText] = useState('');
   const [confirmError, setConfirmError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -150,6 +150,12 @@ export default function LandlordsTable() {
     const last = currentLang === 'ar' && landlord.lastName?.ar ? landlord.lastName.ar : landlord.lastName?.en || '';
     return `${first} ${last}`.trim() || '—';
   };
+
+  useEffect(()=>{
+    if(reportDialogOpen){
+      dispatch(listDomainBuildingTowers({limit:20,offset:0,buildingId:reportFilters.buildingId}))
+    }
+  },[reportFilters.buildingId])
 
   const activeCount = landlords.filter((l: any) => l.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
@@ -529,9 +535,9 @@ export default function LandlordsTable() {
 
                 <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
-                    <DialogTitle>Download Home Service Booking Report</DialogTitle>
+                    <DialogTitle>Download Landlord Report</DialogTitle>
                     <DialogDescription>
-                      Apply filters to generate a customized report. All fields are optional.
+                      Apply filters to generate a customized report.
                     </DialogDescription>
                   </DialogHeader>
 

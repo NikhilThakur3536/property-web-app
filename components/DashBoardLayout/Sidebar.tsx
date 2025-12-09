@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { usePathname } from "next/navigation"
-import { Building, ChevronDown, Megaphone, User, Wallet } from "lucide-react"
+import { BadgeDollarSign,LogOut, Building, ChevronDown, Megaphone, User, Wallet } from "lucide-react"
 import Image from "next/image"
 import {
   Sidebar,
@@ -17,9 +17,9 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarTrigger,
-  SidebarHeader
+  SidebarHeader,
+  SidebarFooter
 } from "@/components/ui/sidebar"
-
 import {
   Home,
   Landmark,
@@ -40,6 +40,8 @@ import {
   MoveUp as MoveUpIcon,
   MoveDown as MoveDownIcon,
 } from "lucide-react"
+import { useRouter } from "next/navigation"
+
 
 const menuStructure = [
   {
@@ -107,7 +109,99 @@ const menuStructure = [
       { title: "Service Providers", icon: Shield, url: "/service-providers" },
     ],
   },
-   {
+  {
+    title: "Payments",
+    icon: Wallet,
+    url: "/payments",
+  },
+  {
+    title: "Charges",
+    icon: BadgeDollarSign,
+    url: "/charges",
+  },
+  {
+    title: "Reports",
+    icon: FileText,
+    items: [
+      { title: "Reports", icon: FileText, url: "/reports" },
+      { title: "Report Priorities", icon: AlertCircle, url: "/report-priorities" },
+      { title: "Report Categories", icon: FileText, url: "/report-categories" },
+    ],
+  },
+  {
+    title: "Community",
+    icon: MessageSquare,
+    items: [
+      { title: "Community Wall", icon: MessageSquare, url: "/community" },
+      { title: "Notifications", icon: Bell, url: "/notifications" },
+    ],
+  },
+  {
+    title: "Activity",
+    icon: User2,
+    items: [
+      { title: "User Activity", icon: User2, url: "/useractivity" },
+    ],
+  },
+]
+
+
+const buildingManagerStructure = [
+  {
+    title: "Overview",
+    icon: Home,
+    url: "/overview",
+  },
+  {
+    title: "Advertisement",
+    icon: Megaphone,
+    url: "/advertisements",
+  },
+  {
+    title: "Residents",
+    icon: UserCheck,
+    items: [
+      { title: "Landlords", icon: Landmark, url: "/landlords" },
+      { title: "Tenants", icon: UserCheck, url: "/tenants" },
+      { title: "Move In", icon: MoveUpIcon, url: "/movein" },
+      { title: "Move Out", icon: MoveDownIcon, url: "/moveout" },
+    ],
+  },
+  {
+    title: "Properties",
+    icon: Building2,
+    items: [
+      { title: "Building Towers", icon: Building2, url: "/building-tower" },
+      { title: "Properties", icon: Building2, url: "/properties" },
+    ],
+  },
+  {
+    title: "Visits",
+    icon: Calendar,
+    items: [
+      { title: "Visits", icon: Calendar, url: "/visits" },
+      { title: "Visit Purposes", icon: Package, url: "/visit-purposes" },
+    ],
+  },
+  {
+    title: "Amenities",
+    icon: Wrench,
+    items: [
+      { title: "Amenities", icon: Wrench, url: "/amenities" },
+      { title: "Amenity Bookings", icon: CalendarCheck, url: "/amenity-bookings" },
+    ],
+  },
+  {
+    title: "Services",
+    icon: Wrench,
+    items: [
+      { title: "Home Services", icon: Wrench, url: "/home-services" },
+      { title: "Service Products", icon: ShoppingBag, url: "/service-products" },
+      { title: "Service Bookings", icon: Settings, url: "/service-bookings" },
+      { title: "Service Providers", icon: Shield, url: "/service-providers" },
+    ],
+  },
+  {
     title: "Payments",
     icon: Wallet,
     url: "/payments",
@@ -140,13 +234,44 @@ const menuStructure = [
 
 export function AppSidebar() {
   const pathname = usePathname()
+  const router = useRouter()
 
-  // Auto-open parent menu if any of its sub-items is active
+  // const handleLogout = () => {
+  //   localStorage.clear()
+
+  //   sessionStorage.clear()
+
+  //   router.push("/")
+    
+  // }
+
+  const getUserRole = () => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("userRole") || "admin"
+    }
+    return "admin"
+  }
+
+  const [userRole, setUserRole] = useState<string>("admin")
+
+  useEffect(() => {
+    setUserRole(getUserRole())
+
+    const handleStorageChange = () => {
+      setUserRole(getUserRole())
+    }
+
+    window.addEventListener("storage", handleStorageChange)
+    return () => window.removeEventListener("storage", handleStorageChange)
+  }, [])
+
+  const activeMenu = userRole === "buildingManager" ? buildingManagerStructure : menuStructure
+
   const getInitialOpenMenus = () => {
     const open: Record<string, boolean> = {}
-    menuStructure.forEach((item) => {
+    activeMenu.forEach((item) => {
       if (item.items) {
-        const hasActiveSubItem = item.items.some(sub => sub.url === pathname)
+        const hasActiveSubItem = item.items.some((sub) => sub.url === pathname)
         if (hasActiveSubItem) {
           open[item.title] = true
         }
@@ -157,15 +282,19 @@ export function AppSidebar() {
 
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>(getInitialOpenMenus)
 
+  useEffect(() => {
+    setOpenMenus(getInitialOpenMenus())
+  }, [pathname, userRole])
+
   const toggleMenu = (title: string) => {
-    setOpenMenus(prev => ({
+    setOpenMenus((prev) => ({
       ...prev,
       [title]: !prev[title],
     }))
   }
 
   const isActive = (url: string | undefined) => pathname === url
-  const isParentActive = (items?: any[]) => items?.some(item => isActive(item.url))
+  const isParentActive = (items?: any[]) => items?.some((item) => isActive(item.url))
 
   return (
     <Sidebar collapsible="icon" className="w-[250px] bg-white border-r">
@@ -174,23 +303,21 @@ export function AppSidebar() {
           <div className="w-10 h-10 rounded-full bg-black p-2 border-2 border-white flex items-center justify-center overflow-hidden shrink-0 group-data-[state=collapsed]:hidden">
             <Image src="/almaha.png" width={40} height={40} alt="logo" />
           </div>
-
           <div className="flex flex-col gap-[0.1rem] items-start justify-center transform -translate-y-1 group-data-[state=collapsed]:hidden">
             <span className="text-lg font-semibold">Al Maha</span>
             <span className="text-[.6rem] text-muted-foreground">Domain Dashboard</span>
           </div>
-
           <div className="ml-auto">
             <SidebarTrigger />
           </div>
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="bg-white">
+      <SidebarContent className="bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {menuStructure.map((item) => {
+              {activeMenu.map((item) => {
                 const hasSubmenu = Array.isArray(item.items)
                 const parentActive = isParentActive(item.items)
                 const itemActive = isActive(item.url)
@@ -199,7 +326,6 @@ export function AppSidebar() {
                   <SidebarMenuItem key={item.title}>
                     {hasSubmenu ? (
                       <>
-                        {/* Parent Menu Button */}
                         <SidebarMenuButton
                           asChild={false}
                           onClick={() => toggleMenu(item.title)}
@@ -221,7 +347,7 @@ export function AppSidebar() {
                           </div>
                         </SidebarMenuButton>
 
-                        {/* Submenu */}
+                        {/* Submenu Items */}
                         <SidebarMenuSub
                           className={`
                             overflow-hidden transition-all duration-300 ease-in-out
@@ -230,7 +356,6 @@ export function AppSidebar() {
                         >
                           {item.items?.map((subItem) => {
                             const subActive = isActive(subItem.url)
-
                             return (
                               <SidebarMenuSubItem key={subItem.title}>
                                 <SidebarMenuSubButton asChild>
@@ -238,13 +363,12 @@ export function AppSidebar() {
                                     href={subItem.url}
                                     className={`
                                       hover:bg-emerald-100 hover:text-emerald-700 rounded-md transition-colors
-                                      ${subActive 
-                                        ? "bg-emerald-100 text-emerald-700 font-medium" 
-                                        : "text-sidebar-foreground"
-                                      }
+                                      ${subActive
+                                        ? "bg-emerald-100 text-emerald-700 font-medium"
+                                        : "text-sidebar-foreground"}
                                     `}
                                   >
-                                    <subItem.icon className="mr-2 h-4 w-4 " color="black" />
+                                    <subItem.icon className="mr-2 h-4 w-4" color="black" />
                                     <span>{subItem.title}</span>
                                   </a>
                                 </SidebarMenuSubButton>
@@ -275,6 +399,31 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter className="border-t bg-gray-50/80">
+  <SidebarMenu>
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        className="w-full justify-start hover:bg-red-100 hover:text-red-700 text-red-600 font-medium transition-colors group"
+      >
+        <button
+          onClick={() => {
+            // Clear storage
+            localStorage.clear();
+            sessionStorage.clear();
+            // Navigate to home page
+            router.push("/");
+          }}
+          className="flex items-center w-full"
+        >
+          <LogOut className="mr-2 h-4 w-4" />
+          <span>Logout</span>
+        </button>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  </SidebarMenu>
+</SidebarFooter>
+
     </Sidebar>
   )
 }

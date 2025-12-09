@@ -47,8 +47,14 @@ export default function Topbar() {
   const unreadCount = notifications.filter(n => !n.isRead).length;
   const recentNotifications = notifications.slice(0, 8);
 
-  const displayName = profile?.name || "Loading...";
-  const displayEmail = profile?.email || "";
+  const getDisplayName = () => {
+    if (profile?.name) return profile.name;
+    const first = profile?.firstName?.[lang] ?? "";
+    const last = profile?.lastName?.[lang] ?? "";
+    return first || last ? `${first} ${last}`.trim() : "Loading...";
+  };
+
+const displayName = getDisplayName();  const displayEmail = profile?.email || "";
   const avatarUrl = profile?.media?.url;
 
   const handleMarkAllAsRead = async () => {

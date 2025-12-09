@@ -4,8 +4,15 @@ export type LanguageState = {
   code: "en" | "ar";
 };
 
+const getInitialLanguage = (): "en" | "ar" => {
+  if (typeof window !== "undefined") {
+    return (localStorage.getItem("lang") as "en" | "ar") || "en";
+  }
+  return "en"; 
+};
+
 const initialState: LanguageState = {
-  code: "en", 
+  code: getInitialLanguage(),
 };
 
 const languageSlice = createSlice({
@@ -14,6 +21,10 @@ const languageSlice = createSlice({
   reducers: {
     setLanguage: (state, action: PayloadAction<"en" | "ar">) => {
       state.code = action.payload;
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("lang", action.payload);
+      }
     },
   },
 });

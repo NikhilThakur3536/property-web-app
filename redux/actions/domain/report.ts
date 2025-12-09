@@ -83,6 +83,7 @@ export interface ReportPriority {
       reportCategoryId?: string;
       reportPriorityId?: string;
       limit?: number;
+      buildingId?:string;
       offset?: number;
       reportStatus?: 'PENDING' | 'IN PROGRESS' | 'COMPLETED' | 'CANCELLED';
       status?: 'ACTIVE' | 'INACTIVE';

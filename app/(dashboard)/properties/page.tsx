@@ -737,11 +737,25 @@ export default function PropertiesTable() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right space-x-1">
-                        {property.propertyMedias?.[0].media?.url && (
-                          <Button size="icon" variant="ghost" className="bg-blue-600 hover:bg-blue-700 rounded-xl" onClick={() => setPreviewImage(property.propertyMedias?.[0].media?.url)}>
-                            <Eye className="h-4 w-4 text-white" />
-                          </Button>
-                        )}
+                        {(() => {
+                            const mediaUrl = 
+                              property.propertyMedias?.[0]?.media?.url ||
+                              (Array.isArray(property.propertyMedias) && property.propertyMedias[0]?.media?.url) ||
+                              property.media?.url;
+
+                            if (!mediaUrl) return null;
+
+                            return (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="bg-blue-600 hover:bg-blue-700 rounded-xl"
+                                onClick={() => setPreviewImage(mediaUrl)}
+                              >
+                                <Eye className="h-4 w-4 text-white" />
+                              </Button>
+                            );
+                          })()}
                         <Button size="icon" variant="ghost" className="bg-emerald-600 hover:bg-emerald-700 rounded-xl" onClick={() => handleOpenEdit(property)}>
                           <Edit className="h-4 w-4 text-white" />
                         </Button>

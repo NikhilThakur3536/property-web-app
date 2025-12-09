@@ -141,10 +141,15 @@ export default function HomeServiceBookingsTable() {
   useEffect(()=>{
     if(reportDialogOpen){
       dispatch(listDomainBuildings({limit:20,offset:0}))
-      dispatch(listProperties({limit:20,offset:0}))
       dispatch(listHomeServices({limit:20,offset:0}))
     }
   },[reportDialogOpen])
+
+  useEffect(()=>{
+    if(reportDialogOpen){
+      dispatch(listProperties({limit:20,offset:0,buildingId:reportFilters.buildingId}))
+    }
+  },[dispatch,reportFilters.buildingId])
 
   const pendingCount = bookings.filter(b => b.homeServiceStatus === HomeServiceStatus.PENDING).length;
   const confirmedCount = bookings.filter(b => b.homeServiceStatus === HomeServiceStatus.CONFIRMED).length;

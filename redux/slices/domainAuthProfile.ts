@@ -23,6 +23,14 @@ export interface Media {
 export interface Profile {
   id: string;
   name: string;
+  firstName:{
+    en:string;
+    ar?:string;
+  }
+  lastName:{
+    en:string;
+    ar?:string;
+  }
   email: string;
   phone: string;
   phoneCode: string;

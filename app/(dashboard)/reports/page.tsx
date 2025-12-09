@@ -31,6 +31,7 @@ import {
   DialogFooter,
   DialogDescription
 } from '@/components/ui/dialog';
+import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
@@ -40,6 +41,7 @@ import {
   type Report,
 } from '@/redux/actions/domain/report';
 import { AppDispatch, RootState } from '@/redux/store';
+import { listProperties } from '@/redux/actions/domain/property';
 import {
   Pagination,
   PaginationContent,
@@ -62,8 +64,16 @@ export default function ReportsTable() {
     (state: RootState) => (state.language?.code || 'en') as 'en' | 'ar'
   );
 
+  const { buildings, loading: buildingsLoading } = useSelector(
+    (state: RootState) => state.domainBuilding || { buildings: [] }
+  );
+
   const { loadingReport: loadingReport } = useSelector(
     (state: RootState) => state.reportDownload || {}
+  );
+
+  const { properties, loading: propLoading } = useSelector(
+    (state: RootState) => state.property 
   );
 
   const [reportFilters, setReportFilters] = useState({
@@ -89,7 +99,7 @@ export default function ReportsTable() {
   const [newStatus, setNewStatus] = useState<ReportStatus>('PENDING');
 
   const totalPages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
-
+  const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const pendingCount = reports.filter(r => r.reportStatus === 'PENDING').length;
   const inProgressCount = reports.filter(r => r.reportStatus === 'IN PROGRESS').length;
   const completedCount = reports.filter(r => r.reportStatus === 'COMPLETED').length;
@@ -102,11 +112,22 @@ export default function ReportsTable() {
           limit: ITEMS_PER_PAGE,
           offset: (currentPage - 1) * ITEMS_PER_PAGE,
           searchKey: search?.trim() || undefined,
+          buildingId: filterBuildingId || undefined,
         })
       );
     },
-    [dispatch]
+    [dispatch,filterBuildingId]
   );
+
+  useEffect(()=>{
+    if(reportDialogOpen){
+      dispatch(listProperties({limit:20,offset:0,buildingId:reportFilters.buildingId}))
+    }
+  },[reportFilters.buildingId,dispatch])
+
+  useEffect(()=>{
+      dispatch(listDomainBuildings({limit:20,offset:0}))
+    },[dispatch])
 
   useEffect(() => {
     const to = new Date();
@@ -302,6 +323,19 @@ export default function ReportsTable() {
                   className="pl-10 w-64"
                 />
               </div>
+              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder="All Buildings" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Buildings</SelectItem>
+                  {buildings.map((building: any) => (
+                    <SelectItem key={building.id} value={building.id}>
+                      {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Dialog open={reportDialogOpen} onOpenChange={setReportDialogOpen}>
                 <DialogTrigger asChild>
                   <Button className="gap-2 whitespace-nowrap">
@@ -412,8 +446,7 @@ export default function ReportsTable() {
                               <SelectValue placeholder="All properties" />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="all">All Properties</SelectItem>
-                              <SelectItem value="1c78a46e-0184-4345-9bc8-3c56d17149fd">Palm Jumeirah Tower</SelectItem>
+                              {properties?.map((p)=>(<SelectItem value={p.id} key={p.id}>{p?.name?.[currentLang]}</SelectItem>))}
                             </SelectContent>
                           </Select>
                         </div>
@@ -430,8 +463,7 @@ export default function ReportsTable() {
                               <SelectValue placeholder="All buildings" />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="all">All Buildings</SelectItem>
-                              <SelectItem value="1c78a46e-0184-4345-9bc8-3c56d17149fd">Tower A</SelectItem>
+                              {buildings.map((b)=>(<SelectItem value={b.id} key={b.id}>{b?.name?.[currentLang]}</SelectItem>))}
                             </SelectContent>
                           </Select>
                         </div>

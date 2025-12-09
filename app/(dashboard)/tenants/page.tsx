@@ -141,6 +141,12 @@ export default function TenantsTable() {
     return `${first} ${last}`.trim() || '—';
   };
 
+  useEffect(()=>{
+    if(reportDialogOpen){
+      dispatch(listDomainBuildingTowers({limit:20,offset:0,buildingId:reportFilters.buildingId}))
+    }
+  },[reportFilters.buildingId])
+
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
 
   const tenantToDelete = deleteId
@@ -541,7 +547,7 @@ const availablePropertiesForAssignment = connectingTenantBuildingId
 
                 <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
-                    <DialogTitle>Download Home Service Booking Report</DialogTitle>
+                    <DialogTitle>Download Tenant Report</DialogTitle>
                     <DialogDescription>
                       Apply filters to generate a customized report. All fields are optional.
                     </DialogDescription>

@@ -27,9 +27,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { toast } from 'sonner';
 import { listMoveIns, updateMoveIn } from '@/redux/actions/domain/moveIn';
 import { AppDispatch, RootState } from '@/redux/store';
+import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import {
   Pagination,
   PaginationContent,
@@ -49,10 +57,15 @@ export default function MoveInsTable() {
     (state: RootState) => state.moveIn || {}
   );
 
+  const { buildings, loading: buildingsLoading } = useSelector(
+    (state: RootState) => state.domainBuilding || { buildings: [] }
+  );
+
   const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
 
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
+  const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const [selectedMoveIn, setSelectedMoveIn] = useState<any>(null);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [newStatus, setNewStatus] = useState<'APPROVED' | 'REJECTED'>('APPROVED');
@@ -63,6 +76,16 @@ export default function MoveInsTable() {
   const rejectedCount = moveIns.filter(m => m.moveInStatus === 'REJECTED').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
 
+  useEffect(()=>{
+      dispatch(listDomainBuildings({limit:20,offset:0}))
+    },[dispatch])
+  
+    useEffect(() => {
+      if (buildings.length > 0 && !filterBuildingId) {
+        setFilterBuildingId(buildings[0].id);
+      }
+    }, [buildings]);
+  
   const fetchMoveIns = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
@@ -193,6 +216,19 @@ export default function MoveInsTable() {
                 />
               </div>
             </div>
+            <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+              <SelectTrigger className="w-56">
+                <SelectValue placeholder="All Buildings" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Buildings</SelectItem>
+                {buildings.map((building: any) => (
+                  <SelectItem key={building.id} value={building.id}>
+                    {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </CardHeader>
 

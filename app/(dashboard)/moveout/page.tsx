@@ -11,6 +11,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {Input} from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +37,7 @@ import {
 import { toast } from 'sonner';
 import { listMoveOuts, updateMoveOut } from '@/redux/actions/domain/moveOut';
 import { AppDispatch, RootState } from '@/redux/store';
+import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import {
   Pagination,
   PaginationContent,
@@ -49,18 +57,31 @@ export default function MoveOutsTable() {
     (state: RootState) => state.moveOut || {}
   );
 
-  const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
+  const { buildings, loading: buildingsLoading } = useSelector(
+    (state: RootState) => state.domainBuilding || { buildings: [] }
+  );
 
+  const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
+  const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState('');
   const [page,setPage] = useState(1);
   const [selectedMoveOut, setSelectedMoveOut] = useState<any>(null);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [newStatus, setNewStatus] = useState<'APPROVED' | 'REJECTED'>('APPROVED');
 
-  // Stats
   const pendingCount = moveOuts.filter(m => m.moveOutStatus === 'PENDING').length;
   const processedCount = moveOuts.filter(m => m.moveOutStatus === 'APPROVED' || m.moveOutStatus === 'REJECTED').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
+
+  useEffect(()=>{
+    dispatch(listDomainBuildings({limit:20,offset:0}))
+  },[dispatch])
+
+  useEffect(() => {
+    if (buildings.length > 0 && !filterBuildingId) {
+      setFilterBuildingId(buildings[0].id);
+    }
+  }, [buildings]);
 
   const fetchMoveOuts = useCallback(
     (currentPage: number, search?: string) => {
@@ -69,10 +90,11 @@ export default function MoveOutsTable() {
           limit: ITEMS_PER_PAGE,
           offset: (currentPage - 1) * ITEMS_PER_PAGE,
           searchKey: search?.trim() || undefined,
+          buildingId: filterBuildingId || undefined,
         })
       );
     },
-    [dispatch]
+    [dispatch,filterBuildingId]
   );
 
   const debouncedSearch = useCallback(
@@ -113,6 +135,11 @@ export default function MoveOutsTable() {
       setSelectedMoveOut(null);
     }
   };
+  useEffect(() => {
+    if (buildings.length > 0 && !filterBuildingId) {
+      setFilterBuildingId(buildings[0].id);
+    }
+  }, [buildings]);
 
   const openStatusDialog = (moveOut: any, status: 'APPROVED' | 'REJECTED') => {
     setSelectedMoveOut(moveOut);
@@ -132,7 +159,6 @@ export default function MoveOutsTable() {
 
   return (
     <div className="space-y-8 p-6">
-      {/* Stats Cards - 3 cards like Landlords */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
@@ -191,6 +217,19 @@ export default function MoveOutsTable() {
                   className="pl-10 w-64"
                 />
               </div>
+              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder="All Buildings" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Buildings</SelectItem>
+                  {buildings.map((building: any) => (
+                    <SelectItem key={building.id} value={building.id}>
+                      {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </CardHeader>

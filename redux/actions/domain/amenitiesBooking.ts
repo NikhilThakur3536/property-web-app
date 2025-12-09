@@ -38,6 +38,7 @@ export interface ListAmenityBookingsParams {
   offset?: number;
   limit?: number;
   searchKey?:string;
+  buildingId?:string;
 }
 
 export interface EditAmenityBookingParams {

@@ -55,6 +55,7 @@ import {
 import { format } from 'date-fns';
 import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import { listProperties } from '@/redux/actions/domain/property';
+import { listAmenities } from '@/redux/actions/domain/amenities';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -71,6 +72,10 @@ export default function AmenityBookingsTable() {
 
   const { buildings, loading: buildingsLoading } = useSelector(
     (state: RootState) => state.domainBuilding || { buildings: [] }
+  );
+
+  const { amenities, count:amenitiesCount, loading:amenitiesLoading, error:amenitiesError } = useSelector(
+    (state: RootState) => state.amenity || {}
   );
 
   const { properties, loading: propLoading } = useSelector(
@@ -101,17 +106,25 @@ export default function AmenityBookingsTable() {
 
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
-
+  const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const pendingCount = bookings.filter((b: any) => b.amenityStatus === 'PENDING').length;
   const confirmedCount = bookings.filter((b: any) => b.amenityStatus === 'CONFIRMED').length;
   const completedCount = bookings.filter((b: any) => b.amenityStatus === 'COMPLETED').length;
 
   useEffect(()=>{
       if(reportDialogOpen){
-        dispatch(listDomainBuildings({limit:20,offset:0}))
-        dispatch(listProperties({limit:20,offset:0}))
+        dispatch(listProperties({limit:20,offset:0,buildingId:reportFilters.buildingId}))
       }
-  },[reportDialogOpen])
+  },[reportDialogOpen,reportFilters.buildingId])
+
+  useEffect(()=>{
+    dispatch(listDomainBuildings({limit:20,offset:0}))
+  },[dispatch])
+
+
+  useEffect(()=>{
+    dispatch(listAmenities({limit:20,offset:0,buildingId:reportFilters.buildingId}))
+  },[reportFilters.buildingId])
   
   useEffect(() => {
     const to = new Date();
@@ -133,13 +146,13 @@ export default function AmenityBookingsTable() {
           limit: ITEMS_PER_PAGE,
           offset: (currentPage - 1) * ITEMS_PER_PAGE,
           searchKey: search?.trim() || undefined,
+          buildingId: filterBuildingId || undefined,
         })
       );
     },
-    [dispatch]
+    [dispatch,filterBuildingId]
   );
 
-  // Debounced search
   const debouncedSearch = useCallback(
     debounce((term: string) => {
       setPage(1);
@@ -303,6 +316,21 @@ const handleDownloadReport = async () => {
                   className="pl-10 w-64"
                 />
               </div>
+
+              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder="All Buildings" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Buildings</SelectItem>
+                  {buildings.map((building: any) => (
+                    <SelectItem key={building.id} value={building.id}>
+                      {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               <Dialog open={reportDialogOpen} onOpenChange={setReportDialogOpen}>
                 <DialogTrigger asChild>
                   <Button className="gap-2 whitespace-nowrap">
@@ -402,6 +430,23 @@ const handleDownloadReport = async () => {
                     </div>
 
                     <div className="space-y-2">
+                      <Label>Building</Label>
+                      <Select
+                        value={reportFilters.buildingId}
+                        onValueChange={(value) =>
+                          setReportFilters((prev) => ({ ...prev, buildingId: value }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All buildings" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {buildings.map((b)=>(<SelectItem value={b.id} key={b.id}>{b?.name?.[currentLang]}</SelectItem>))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
                       <Label>Property</Label>
                       <Select
                         value={reportFilters.propertyId}
@@ -419,22 +464,6 @@ const handleDownloadReport = async () => {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Building</Label>
-                      <Select
-                        value={reportFilters.buildingId}
-                        onValueChange={(value) =>
-                          setReportFilters((prev) => ({ ...prev, buildingId: value }))
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="All buildings" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {buildings.map((b)=>(<SelectItem value={b.id} key={b.id}>{b?.name?.[currentLang]}</SelectItem>))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
                       <Label>Amenities</Label>
                       <Select
                         value={reportFilters.amenityId}
@@ -446,7 +475,7 @@ const handleDownloadReport = async () => {
                           <SelectValue placeholder="All amenities" />
                         </SelectTrigger>
                         <SelectContent>
-                          {bookings.map((b)=>(<SelectItem value={b.id} key={b.id}>{b.amenity?.name?.[currentLang]}</SelectItem>))}
+                          {amenities.map((b)=>(<SelectItem value={b.id} key={b.id}>{b.name?.[currentLang]}</SelectItem>))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -501,9 +530,10 @@ const handleDownloadReport = async () => {
             <Table>
               <TableHeader className="bg-gray-100">
                 <TableRow>
+                  <TableHead>User</TableHead>
                   <TableHead>Booking Date</TableHead>
                   <TableHead>Amenity</TableHead>
-                  <TableHead>Guests</TableHead>
+                  <TableHead>Building</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Payment</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -531,6 +561,9 @@ const handleDownloadReport = async () => {
                   bookings.map((booking: any) => (
                     <TableRow key={booking.id}>
                       <TableCell className="font-medium">
+                        {`${booking.user?.firstName?.[currentLang] || ""} ${booking.user?.lastName?.[currentLang] || ""}`}
+                      </TableCell>
+                      <TableCell className="font-medium">
                         <div className="text-sm">
                           {formatDate(booking.amenityDate)}
                         </div>
@@ -542,7 +575,7 @@ const handleDownloadReport = async () => {
                         {booking.amenity?.name?.[currentLang] || booking.amenity?.name?.en || 'N/A'}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline">{booking.guests} {booking.guests === 1 ? 'guest' : 'guests'}</Badge>
+                        {booking.building?.name?.[currentLang]}
                       </TableCell>
                       <TableCell>{getStatusBadge(booking.amenityStatus)}</TableCell>
                       <TableCell>

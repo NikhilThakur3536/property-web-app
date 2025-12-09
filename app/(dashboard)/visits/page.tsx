@@ -553,7 +553,7 @@ export default function VisitsTable() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        {visit.approvalStatus === 'PENDING' && (
+                        {visit.approvalStatus === 'PENDING' ? (
                           <div className="flex justify-end gap-2">
                             <Button
                               size="sm"
@@ -564,6 +564,7 @@ export default function VisitsTable() {
                               <CheckCircle className="h-3.5 w-3.5" />
                               Approve
                             </Button>
+
                             <Button
                               size="sm"
                               variant="destructive"
@@ -574,6 +575,12 @@ export default function VisitsTable() {
                               <XCircle className="h-3.5 w-3.5" />
                               Reject
                             </Button>
+                          </div>
+                        ) : (
+                          <div className="flex justify-end">
+                            <span className="text-xs px-2 py-1 rounded-full bg-gray-200 text-gray-700 font-medium">
+                              No action required
+                            </span>
                           </div>
                         )}
                       </TableCell>
