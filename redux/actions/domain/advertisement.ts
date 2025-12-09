@@ -23,12 +23,18 @@ export interface Advertisement {
   buildingId: string;
   title: string;
   description: string;
+  building:{
+    name:{
+      ar?:string;
+      en:string;
+    }
+  };
   mediaId: string;
   priority: number;
   domainId: string;
   status: 'ACTIVE' | 'INACTIVE';
   isDeleted: boolean;
-  entityType: AdvertisementEntity,
+  entityType: AdvertisementEntity;
   createdAt: string;
   updatedAt: string;
   media: AdvertisementMedia;
@@ -74,7 +80,7 @@ export const createAdvertisement = createAsyncThunk<
 >('advertisement/create', async (payload, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<Advertisement>>(
-      '/domain/advertisement/add',
+      '/advertisement/add',
       payload
     );
 
@@ -109,7 +115,7 @@ export const listAdvertisements = createAsyncThunk<
   
   try {
     const response = await api.post<ApiResponse<AdvertisementListResponse>>(
-      '/domain/advertisement/list',
+      '/advertisement/list',
       param
     );
 
@@ -134,7 +140,7 @@ export const editAdvertisement = createAsyncThunk<
     const { advertisementId, ...updateData } = payload;
 
     const response = await api.post<ApiResponse<Advertisement>>(
-      '/domain/advertisement/edit',
+      '/advertisement/edit',
       {
         advertisementId,
         ...updateData,
@@ -160,7 +166,7 @@ export const removeAdvertisement = createAsyncThunk<
 >('advertisement/remove', async ({ advertisementId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<{ advertisementId: string }>>(
-      '/domain/advertisement/remove',
+      '/advertisement/remove',
       { advertisementId }
     );
 

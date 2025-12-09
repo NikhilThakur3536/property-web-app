@@ -51,7 +51,7 @@ export const listCommunityWalls = createAsyncThunk<
 >('communityWall/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<CommunityWallListResponse>>(
-      'domain/communityWall/list',
+      '/communityWall/list',
       params
     );
 
@@ -78,7 +78,7 @@ export const addCommunityWall = createAsyncThunk<
 >('communityWall/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<CommunityWallResponse>>(
-      'domain/communityWall/add',
+      '/communityWall/add',
       data
     );
 
@@ -106,7 +106,7 @@ export const editCommunityWall = createAsyncThunk<
   try {
     const { communityWallId, ...payload } = data;
     const response = await api.post<ApiResponse<CommunityWallResponse>>(
-      'domain/communityWall/edit',
+      '/communityWall/edit',
       { communityWallId, ...payload }
     );
 
@@ -128,7 +128,7 @@ export const removeCommunityWall = createAsyncThunk<
 >('communityWall/remove', async ({ communityWallId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      'domain/communityWall/remove',
+      '/communityWall/remove',
       { communityWallId }
     );
 

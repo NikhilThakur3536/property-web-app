@@ -50,7 +50,7 @@ export const getProfile = createAsyncThunk<
   { rejectValue: string }      
 >('profile/get', async (_, { rejectWithValue }) => {
   try {
-    const response = await api.post<ProfileApiResponse>('/domain/auth/profile');
+    const response = await api.post<ProfileApiResponse>('/auth/profile');
 
     if (!response.data?.data) {
       return rejectWithValue('Failed to fetch profile – no data returned');

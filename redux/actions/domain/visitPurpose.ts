@@ -47,7 +47,7 @@ export const listVisitPurposes = createAsyncThunk<
 >('visitPurpose/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<VisitPurposeListResponse>>(
-      'domain/visit/purpose/list',
+      '/visit/purpose/list',
       params
     );
 
@@ -69,7 +69,7 @@ export const addVisitPurpose = createAsyncThunk<
 >('visitPurpose/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<VisitPurposeResponse>>(
-      'domain/visit/purpose/add',
+      '/visit/purpose/add',
       data
     );
 
@@ -96,7 +96,7 @@ export const editVisitPurpose = createAsyncThunk<
   try {
     const { visitPurposeId, ...payload } = data;
     const response = await api.post<ApiResponse<VisitPurposeResponse>>(
-      'domain/visit/purpose/edit',
+      '/visit/purpose/edit',
       { visitPurposeId, ...payload }
     );
 
@@ -118,7 +118,7 @@ export const removeVisitPurpose = createAsyncThunk<
 >('visitPurpose/remove', async ({ visitPurposeId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      'domain/visit/purpose/remove',
+      '/visit/purpose/remove',
       { visitPurposeId }
     );
 

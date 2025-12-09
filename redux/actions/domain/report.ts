@@ -92,7 +92,7 @@ export interface ReportPriority {
   >('report/list', async (params, { rejectWithValue }) => {
     try {
       const response = await api.post<ApiResponse<ReportListResponse>>(
-        'domain/report/list',
+        '/report/list',
         params
       );
 
@@ -117,7 +117,7 @@ export interface ReportPriority {
   >('report/editStatus', async ({ reportId, reportStatus }, { rejectWithValue }) => {
     try {
       const response = await api.post<ApiResponse<ReportResponse>>(
-        'domain/report/edit/status',
+        '/report/edit/status',
         { reportId, reportStatus }
       );
 

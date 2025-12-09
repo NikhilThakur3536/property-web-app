@@ -96,7 +96,7 @@ export const listMoveIns = createAsyncThunk<
 >('moveIn/list', async (params = {}, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<MoveInListResponse>>(
-      'domain/moveIn/list',
+      '/moveIn/list',
       params 
     );
 
@@ -121,7 +121,7 @@ export const updateMoveIn = createAsyncThunk<
   async ({ moveInId, moveInStatus }, { rejectWithValue }) => {
     try {
       const response = await api.post<ApiResponse<MoveInAttributes>>(
-        'domain/moveIn/update',
+        '/moveIn/update',
         {
           moveInId,
           moveInStatus,

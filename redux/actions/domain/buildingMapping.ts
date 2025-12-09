@@ -77,7 +77,7 @@ export const listBuildingManagerMappings = createAsyncThunk<
 >('buildingManagerMapping/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<BuildingManagerMappingListResponse>>(
-      '/domain/buildingManagerMapping/list',
+      '/buildingManagerMapping/list',
       params
     );
 
@@ -99,7 +99,7 @@ export const addBuildingManagerMapping = createAsyncThunk<
 >('buildingManagerMapping/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<BuildingManagerMapping>>(
-      '/domain/buildingManagerMapping/add',
+      '/buildingManagerMapping/add',
       data
     );
 
@@ -121,7 +121,7 @@ export const editBuildingManagerMapping = createAsyncThunk<
 >('buildingManagerMapping/edit', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<BuildingManagerMapping>>(
-      '/domain/buildingManagerMapping/edit',
+      '/buildingManagerMapping/edit',
       data
     );
 
@@ -143,7 +143,7 @@ export const removeBuildingManagerMapping = createAsyncThunk<
 >('buildingManagerMapping/remove', async ({ buildingManagerMappingId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      '/domain/buildingManagerMapping/remove',
+      '/buildingManagerMapping/remove',
       { buildingManagerMappingId }
     );
 

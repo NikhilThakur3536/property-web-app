@@ -15,12 +15,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { formatDistanceToNow } from "date-fns";
 
 export default function Topbar() {
   const pathname = usePathname();
   const title = pathname.split("/").filter(Boolean).pop()?.replace(/-/g, " ") || "Dashboard";
+  const router = useRouter();
 
   const dispatch = useDispatch<AppDispatch>();
   const lang = useSelector((state: RootState) => state.language.code);
@@ -175,7 +177,7 @@ export default function Topbar() {
 
               {total > recentNotifications.length && (
                 <div className="p-3 border-t text-center">
-                  <button className="text-sm text-blue-600 hover:text-blue-700">
+                  <button className="text-sm text-blue-600 hover:text-blue-700" onClick={()=>router.push('/admin/notifications')}>
                     View all notifications
                   </button>
                 </div>

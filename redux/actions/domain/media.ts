@@ -51,7 +51,7 @@ export const uploadMediaDomain = createAsyncThunk<
     files.forEach((f) => form.append('files', f));
 
     const response = await api.post<UploadMediaResponse>(
-      '/domain/media/upload',
+      '/media/upload',
       form,
       {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -76,7 +76,7 @@ export const uploadMediaBuildingManager = createAsyncThunk<
     files.forEach((f) => form.append('files', f));
 
     const response = await api.post<UploadMediaResponse>(
-      '/buildingManager/media/upload',
+      '/media/upload',
       form,
       {
         headers: { 'Content-Type': 'multipart/form-data' },

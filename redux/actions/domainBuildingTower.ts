@@ -59,7 +59,7 @@ export const listDomainBuildingTowers = createAsyncThunk<
 >('domainBuildingTower/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<BuildingTowerListResponse>>(
-      '/domain/buildingTower/list',
+      '/buildingTower/list',
       params
     );
 
@@ -87,7 +87,7 @@ export const addDomainBuildingTower = createAsyncThunk<
 >('domainBuildingTower/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<BuildingTowerResponse>>(
-      '/domain/buildingTower/add',
+      '/buildingTower/add',
       data
     );
 
@@ -117,7 +117,7 @@ export const editDomainBuildingTower = createAsyncThunk<
   try {
     const { buildingTowerId, ...payload } = data;
     const response = await api.post<ApiResponse<BuildingTowerResponse>>(
-      '/domain/buildingTower/edit',
+      '/buildingTower/edit',
       { buildingTowerId, ...payload }
     );
 
@@ -139,7 +139,7 @@ export const removeDomainBuildingTower = createAsyncThunk<
 >('domainBuildingTower/remove', async ({ buildingTowerId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      '/domain/buildingTower/remove',
+      '/buildingTower/remove',
       { buildingTowerId }
     );
 

@@ -82,7 +82,7 @@ export const fetchDashboard = createAsyncThunk<
   try {
     const { fromDate, toDate } = params;
 
-    const response = await api.get<DashboardResponse>('/domain/dashboard', {
+    const response = await api.get<DashboardResponse>('/dashboard', {
       params: {
         ...(fromDate && { fromDate }),
         ...(toDate && { toDate }),

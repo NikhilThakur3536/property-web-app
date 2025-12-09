@@ -85,7 +85,7 @@ export const listAmenities = createAsyncThunk<
 >('amenity/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<AmenityListResponse>>(
-      'domain/amenity/list',
+      '/amenity/list',
       params
     );
 
@@ -114,7 +114,7 @@ export const addAmenity = createAsyncThunk<
 >('amenity/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<Amenity>>(
-      'domain/amenity/add',
+      '/amenity/add',
       data
     );
 
@@ -144,7 +144,7 @@ export const editAmenity = createAsyncThunk<
   try {
     const { amenityId, ...payload } = data;
     const response = await api.post<ApiResponse<Amenity>>(
-      'domain/amenity/edit',
+      '/amenity/edit',
       { amenityId, ...payload }
     );
 
@@ -166,7 +166,7 @@ export const removeAmenity = createAsyncThunk<
 >('amenity/remove', async ({ amenityId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      'domain/amenity/remove',
+      '/amenity/remove',
       { amenityId }
     );
 

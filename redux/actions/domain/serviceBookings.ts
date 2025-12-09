@@ -81,7 +81,7 @@ export const listHomeServiceBookings = createAsyncThunk<
 >('booking/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<BookingListResponse>>(
-      'domain/homeService/booking/list',
+      '/homeService/booking/list',
       params
     );
 
@@ -104,7 +104,7 @@ export const editHomeServiceBooking = createAsyncThunk<
 >('booking/edit', async (payload, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<BookingEditResponse>>(
-      'domain/homeService/booking/edit',
+      '/homeService/booking/edit',
       payload
     );
 

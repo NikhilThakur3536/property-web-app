@@ -105,7 +105,7 @@ export const listHomeServices = createAsyncThunk<
   try {
     const { buildingId, offset = 0, limit = 20 } = params;
     const response = await api.post<ApiResponse<HomeServiceListResponse>>(
-      'domain/home/service/list',
+      '/home/service/list',
       { buildingId, offset, limit }
     );
 
@@ -131,7 +131,7 @@ export const addHomeService = createAsyncThunk<
 >('homeService/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<HomeServiceResponse>>(
-      'domain/home/service/add',
+      '/home/service/add',
       data
     );
 
@@ -158,7 +158,7 @@ export const editHomeService = createAsyncThunk<
 >('homeService/edit', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<HomeServiceResponse>>(
-      'domain/home/service/edit',
+      '/home/service/edit',
       data
   );
 
@@ -180,7 +180,7 @@ export const removeHomeService = createAsyncThunk<
 >('homeService/remove', async ({ homeServiceId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      'domain/home/service/remove',
+      '/home/service/remove',
       { homeServiceId }
     );
 

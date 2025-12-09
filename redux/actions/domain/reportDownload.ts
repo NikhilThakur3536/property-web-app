@@ -59,40 +59,40 @@ const downloadReport = async (url: string, params: ReportParams, rejectWithValue
 export const fetchVisitReport = createAsyncThunk(
   "report/fetchVisitReport",
   async (params: ReportParams = {}, { rejectWithValue }) =>
-    downloadReport(`domain/analyticsReport/visit`, params, rejectWithValue)
+    downloadReport(`/analyticsReport/visit`, params, rejectWithValue)
 );
 
 export const fetchHomeServiceBookingReport = createAsyncThunk(
   "report/fetchHomeServiceBookingReport",
   async (params: ReportParams = {}, { rejectWithValue }) =>
-    downloadReport(`domain/analyticsReport/homeServiceBooking`, params, rejectWithValue)
+    downloadReport(`/analyticsReport/homeServiceBooking`, params, rejectWithValue)
 );
 
 export const fetchAmenityBookingReport = createAsyncThunk(
   "report/fetchAmenityBookingReport",
   async (params: ReportParams = {}, { rejectWithValue }) =>
-    downloadReport(`domain/analyticsReport/amenityBooking`, params, rejectWithValue)
+    downloadReport(`/analyticsReport/amenityBooking`, params, rejectWithValue)
 );
 
 export const fetchLandlordReport = createAsyncThunk(
   'report/fetchLandlordReport',
   async (params: ReportParams = {}, { rejectWithValue }) =>
-    downloadReport(`domain/analyticsReport/landlord`, params, rejectWithValue)
+    downloadReport(`/analyticsReport/landlord`, params, rejectWithValue)
 );
 
 export const fetchTenantReport = createAsyncThunk(
   'report/fetchTenantReport',
   async (params: ReportParams = {}, { rejectWithValue }) =>
-    downloadReport(`domain/analyticsReport/tenant`, params, rejectWithValue,)
+    downloadReport(`/analyticsReport/tenant`, params, rejectWithValue,)
 );
 
 export const fetchUserPaymentDueReport = createAsyncThunk(
   'report/fetchUserPaymentDueReport',
   async (params: ReportParams = {}, { rejectWithValue }) =>
-    downloadReport(`domain/analyticsReport/userPaymentDue`, params, rejectWithValue)
+    downloadReport(`/analyticsReport/userPaymentDue`, params, rejectWithValue)
 );
 export const fetchReport = createAsyncThunk(
   'report/fetchReport',
   async (params: ReportParams = {}, { rejectWithValue }) =>
-    downloadReport(`domain/analyticsReport/report`, params, rejectWithValue)
+    downloadReport(`/analyticsReport/report`, params, rejectWithValue)
 );

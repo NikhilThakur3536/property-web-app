@@ -106,7 +106,7 @@ export const listVisits = createAsyncThunk<
 >('visit/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<VisitListResponse>>(
-      'domain/visit/list',
+      '/visit/list',
       params
     );
 
@@ -130,7 +130,7 @@ export const editVisitStatus = createAsyncThunk<
 >('visit/edit', async ({ visitId, approvalStatus }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<VisitResponse>>(
-      'domain/visit/edit',
+      '/visit/edit',
       { visitId, approvalStatus }
     );
 

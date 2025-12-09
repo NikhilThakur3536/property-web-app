@@ -52,7 +52,7 @@ export const listAmenityBookings = createAsyncThunk<
   { rejectValue: string }
 >('amenityBooking/list', async (params, { rejectWithValue }) => {
   try {
-    const { data } = await api.post('domain/amenity/booking/list', params);
+    const { data } = await api.post('/amenity/booking/list', params);
     return data;
   } catch (error: any) {
     const message = error.response?.data?.message || 'Failed to fetch amenity bookings';
@@ -66,7 +66,7 @@ export const editAmenityBooking = createAsyncThunk<
   { rejectValue: string }
 >('amenityBooking/edit', async (params, { rejectWithValue }) => {
   try {
-    const { data } = await api.post('domain/amenity/booking/edit', params);
+    const { data } = await api.post('/amenity/booking/edit', params);
     return data.data; 
   } catch (error: any) {
     const message = error.response?.data?.message || 'Failed to update booking';

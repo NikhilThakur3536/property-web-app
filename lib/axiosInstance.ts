@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getRolePrefix } from "./role";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL!;
 
@@ -11,12 +12,24 @@ const api = axios.create({
 
 api.interceptors.request.use(
   (config) => {
+    const prefix = getRolePrefix();
+
+    if (config.url) {
+      config.url = `${prefix}${config.url.startsWith("/") ? "" : "/"}${config.url}`;
+    }
+
     if (typeof window !== "undefined") {
-      const token = localStorage.getItem("authToken")||localStorage.getItem("superAdminToken")||localStorage.getItem("domainToken") || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJiNjJhNTRhNC04NjBmLTQ3ODAtODY4Mi0yNWZmMzIxNjJlYzYiLCJpYXQiOjE3NjQ2MTIzMjcsImF1ZCI6WyJ1c2VyIl19.aWIDzLIgWsiKEud1zPrkpwXe8_vRyI3VxyodnT-npKU';
-      if (token) {
+      const token =
+        localStorage.getItem("authToken") ||
+        localStorage.getItem("superAdminToken") ||
+        localStorage.getItem("domainToken") ||
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.xample";
+
+      if (token && token !== "null") {
         config.headers.Authorization = `Bearer ${token}`;
       }
     }
+
     return config;
   },
   (error) => Promise.reject(error)

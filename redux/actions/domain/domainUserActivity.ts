@@ -38,7 +38,7 @@ export const listUserActivities = createAsyncThunk<
 >('userActivity/list', async (params = {}, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<UserActivityListResponse>>(
-      '/domain/userActivity/list',
+      '/userActivity/list',
       params
     );
 

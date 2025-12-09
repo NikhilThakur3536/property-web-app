@@ -34,7 +34,7 @@ export const listNotifications = createAsyncThunk<
 >('notification/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<NotificationListResponse>>(
-      'domain/notification/list',
+      '/notification/list',
       params
     );
 
@@ -57,7 +57,7 @@ export const markNotificationsAsRead = createAsyncThunk<
 >('notification/markAsRead', async ({ notificationIds }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      'domain/notification/update',
+      '/notification/update',
       { notificationIds }
     );
 

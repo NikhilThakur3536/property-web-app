@@ -59,7 +59,6 @@ export interface ApiResponse<T> {
   message?: string;
 }
 
-// List Home Service Products
 export const listHomeServiceProducts = createAsyncThunk<
   HomeServiceProductListResponse,
   { homeServiceId: string; offset: number; limit?: number,searchKey?: string },
@@ -67,7 +66,7 @@ export const listHomeServiceProducts = createAsyncThunk<
 >('homeServiceProduct/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<HomeServiceProductListResponse>>(
-      'domain/home/service/product/list',
+      '/home/service/product/list',
       params
     );
 
@@ -81,7 +80,6 @@ export const listHomeServiceProducts = createAsyncThunk<
   }
 });
 
-// Add Home Service Product
 export const addHomeServiceProduct = createAsyncThunk<
   HomeServiceProductResponse,
   {
@@ -92,7 +90,7 @@ export const addHomeServiceProduct = createAsyncThunk<
 >('homeServiceProduct/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<HomeServiceProductResponse>>(
-      'domain/home/service/product/add',
+      '/home/service/product/add',
       data
     );
 
@@ -106,7 +104,6 @@ export const addHomeServiceProduct = createAsyncThunk<
   }
 });
 
-// Edit Home Service Product
 export const editHomeServiceProduct = createAsyncThunk<
   HomeServiceProductResponse,
   {
@@ -119,7 +116,7 @@ export const editHomeServiceProduct = createAsyncThunk<
   try {
     const { homeServiceProductId, ...payload } = data;
     const response = await api.post<ApiResponse<HomeServiceProductResponse>>(
-      'domain/home/service/product/edit',
+      '/home/service/product/edit',
       { homeServiceProductId, ...payload }
     );
 
@@ -133,7 +130,6 @@ export const editHomeServiceProduct = createAsyncThunk<
   }
 });
 
-// Delete Home Service Product
 export const deleteHomeServiceProduct = createAsyncThunk<
   HomeServiceProductResponse,
   { homeServiceProductId: string },
@@ -141,7 +137,7 @@ export const deleteHomeServiceProduct = createAsyncThunk<
 >('homeServiceProduct/delete', async ({ homeServiceProductId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<HomeServiceProductResponse>>(
-      'domain/home/service/product/remove',
+      '/home/service/product/remove',
       { homeServiceProductId }
     );
 

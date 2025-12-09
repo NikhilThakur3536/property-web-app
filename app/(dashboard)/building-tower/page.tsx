@@ -118,6 +118,13 @@ export default function BuildingTowersTable() {
     [dispatch,filterBuildingId]
   );
 
+useEffect(() => {
+  if (buildings.length > 0 && !filterBuildingId) {
+    const firstBuildingId = buildings[0].id;
+    setFilterBuildingId(firstBuildingId);
+  }
+}, [buildings, filterBuildingId]);
+
   const getTowerName = (tower: BuildingTower): string => {
     return currentLang === 'ar' && tower.name?.ar
       ? tower.name.ar
@@ -326,12 +333,18 @@ export default function BuildingTowersTable() {
                 />
               </div>
 
-              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+              <Select 
+                value={filterBuildingId || 'all'} 
+                onValueChange={(value) => {
+                  setFilterBuildingId(value === 'all' ? '' : value);
+                  setPage(1); 
+                }}
+              >
                 <SelectTrigger className="w-56">
                   <SelectValue placeholder="All Buildings" />
                 </SelectTrigger>
                 <SelectContent>
-                  {buildings.map((building: any) => (
+                  {buildings.map((building) => (
                     <SelectItem key={building.id} value={building.id}>
                       {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
                     </SelectItem>

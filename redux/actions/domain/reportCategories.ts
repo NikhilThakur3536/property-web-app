@@ -34,7 +34,7 @@ export const listReportCategories = createAsyncThunk<
 >('reportCategory/list', async (params, { rejectWithValue }) => {
   try {
     const { data } = await api.post<ApiResponse<ReportCategoryListResponse>>(
-      'domain/report/category/list',
+      '/report/category/list',
       params
     );
 
@@ -56,7 +56,7 @@ export const addReportCategory = createAsyncThunk<
 >('reportCategory/add', async (payload, { rejectWithValue }) => {
   try {
     const { data } = await api.post<ApiResponse<ReportCategoryResponse>>(
-      'domain/report/category/add',
+      '/report/category/add',
       payload
     );
 
@@ -82,7 +82,7 @@ export const editReportCategory = createAsyncThunk<
 >('reportCategory/edit', async (payload, { rejectWithValue }) => {
   try {
     const { data } = await api.post<ApiResponse<ReportCategoryResponse>>(
-      'domain/report/category/edit',
+      '/report/category/edit',
       payload
     );
 
@@ -104,7 +104,7 @@ export const removeReportCategory = createAsyncThunk<
 >('reportCategory/remove', async ({ reportCategoryId }, { rejectWithValue }) => {
   try {
     const { data } = await api.post<ApiResponse<null>>(
-      'domain/report/category/remove',
+      '/report/category/remove',
       { reportCategoryId }
     );
 

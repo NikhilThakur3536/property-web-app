@@ -64,7 +64,7 @@ export const listLandlords = createAsyncThunk<
     };
   try {
     const response = await api.post<ApiResponse<LandlordListResponse>>(
-      'domain/landlord/list',
+      '/landlord/list',
       param
     );
     
@@ -93,7 +93,7 @@ export const addLandlord = createAsyncThunk<
 >('landlord/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<LandlordResponse>>(
-      'domain/landlord/add',
+      '/landlord/add',
       data
     );
     
@@ -125,7 +125,7 @@ export const editLandlord = createAsyncThunk<
   try {
     const { landLordId, ...payload } = data;
     const response = await api.post<ApiResponse<LandlordResponse>>(
-      'domain/landlord/edit',
+      '/landlord/edit',
       { landLordId, ...payload }
     );
     
@@ -147,7 +147,7 @@ export const removeLandlord = createAsyncThunk<
 >('landlord/remove', async ({ landLordId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      'domain/landlord/remove',
+      '/landlord/remove',
       { landLordId }
     );
     
@@ -169,7 +169,7 @@ export const connectPropertyToLandlord = createAsyncThunk<
 >('landlord/connectProperty', async ({ userId, propertyId }, { rejectWithValue }) => {
   try {
     const response = await api.post<{ error: string }>(
-      'domain/landlord/property/connect',
+      '/landlord/property/connect',
       { userId, propertyId }
     );
     

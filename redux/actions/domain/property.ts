@@ -147,7 +147,7 @@ export const listProperties = createAsyncThunk<
   
   try {
     const response = await api.post<ApiResponse<PropertyListResponse>>(
-      'domain/property/list',
+      '/property/list',
       param
     );
 
@@ -183,7 +183,7 @@ export const addProperty = createAsyncThunk<
 >('property/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<Property>>(
-      'domain/property/add',
+      '/property/add',
       data
     );
 
@@ -214,7 +214,7 @@ export const editProperty = createAsyncThunk<
   try {
     const { propertyId, ...payload } = data;
     const response = await api.post<ApiResponse<Property>>(
-      'domain/property/edit',
+      '/property/edit',
       { propertyId, ...payload }
     );
 
@@ -236,7 +236,7 @@ export const removeProperty = createAsyncThunk<
 >('property/remove', async ({ propertyId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      'domain/property/remove',
+      '/property/remove',
       { propertyId }
     );
 

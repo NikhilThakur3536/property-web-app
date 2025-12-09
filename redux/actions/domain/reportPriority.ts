@@ -44,7 +44,7 @@ export const listReportPriorities = createAsyncThunk<
 >('reportPriority/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<ReportPriorityListResponse>>(
-      'domain/report/priority/list',
+      '/report/priority/list',
       params
     );
 
@@ -68,7 +68,7 @@ export const addReportPriority = createAsyncThunk<
 >('reportPriority/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<ReportPriorityResponse>>(
-      'domain/report/priority/add',
+      '/report/priority/add',
       data
     );
 
@@ -94,7 +94,7 @@ export const editReportPriority = createAsyncThunk<
   try {
     const { reportPriorityId, ...payload } = data;
     const response = await api.post<ApiResponse<ReportPriorityResponse>>(
-      'domain/report/priority/edit',
+      '/report/priority/edit',
       { reportPriorityId, ...payload }
     );
 
@@ -115,7 +115,7 @@ export const removeReportPriority = createAsyncThunk<
 >('reportPriority/remove', async ({ reportPriorityId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      'domain/report/priority/remove',
+      '/report/priority/remove',
       { reportPriorityId }
     );
 

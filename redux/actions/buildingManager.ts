@@ -66,7 +66,7 @@ export const listBuildingManagers = createAsyncThunk(
   'buildingManager/list',
   async (payload: ListBuildingManagersPayload = {}, { rejectWithValue }) => {
     try {
-      const response = await api.post('/domain/buildingManager/list', payload);
+      const response = await api.post('/buildingManager/list', payload);
       return response.data.data as BuildingManagerListResponse;
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.error || 'Failed to fetch building managers');
@@ -79,7 +79,7 @@ export const addBuildingManager = createAsyncThunk(
   'buildingManager/add',
   async (payload: AddBuildingManagerPayload, { rejectWithValue }) => {
     try {
-      const response = await api.post('/domain/buildingManager/add', payload);
+      const response = await api.post('/buildingManager/add', payload);
       return response.data.data as BuildingManager;
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.error || 'Failed to add building manager');
@@ -92,7 +92,7 @@ export const editBuildingManager = createAsyncThunk(
   'buildingManager/edit',
   async (payload: EditBuildingManagerPayload, { rejectWithValue }) => {
     try {
-      const response = await api.post('/domain/buildingManager/edit', payload);
+      const response = await api.post('/buildingManager/edit', payload);
       return response.data.data as BuildingManager;
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.error || 'Failed to edit building manager');
@@ -105,7 +105,7 @@ export const removeBuildingManager = createAsyncThunk(
   'buildingManager/remove',
   async (payload: RemoveBuildingManagerPayload, { rejectWithValue }) => {
     try {
-      await api.post('/domain/buildingManager/remove', payload);
+      await api.post('/buildingManager/remove', payload);
       return payload.buildingManagerId;
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.error || 'Failed to remove building manager');

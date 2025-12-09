@@ -84,7 +84,7 @@ export const listPayments = createAsyncThunk<
 >('payment/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<PaymentListResponse>>(
-      'domain/payment/list',
+      '/payment/list',
       params
     );
 

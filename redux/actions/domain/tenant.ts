@@ -65,7 +65,7 @@ export const listTenants = createAsyncThunk<
     };
   try {
     const response = await api.post<ApiResponse<TenantListResponse>>(
-      'domain/tenant/list',
+      '/tenant/list',
       param
     );
     if (!response.data.success || !response.data.data) {
@@ -93,7 +93,7 @@ export const addTenant = createAsyncThunk<
 >('tenant/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<TenantResponse>>(
-      'domain/tenant/add',
+      '/tenant/add',
       data
     );
     if (!response.data.success || !response.data.data) {
@@ -122,7 +122,7 @@ export const editTenant = createAsyncThunk<
   try {
     const { tenantId, ...payload } = data;
     const response = await api.post<ApiResponse<TenantResponse>>(
-      'domain/tenant/edit',
+      '/tenant/edit',
       { tenantId, ...payload }
     );
     if (!response.data.success || !response.data.data) {
@@ -141,7 +141,7 @@ export const removeTenant = createAsyncThunk<
 >('tenant/remove', async ({ tenantId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      'domain/tenant/remove',
+      '/tenant/remove',
       { tenantId }
     );
     if (!response.data.success) {
@@ -160,7 +160,7 @@ export const connectPropertyToTenant = createAsyncThunk<
 >('tenant/connectProperty', async ({ userId, propertyId }, { rejectWithValue }) => {
   try {
     const response = await api.post<{ message: string }>(
-      'domain/tenant/property/connect',
+      '/tenant/property/connect',
       { userId, propertyId }
     );
     return response.data.message;
@@ -176,7 +176,7 @@ export const disconnectPropertyFromTenant = createAsyncThunk<
 >('tenant/disconnectProperty', async ({ userId, propertyId }, { rejectWithValue }) => {
   try {
     const response = await api.post<{ message: string }>(
-      'domain/tenant/property/disconnect',
+      '/tenant/property/disconnect',
       { userId, propertyId }
     );
     return response.data.message;

@@ -73,7 +73,6 @@ export interface ApiResponse<T> {
   message?: string;
 }
 
-//  List Service Providers
 export const listServiceProviders = createAsyncThunk<
   ServiceProviderListResponse,
   { serviceId?: string; offset?: number; limit?: number,searchKey?: string },
@@ -81,7 +80,7 @@ export const listServiceProviders = createAsyncThunk<
 >('serviceProvider/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<ServiceProviderListResponse>>(
-      'domain/service/provider/list',
+      '/service/provider/list',
       params
     );
 
@@ -95,7 +94,6 @@ export const listServiceProviders = createAsyncThunk<
   }
 });
 
-//  Add Service Provider 
 export const addServiceProvider = createAsyncThunk<
   ServiceProviderResponse,
   {
@@ -109,7 +107,7 @@ export const addServiceProvider = createAsyncThunk<
 >('serviceProvider/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<ServiceProviderResponse>>(
-      'domain/service/provider/add',
+      '/service/provider/add',
       data
     );
 
@@ -123,7 +121,6 @@ export const addServiceProvider = createAsyncThunk<
   }
 });
 
-//  Edit Service Provider 
 export const editServiceProvider = createAsyncThunk<
   ServiceProviderResponse,
   {
@@ -139,7 +136,7 @@ export const editServiceProvider = createAsyncThunk<
   try {
     const { serviceProviderId, ...payload } = data;
     const response = await api.post<ApiResponse<ServiceProviderResponse>>(
-      'domain/service/provider/edit',
+      '/service/provider/edit',
       { serviceProviderId, ...payload }
     );
 
@@ -153,7 +150,6 @@ export const editServiceProvider = createAsyncThunk<
   }
 });
 
-//  Remove Service Provider 
 export const removeServiceProvider = createAsyncThunk<
   string,
   { serviceProviderId: string },
@@ -161,7 +157,7 @@ export const removeServiceProvider = createAsyncThunk<
 >('serviceProvider/remove', async ({ serviceProviderId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<null>>(
-      'domain/service/provider/remove',
+      '/service/provider/remove',
       { serviceProviderId }
     );
 

@@ -218,6 +218,7 @@ export default function AdvertisementsPage() {
       toast.success('Advertisement updated successfully!');
       setOpenDialog(false);
       resetForm();
+      dispatch(listAdvertisements({ limit: 20, offset: 0 }));
     }
   };
 
@@ -229,6 +230,7 @@ export default function AdvertisementsPage() {
     if (removeAdvertisement.fulfilled.match(result)) {
       toast.success('Advertisement deleted');
       setDeleteId(null);
+      dispatch(listAdvertisements({ limit: 20, offset: 0 }));
     }
   };
 
@@ -283,7 +285,6 @@ export default function AdvertisementsPage() {
 
   return (
     <div className="space-y-8 p-6 w-full mx-auto">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Advertisements</h1>
@@ -325,7 +326,6 @@ export default function AdvertisementsPage() {
         </div>
       </div>
 
-      {/* Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-6">
@@ -366,7 +366,6 @@ export default function AdvertisementsPage() {
         </Card>
       </div>
 
-      {/* Advertisements Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {loading && advertisements.length === 0 ? (
           Array.from({ length: 6 }).map((_, i) => (
@@ -437,7 +436,7 @@ export default function AdvertisementsPage() {
                 )}
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>{new Date(ad.createdAt).toLocaleDateString()}</span>
-                  <span>Building: {ad.buildingId.slice(0, 8)}...</span>
+                  <span>Building: {ad.building?.name?.[currentLang]}</span>
                 </div>
               </CardContent>
             </Card>
@@ -452,7 +451,6 @@ export default function AdvertisementsPage() {
         <div className="text-center py-8 text-muted-foreground">No more advertisements</div>
       )}
 
-      {/* Create/Edit Dialog */}
       <Dialog
         open={openDialog}
         onOpenChange={(open) => {
@@ -466,7 +464,6 @@ export default function AdvertisementsPage() {
           </DialogHeader>
 
           <div className="space-y-6 py-4">
-            {/* Status */}
             <div className='flex gap-10'>
             <div className="space-y-2">
               <Label>Status *</Label>
@@ -494,7 +491,6 @@ export default function AdvertisementsPage() {
               </Select>
             </div>
 
-            {/* Building */}
             <div className="space-y-2">
               <Label>Building *</Label>
               <Select
