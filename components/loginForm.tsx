@@ -58,7 +58,7 @@ export function LoginForm() {
   useEffect(() => {
     if (success) {
       toast.success("Login successful!")
-      router.push("/admin/overview")
+      router.push("/overview")
     }
   }, [success, router])
 
