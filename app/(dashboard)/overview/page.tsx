@@ -7,7 +7,6 @@ import { listPayments } from '@/redux/actions/domain/payment';
 import { AppDispatch, RootState } from '@/redux/store';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
-
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
@@ -25,7 +24,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
-import { AlertCircle, DollarSign, Home, Calendar, FileText, User, ArrowRight,TrendingUp} from 'lucide-react';
+import { AlertCircle, DollarSign, Home, Calendar, FileText, User, ArrowRight,TrendingUp,CalendarDays,Clock} from 'lucide-react';
 import { format } from 'date-fns';
 
 import {
@@ -609,6 +608,147 @@ const DashboardLayout = () => {
           </div>
         </CardContent>
       </Card>
+
+      <Card className="col-span-full mt-8">
+  <CardHeader className="flex flex-row items-center justify-between">
+    <div>
+      <CardTitle className="text-2xl">Recent Bookings</CardTitle>
+      <CardDescription>Latest home service & amenity bookings</CardDescription>
+    </div>
+    <Button
+      variant="outline"
+      onClick={() => router.push('/bookings')} 
+      className="gap-2"
+    >
+      View All
+      <ArrowRight className="h-4 w-4" />
+    </Button>
+  </CardHeader>
+  <CardContent>
+    <div className="rounded-md border overflow-hidden">
+      <Table>
+        <TableHeader className="bg-gray-50">
+          <TableRow>
+            <TableHead>Type</TableHead>
+            <TableHead>User</TableHead>
+            <TableHead>Details</TableHead>
+            <TableHead>Date</TableHead>
+            <TableHead>Status</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {dashLoading ? (
+            Array.from({ length: 6 }).map((_, i) => (
+              <TableRow key={i}>
+                <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                <TableCell><Skeleton className="h-4 w-48" /></TableCell>
+                <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                <TableCell><Skeleton className="h-8 w-24 rounded-full" /></TableCell>
+              </TableRow>
+            ))
+          ) : (
+            [...dashboardData.homeServiceBookings, ...dashboardData.amenityBookings]
+              .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+              .slice(0, 10)
+              .map((booking: any) => {
+                const isHomeService = 'homeService' in booking;
+                const isAmenity = 'amenity' in booking;
+
+                const bookingType = isHomeService
+                  ? 'HOME_SERVICE'
+                  : isAmenity
+                  ? 'AMENITY'
+                  : 'UNKNOWN';
+
+                const title = isHomeService
+                  ? booking.homeService?.title?.en || 'Home Service'
+                  : isAmenity
+                  ? booking.amenity?.name?.en || 'Amenity'
+                  : '—';
+
+                const userName =
+                  booking.user
+                    ? `${booking.user.firstName?.en || ''} ${booking.user.lastName?.en || ''}`.trim() ||
+                      booking.user.email
+                    : '—';
+
+                const date = isHomeService
+                  ? booking.bookingDate || booking.createdAt
+                  : booking.amenityDate || booking.createdAt;
+
+                const status = isHomeService
+                  ? booking.homeServiceStatus || 'PENDING'
+                  : booking.amenityBookingStatus || 'CONFIRMED';
+
+                return (
+                  <TableRow key={booking.id}>
+                    <TableCell>
+                      <Badge className={getTypeBadgeVariant(bookingType)}>
+                        {getTypeLabel(bookingType)}
+                      </Badge>
+                    </TableCell>
+
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <User className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-medium">{userName}</span>
+                      </div>
+                    </TableCell>
+
+                    <TableCell className="max-w-xs">
+                      <div className="flex items-center gap-2">
+                        {isHomeService ? (
+                          <Home className="h-4 w-4 text-purple-600" />
+                        ) : (
+                          <CalendarDays className="h-4 w-4 text-blue-600" />
+                        )}
+                        <span className="truncate">{title}</span>
+                      </div>
+                      {isHomeService && booking.homeServiceProduct && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {booking.homeServiceProduct.name?.en || 'Product'}
+                        </p>
+                      )}
+                    </TableCell>
+
+                    <TableCell className="text-sm">
+                      <div className="flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                        {format(new Date(date), 'dd MMM yyyy • hh:mm a')}
+                      </div>
+                    </TableCell>
+
+                    <TableCell>
+                      <Badge
+                        className={cn(
+                          status === 'COMPLETED' && 'bg-green-100 text-green-800',
+                          status === 'CONFIRMED' && 'bg-blue-100 text-blue-800',
+                          status === 'PENDING' && 'bg-yellow-100 text-yellow-800',
+                          status === 'CANCELLED' && 'bg-red-100 text-red-800',
+                          'bg-gray-100 text-gray-800'
+                        )}
+                      >
+                        {status}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+          )}
+          {!dashLoading && 
+           [...dashboardData.homeServiceBookings, ...dashboardData.amenityBookings].length === 0 && (
+            <TableRow>
+              <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
+                No recent bookings
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  </CardContent>
+</Card>
     </div>
   );
 };

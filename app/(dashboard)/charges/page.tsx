@@ -193,7 +193,7 @@ export default function UserChargesTable() {
       <Card className="p-4">
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <CardTitle className="text-2xl font-bold">User Charges</CardTitle>
+            <CardTitle className="text-2xl font-bold">Charges</CardTitle>
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -268,7 +268,7 @@ export default function UserChargesTable() {
             <Table>
               <TableHeader className="bg-gray-100">
                 <TableRow>
-                  <TableHead>User</TableHead>
+                  <TableHead>Tenant</TableHead>
                   <TableHead>Property</TableHead>
                   <TableHead>Building</TableHead>
                   <TableHead>Service</TableHead>

@@ -17,7 +17,17 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, Calendar, Clock, CheckCircle2, Users, Download } from 'lucide-react';
+import {
+  Search,
+  Calendar,
+  Clock,
+  CheckCircle2,
+  Users,
+  Download,
+  AlertCircle,
+  UserCheck,
+  CheckCircle,
+} from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -61,9 +71,7 @@ import {
 } from '@/components/ui/pagination';
 import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import { listProperties } from '@/redux/actions/domain/property';
-import { listServiceProviders } from '@/redux/actions/domain/serviceProvider';
 import { listHomeServices } from '@/redux/actions/domain/homeService';
-import { listHomeServiceProducts } from '@/redux/actions/domain/serviceProducts';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -92,14 +100,12 @@ export default function HomeServiceBookingsTable() {
   );
 
   const { properties, loading: propLoading } = useSelector(
-    (state: RootState) => state.property 
+    (state: RootState) => state.property || { properties: [] }
   );
 
-  const { list:homeServiceList, loading, error, addSuccess, editSuccess, removeSuccess } = useSelector(
+  const { list: homeServiceList } = useSelector(
     (state: RootState) => state.homeService || {}
   );
-
-  const serviceProvider = useSelector((state:RootState)=>state.serviceProvider)
 
   const bookings: BookingRow[] = list?.rows || [];
   const count = list?.count || 0;
@@ -111,6 +117,7 @@ export default function HomeServiceBookingsTable() {
   const [selectedBooking, setSelectedBooking] = useState<BookingRow | null>(null);
   const [newStatus, setNewStatus] = useState<HomeServiceStatus>(HomeServiceStatus.PENDING);
 
+  // Report Filters
   const [reportFilters, setReportFilters] = useState({
     fromDate: '',
     toDate: '',
@@ -126,6 +133,72 @@ export default function HomeServiceBookingsTable() {
 
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
 
+  // Assign Dialog State
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const [assigningBooking, setAssigningBooking] = useState<BookingRow | null>(null);
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState('');
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [selectedPriority, setSelectedPriority] = useState<'URGENT' | 'NORMAL'>('NORMAL');
+
+  // Static Departments & Users
+  const STATIC_DEPARTMENTS = [
+    { id: '1', name: { en: 'Maintenance Team', ar: 'فريق الصيانة' } },
+    { id: '2', name: { en: 'Cleaning Services', ar: 'خدمات التنظيف' } },
+    { id: '3', name: { en: 'Pest Control', ar: 'مكافحة الآفات' } },
+    { id: '4', name: { en: 'Electrical Team', ar: 'فريق الكهرباء' } },
+    { id: '5', name: { en: 'Plumbing Team', ar: 'فريق السباكة' } },
+  ];
+
+  const STATIC_USERS_BY_DEPARTMENT: Record<string, Array<{
+    id: string;
+    firstName: { en: string; ar: string };
+    lastName: { en: string; ar: string };
+    email: string;
+  }>> = {
+    '1': [
+      { id: 'u1', firstName: { en: 'Ahmed', ar: 'أحمد' }, lastName: { en: 'Ali', ar: 'علي' }, email: 'ahmed@company.com' },
+      { id: 'u2', firstName: { en: 'Mohammed', ar: 'محمد' }, lastName: { en: 'Khan', ar: 'خان' }, email: 'mohammed@company.com' },
+    ],
+    '2': [
+      { id: 'u3', firstName: { en: 'Fatima', ar: 'فاطمة' }, lastName: { en: 'Hassan', ar: 'حسن' }, email: 'fatima@company.com' },
+      { id: 'u4', firstName: { en: 'Aisha', ar: 'عائشة' }, lastName: { en: 'Salem', ar: 'سالم' }, email: 'aisha@company.com' },
+      { id: 'u5', firstName: { en: 'Omar', ar: 'عمر' }, lastName: { en: 'Yousef', ar: 'يوسف' }, email: 'omar@company.com' },
+    ],
+    '3': [
+      { id: 'u6', firstName: { en: 'Khalid', ar: 'خالد' }, lastName: { en: 'Rahman', ar: 'رحمن' }, email: 'khalid@pest.com' },
+    ],
+    '4': [
+      { id: 'u7', firstName: { en: 'Ibrahim', ar: 'إبراهيم' }, lastName: { en: 'Electrician', ar: 'كهربائي' }, email: 'ibrahim@elec.com' },
+    ],
+    '5': [
+      { id: 'u8', firstName: { en: 'Youssef', ar: 'يوسف' }, lastName: { en: 'Plumber', ar: 'سباك' }, email: 'youssef@plumb.com' },
+    ],
+  };
+
+  const [departments] = useState(STATIC_DEPARTMENTS);
+  const [departmentUsers, setDepartmentUsers] = useState<typeof STATIC_USERS_BY_DEPARTMENT[string]>([]);
+
+  // Update users when department changes
+  useEffect(() => {
+    if (selectedDepartmentId) {
+      setDepartmentUsers(STATIC_USERS_BY_DEPARTMENT[selectedDepartmentId] || []);
+      setSelectedUserId('');
+    } else {
+      setDepartmentUsers([]);
+    }
+  }, [selectedDepartmentId]);
+
+  // Reset assign form when dialog closes
+  useEffect(() => {
+    if (!assignDialogOpen) {
+      setAssigningBooking(null);
+      setSelectedDepartmentId('');
+      setSelectedUserId('');
+      setSelectedPriority('NORMAL');
+    }
+  }, [assignDialogOpen]);
+
+  // Default report date range: last 30 days
   useEffect(() => {
     const to = new Date();
     const from = new Date();
@@ -138,18 +211,19 @@ export default function HomeServiceBookingsTable() {
     }));
   }, []);
 
-  useEffect(()=>{
-    if(reportDialogOpen){
-      dispatch(listDomainBuildings({limit:20,offset:0}))
-      dispatch(listHomeServices({limit:20,offset:0}))
+  // Load buildings & services when report dialog opens
+  useEffect(() => {
+    if (reportDialogOpen) {
+      dispatch(listDomainBuildings({ limit: 20, offset: 0 }));
+      dispatch(listHomeServices({ limit: 20, offset: 0 }));
     }
-  },[reportDialogOpen])
+  }, [reportDialogOpen, dispatch]);
 
-  useEffect(()=>{
-    if(reportDialogOpen){
-      dispatch(listProperties({limit:20,offset:0,buildingId:reportFilters.buildingId}))
-    }
-  },[dispatch,reportFilters.buildingId])
+  // Load properties when building selected in report
+  useEffect(() => {
+    if (reportDialogOpen && reportFilters.buildingId) {
+      dispatch(listProperties({ limit: 20, offset: 0, buildingId: reportFilters.buildingId }));
+    }}, [dispatch, reportFilters.buildingId, reportDialogOpen]);
 
   const pendingCount = bookings.filter(b => b.homeServiceStatus === HomeServiceStatus.PENDING).length;
   const confirmedCount = bookings.filter(b => b.homeServiceStatus === HomeServiceStatus.CONFIRMED).length;
@@ -187,13 +261,10 @@ export default function HomeServiceBookingsTable() {
 
   useEffect(() => {
     if (errorList) toast.error(errorList);
-    if (errorEdit) {
-      toast.error(errorEdit);
-    }
+    if (errorEdit) toast.error(errorEdit);
     if (editedBooking) {
       toast.success(`Booking status updated to ${editedBooking.homeServiceStatus}`);
-    }
-  }, [errorList, errorEdit, editedBooking]);
+  }}, [errorList, errorEdit, editedBooking]);
 
   const openStatusModal = (booking: BookingRow) => {
     setSelectedBooking(booking);
@@ -217,6 +288,31 @@ export default function HomeServiceBookingsTable() {
     }
   };
 
+  const handleAssignBooking = async () => {
+    if (!assigningBooking || !selectedUserId) {
+      toast.error('Please select a department and team member');
+      return;
+    }
+
+    // Simulate assignment
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    const user = departmentUsers.find(u => u.id === selectedUserId);
+    const userName = user ? `${getName(user.firstName)} ${getName(user.lastName)}` : 'Unknown';
+
+    toast.success(
+      <div>
+        Booking assigned to <strong>{userName}</strong>
+        <br />
+        <small>Priority: <strong className={selectedPriority === 'URGENT' ? 'text-red-600' : 'text-blue-600'}>
+          {selectedPriority}
+        </strong></small>
+      </div>
+    );
+
+    setAssignDialogOpen(false);
+  };
+
   const handleDownloadReport = async () => {
     const params: any = {
       fromDate: reportFilters.fromDate || undefined,
@@ -225,23 +321,16 @@ export default function HomeServiceBookingsTable() {
       propertyId: reportFilters.propertyId || undefined,
       buildingId: reportFilters.buildingId || undefined,
       homeServiceId: reportFilters.homeServiceId || undefined,
-      userId: reportFilters.userId || undefined,
-      serviceProviderId: reportFilters.serviceProviderId || undefined,
       bookingStatus: reportFilters.bookingStatus === 'ALL' ? undefined : reportFilters.bookingStatus,
-      homeServiceProductId: reportFilters.homeServiceProductId || undefined,
     };
 
     const result = await dispatch(fetchHomeServiceBookingReport(params));
 
     if (fetchHomeServiceBookingReport.fulfilled.match(result)) {
-      toast.success('Home service booking report downloaded successfully');
+      toast.success('Report downloaded successfully');
       setReportDialogOpen(false);
     } else {
-      const errorMessage =
-        typeof result.payload === 'string'
-          ? result.payload
-          : (result.payload as any)?.message || 'Failed to download report';
-      toast.error(errorMessage);
+      toast.error('Failed to download report');
     }
   };
 
@@ -272,6 +361,7 @@ export default function HomeServiceBookingsTable() {
 
   return (
     <div className="space-y-8 p-6">
+      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
@@ -358,37 +448,26 @@ export default function HomeServiceBookingsTable() {
                   <DialogHeader>
                     <DialogTitle>Download Home Service Booking Report</DialogTitle>
                     <DialogDescription>
-                      Apply filters to generate a customized report. All fields are optional.
+                      Apply filters to generate a customized report.
                     </DialogDescription>
                   </DialogHeader>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 py-4">
-                    {/* From Date */}
+                    {/* From / To Date */}
                     <div className="space-y-2">
                       <Label>Date From</Label>
                       <Popover>
                         <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            className={cn(
-                              "w-full justify-start text-left font-normal",
-                              !reportFilters.fromDate && "text-muted-foreground"
-                            )}
-                          >
+                          <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !reportFilters.fromDate && "text-muted-foreground")}>
                             <Calendar className="mr-2 h-4 w-4" />
                             {reportFilters.fromDate ? format(new Date(reportFilters.fromDate), 'PPP') : 'Pick date'}
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
+                        <PopoverContent className="w-auto p-0">
                           <CalendarComponent
                             mode="single"
                             selected={reportFilters.fromDate ? new Date(reportFilters.fromDate) : undefined}
-                            onSelect={(date: any) =>
-                              setReportFilters((prev) => ({
-                                ...prev,
-                                fromDate: date ? format(date, 'yyyy-MM-dd') : '',
-                              }))
-                            }
+                            onSelect={(date: any) => setReportFilters(prev => ({ ...prev, fromDate: date ? format(date, 'yyyy-MM-dd') : '' }))}
                           />
                         </PopoverContent>
                       </Popover>
@@ -398,27 +477,16 @@ export default function HomeServiceBookingsTable() {
                       <Label>Date To</Label>
                       <Popover>
                         <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            className={cn(
-                              "w-full justify-start text-left font-normal",
-                              !reportFilters.toDate && "text-muted-foreground"
-                            )}
-                          >
+                          <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !reportFilters.toDate && "text-muted-foreground")}>
                             <Calendar className="mr-2 h-4 w-4" />
                             {reportFilters.toDate ? format(new Date(reportFilters.toDate), 'PPP') : 'Pick date'}
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
+                        <PopoverContent className="w-auto p-0">
                           <CalendarComponent
                             mode="single"
                             selected={reportFilters.toDate ? new Date(reportFilters.toDate) : undefined}
-                            onSelect={(date: any) =>
-                              setReportFilters((prev) => ({
-                                ...prev,
-                                toDate: date ? format(date, 'yyyy-MM-dd') : '',
-                              }))
-                            }
+                            onSelect={(date: any) => setReportFilters(prev => ({ ...prev, toDate: date ? format(date, 'yyyy-MM-dd') : '' }))}
                           />
                         </PopoverContent>
                       </Popover>
@@ -426,15 +494,8 @@ export default function HomeServiceBookingsTable() {
 
                     <div className="space-y-2">
                       <Label>Booking Status</Label>
-                      <Select
-                        value={reportFilters.bookingStatus}
-                        onValueChange={(value) =>
-                          setReportFilters((prev) => ({ ...prev, bookingStatus: value }))
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="All statuses" />
-                        </SelectTrigger>
+                      <Select value={reportFilters.bookingStatus} onValueChange={v => setReportFilters(prev => ({ ...prev, bookingStatus: v }))}>
+                        <SelectTrigger><SelectValue placeholder="All statuses" /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="ALL">All Statuses</SelectItem>
                           <SelectItem value="PENDING">Pending</SelectItem>
@@ -445,64 +506,45 @@ export default function HomeServiceBookingsTable() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Property</Label>
-                      <Select
-                        value={reportFilters.propertyId}
-                        onValueChange={(value) =>
-                          setReportFilters((prev) => ({ ...prev, propertyId: value }))
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="All properties" />
-                        </SelectTrigger>
+                      <Label>Building</Label>
+                      <Select value={reportFilters.buildingId} onValueChange={v => setReportFilters(prev => ({ ...prev, buildingId: v }))}>
+                        <SelectTrigger><SelectValue placeholder="All buildings" /></SelectTrigger>
                         <SelectContent>
-                          {properties?.map((p)=>(<SelectItem value={p.id} key={p.id}>{p?.name?.[currentLang]}</SelectItem>))}
+                          {buildings?.map(b => (
+                            <SelectItem key={b.id} value={b.id}>{getName(b.name)}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Building</Label>
-                      <Select
-                        value={reportFilters.buildingId}
-                        onValueChange={(value) =>
-                          setReportFilters((prev) => ({ ...prev, buildingId: value }))
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="All buildings" />
-                        </SelectTrigger>
+                      <Label>Property</Label>
+                      <Select value={reportFilters.propertyId} onValueChange={v => setReportFilters(prev => ({ ...prev, propertyId: v }))}>
+                        <SelectTrigger><SelectValue placeholder="All properties" /></SelectTrigger>
                         <SelectContent>
-                          {buildings?.map((b)=>(<SelectItem value={b.id} key={b.id}>{b?.name?.[currentLang]}</SelectItem>))}
+                          {properties?.map(p => (
+                            <SelectItem key={p.id} value={p.id}>{getName(p.name)}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
+
                     <div className="space-y-2">
                       <Label>Home Service</Label>
-                      <Select
-                        value={reportFilters.homeServiceId}
-                        onValueChange={(value) =>
-                          setReportFilters((prev) => ({ ...prev, homeServiceId: value }))
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="All Services" />
-                        </SelectTrigger>
+                      <Select value={reportFilters.homeServiceId} onValueChange={v => setReportFilters(prev => ({ ...prev, homeServiceId: v }))}>
+                        <SelectTrigger><SelectValue placeholder="All services" /></SelectTrigger>
                         <SelectContent>
-                          {homeServiceList?.rows?.map((h)=>(<SelectItem value={h.id} key={h.id}>{h.title?.[currentLang]}</SelectItem>))}
+                          {homeServiceList?.rows?.map(h => (
+                            <SelectItem key={h.id} value={h.id}>{getName(h.title)}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
 
                     <div className="space-y-2">
                       <Label>Export Format</Label>
-                      <Select
-                        value={reportFilters.isCsv ? 'csv' : 'pdf'}
-                        onValueChange={(v) => setReportFilters(prev => ({ ...prev, isCsv: v === 'csv' }))}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
+                      <Select value={reportFilters.isCsv ? 'csv' : 'pdf'} onValueChange={v => setReportFilters(prev => ({ ...prev, isCsv: v === 'csv' }))}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="pdf">PDF</SelectItem>
                           <SelectItem value="csv">CSV</SelectItem>
@@ -512,25 +554,9 @@ export default function HomeServiceBookingsTable() {
                   </div>
 
                   <DialogFooter className="gap-3">
-                    <Button variant="outline" onClick={() => setReportDialogOpen(false)}>
-                      Cancel
-                    </Button>
-                    <Button
-                      onClick={handleDownloadReport}
-                      disabled={loadingReport}
-                      className="gap-2"
-                    >
-                      {loadingReport ? (
-                        <>
-                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                          Downloading...
-                        </>
-                      ) : (
-                        <>
-                          <Download className="h-4 w-4" />
-                          Download Report
-                        </>
-                      )}
+                    <Button variant="outline" onClick={() => setReportDialogOpen(false)}>Cancel</Button>
+                    <Button onClick={handleDownloadReport} disabled={loadingReport} className="gap-2">
+                      {loadingReport ? <>Downloading...</> : <>Download Report</>}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -563,7 +589,7 @@ export default function HomeServiceBookingsTable() {
                       <TableCell><Skeleton className="h-4 w-40" /></TableCell>
                       <TableCell><Skeleton className="h-8 w-24 rounded-full" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-8 w-32 ml-auto" /></TableCell>
                     </TableRow>
                   ))
                 ) : bookings.length === 0 ? (
@@ -596,7 +622,20 @@ export default function HomeServiceBookingsTable() {
                           {booking.paymentStatus || '—'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right space-x-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setAssigningBooking(booking);
+                            setAssignDialogOpen(true);
+                          }}
+                          className="gap-1.5 border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                        >
+                          <CheckCircle className="h-3.5 w-3.5" />
+                          Assign
+                        </Button>
+
                         <Button
                           size="sm"
                           onClick={() => openStatusModal(booking)}
@@ -614,6 +653,7 @@ export default function HomeServiceBookingsTable() {
           </div>
         </CardContent>
 
+        {/* Pagination */}
         <div className="px-4 pb-4">
           <Pagination>
             <PaginationContent>
@@ -624,8 +664,7 @@ export default function HomeServiceBookingsTable() {
                   className={page === 1 ? 'pointer-events-none opacity-50' : ''}
                 />
               </PaginationItem>
-
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
                 <PaginationItem key={p}>
                   <PaginationLink
                     href="#"
@@ -636,7 +675,6 @@ export default function HomeServiceBookingsTable() {
                   </PaginationLink>
                 </PaginationItem>
               ))}
-
               <PaginationItem>
                 <PaginationNext
                   href="#"
@@ -649,6 +687,7 @@ export default function HomeServiceBookingsTable() {
         </div>
       </Card>
 
+      {/* Status Update Dialog */}
       <Dialog open={openStatusDialog} onOpenChange={setOpenStatusDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -658,19 +697,12 @@ export default function HomeServiceBookingsTable() {
             <div className="text-sm text-muted-foreground space-y-1">
               <div><strong>Customer:</strong> {selectedBooking && `${getName(selectedBooking.user.firstName)} ${getName(selectedBooking.user.lastName)}`}</div>
               <div><strong>Service:</strong> {selectedBooking && getName(selectedBooking.homeService.title)}</div>
-              <div><strong>Product:</strong> {selectedBooking && getName(selectedBooking?.homeServiceProduct?.name )}</div>
-              <div><strong>Date:</strong> {selectedBooking && formatDate(selectedBooking.bookingDate)}</div>
+              <div><strong>Product:</strong> {selectedBooking && getName(selectedBooking.homeServiceProduct?.name)}</div>
             </div>
-
             <div className="space-y-2">
               <Label>New Status</Label>
-              <Select
-                value={newStatus}
-                onValueChange={(v) => setNewStatus(v as HomeServiceStatus)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
+              <Select value={newStatus} onValueChange={(v) => setNewStatus(v as HomeServiceStatus)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={HomeServiceStatus.PENDING}>Pending</SelectItem>
                   <SelectItem value={HomeServiceStatus.CONFIRMED}>Confirmed</SelectItem>
@@ -680,11 +712,100 @@ export default function HomeServiceBookingsTable() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpenStatusDialog(false)}>
-              Cancel
-            </Button>
+            <Button variant="outline" onClick={() => setOpenStatusDialog(false)}>Cancel</Button>
             <Button onClick={handleStatusUpdate} disabled={loadingEdit}>
               {loadingEdit ? 'Updating...' : 'Update Status'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Dialog */}
+      <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserCheck className="h-5 w-5" />
+              Assign Booking
+            </DialogTitle>
+            <DialogDescription>
+              Assign booking to a team member with priority level.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5 py-4">
+            <div className="rounded-lg bg-gray-50 p-4 space-y-2 text-sm">
+              <div><strong>Customer:</strong> {assigningBooking && `${getName(assigningBooking.user.firstName)} ${getName(assigningBooking.user.lastName)}`}</div>
+              <div><strong>Service:</strong> {assigningBooking && getName(assigningBooking.homeService.title)}</div>
+              <div><strong>Booked on:</strong> {assigningBooking && formatDate(assigningBooking.createdAt)}</div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Department <span className="text-red-500">*</span></Label>
+              <Select value={selectedDepartmentId} onValueChange={setSelectedDepartmentId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select department" />
+                </SelectTrigger>
+                <SelectContent>
+                  {departments.map(dept => (
+                    <SelectItem key={dept.id} value={dept.id}>
+                      {getName(dept.name)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Assign To <span className="text-red-500">*</span></Label>
+              <Select value={selectedUserId} onValueChange={setSelectedUserId} disabled={!selectedDepartmentId}>
+                <SelectTrigger>
+                  <SelectValue placeholder={selectedDepartmentId ? "Select team member" : "First select department"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {departmentUsers.map(user => (
+                    <SelectItem key={user.id} value={user.id}>
+                      {getName(user.firstName)} {getName(user.lastName)}
+                      <span className="text-xs text-muted-foreground ml-2">({user.email})</span>
+                    </SelectItem>
+                  ))}
+                  {selectedDepartmentId && departmentUsers.length === 0 && (
+                    <div className="px-4 py-2 text-sm text-muted-foreground">No users in this department</div>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Priority</Label>
+              <Select value={selectedPriority} onValueChange={(v) => setSelectedPriority(v as any)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NORMAL">
+                    <div className="flex items-center gap-2">
+                      <div className="h-2 w-2 rounded-full bg-blue-500" />
+                      Normal
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="URGENT">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 text-red-500" />
+                      <span className="text-red-700 font-medium">Urgent</span>
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssignDialogOpen(false)}>Cancel</Button>
+            <Button
+              onClick={handleAssignBooking}
+              disabled={!selectedUserId}
+              className={selectedPriority === 'URGENT' ? 'bg-red-600 hover:bg-red-700' : ''}
+            >
+              Assign Booking
             </Button>
           </DialogFooter>
         </DialogContent>

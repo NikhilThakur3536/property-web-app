@@ -94,7 +94,6 @@ export default function PaymentsTable() {
     }, 600)
   ).current;
 
-  // Search input handler
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setSearchTerm(value);
@@ -108,12 +107,10 @@ export default function PaymentsTable() {
     }
   };
 
-  // Trigger fetch on page/filter change
   useEffect(() => {
     fetchPayments();
   }, [page, selectedType, selectedStatus, fetchPayments]);
 
-  // Cancel debounce on unmount
   useEffect(() => {
     return () => {
       debouncedFetch.cancel();
@@ -137,7 +134,6 @@ export default function PaymentsTable() {
     });
   };
 
-  // Different badge styles per payment type
   const getTypeBadgeVariant = (type: string): string => {
     switch (type) {
       case 'HOME_SERVICE':
@@ -161,8 +157,6 @@ export default function PaymentsTable() {
         return 'bg-yellow-100 text-yellow-800';
       case 'FAILED':
         return 'bg-red-100 text-red-800';
-      case 'REFUNDED':
-        return 'bg-indigo-100 text-indigo-800';
       default:
         return 'bg-gray-100 text-gray-800';
     }
@@ -298,7 +292,6 @@ export default function PaymentsTable() {
                   <SelectItem value="COMPLETED">Completed</SelectItem>
                   <SelectItem value="PENDING">Pending</SelectItem>
                   <SelectItem value="FAILED">Failed</SelectItem>
-                  <SelectItem value="REFUNDED">Refunded</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -312,7 +305,7 @@ export default function PaymentsTable() {
                 <TableRow>
                   <TableHead>Invoice</TableHead>
                   <TableHead>Event Type</TableHead>
-                  <TableHead>User</TableHead>
+                  <TableHead>Tenant</TableHead>
                   <TableHead>Building</TableHead>
                   <TableHead>Property</TableHead>
                   <TableHead>Amount</TableHead>
