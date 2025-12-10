@@ -519,7 +519,7 @@ const DashboardLayout = () => {
           </div>
           <Button
             variant="outline"
-            onClick={() => router.push('/admin/payments')}
+            onClick={() => router.push('/payments')}
             className="gap-2"
           >
             View All

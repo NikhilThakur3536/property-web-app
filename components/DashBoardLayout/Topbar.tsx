@@ -183,7 +183,7 @@ const displayName = getDisplayName();  const displayEmail = profile?.email || ""
 
               {total > recentNotifications.length && (
                 <div className="p-3 border-t text-center">
-                  <button className="text-sm text-blue-600 hover:text-blue-700" onClick={()=>router.push('/admin/notifications')}>
+                  <button className="text-sm text-blue-600 hover:text-blue-700" onClick={()=>router.push('/notifications')}>
                     View all notifications
                   </button>
                 </div>
