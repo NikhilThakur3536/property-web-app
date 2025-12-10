@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/pagination';
 import { AppDispatch, RootState } from '@/redux/store';
 import { listPayments } from '@/redux/actions/domain/payment';
+import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -44,10 +45,15 @@ export default function PaymentsTable() {
     (state: RootState) => state.payment
   );
 
+  const { buildings, loading: buildingsLoading } = useSelector(
+    (state: RootState) => state.domainBuilding || { buildings: [] }
+  );
+
   const currentLang = useSelector((state: RootState) => (state.language.code || 'en') as 'en' | 'ar');
 
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
+  const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
 
@@ -56,12 +62,15 @@ export default function PaymentsTable() {
   const completedCount = payments.filter(p => p.paymentStatus === 'COMPLETED').length;
   const pendingCount = payments.filter(p => p.paymentStatus === 'PENDING').length;
 
-  // Fix debounce: use ref to keep latest values
   const searchTermRef = useRef(searchTerm);
   searchTermRef.current = searchTerm;
 
   const pageRef = useRef(page);
   pageRef.current = page;
+
+  useEffect(()=>{
+      dispatch(listDomainBuildings({limit:20,offset:0}))
+  },[dispatch])
 
   const fetchPayments = useCallback(() => {
     dispatch(
@@ -71,9 +80,10 @@ export default function PaymentsTable() {
         searchKey: searchTermRef.current.trim() || undefined,
         type: selectedType === 'ALL' ? undefined : selectedType,
         paymentStatus: selectedStatus === 'ALL' ? undefined : selectedStatus,
+        buildingId:filterBuildingId || undefined
       })
     );
-  }, [dispatch, selectedType, selectedStatus]);
+  }, [dispatch, selectedType, selectedStatus,filterBuildingId]);
 
   // Properly memoized debounced function
   const debouncedFetch = useRef(
@@ -251,6 +261,20 @@ export default function PaymentsTable() {
                   className="pl-10 w-64"
                 />
               </div>
+
+              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder="All Buildings" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Buildings</SelectItem>
+                  {buildings.map((building: any) => (
+                    <SelectItem key={building.id} value={building.id}>
+                      {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
               <Select value={selectedType} onValueChange={(val) => { setSelectedType(val); setPage(1); }}>
                 <SelectTrigger className="w-48">

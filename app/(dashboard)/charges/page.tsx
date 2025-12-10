@@ -1,6 +1,9 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { debounce } from 'lodash';
+import { cn } from '@/lib/utils';
 import {
   Table,
   TableBody,
@@ -10,22 +13,29 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Upload, Search, Edit } from 'lucide-react';
 import {
-  Search,
-  FileText,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-} from 'lucide-react';
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  listUserCharges,
+  importUserCharges,
+  clearImportMessage,
+  clearError,
+} from '@/redux/slices/domain/charges'; 
+import { AppDispatch, RootState } from '@/redux/store';
 import {
   Pagination,
   PaginationContent,
@@ -34,239 +44,221 @@ import {
   PaginationPrevious,
   PaginationNext,
 } from '@/components/ui/pagination';
+import { format } from 'date-fns';
 
 const ITEMS_PER_PAGE = 10;
 
-const mockCharges = [
-  {
-    tenant: {
-      id: '555',
-      firstName: { ar: 'فاطمة', en: 'Fatima' },
-      lastName: { ar: 'الحمادي', en: 'Al Hammadi' },
-    },
-    building: {
-      id: '1111',
-      name: { ar: 'مساكن لؤلؤة المها', en: 'Al Maha Pearl Residences' },
-    },
-    property: {
-      id: '1203',
-      name: { ar: 'شقة عائلية فاخرة – 1203', en: 'Deluxe Family Apartment – 1203' },
-    },
-    date: '2026-01-01',
-    month: 'January',
-    year: '2026',
-    dueDate: '2026-01-15',
-    type: 'Cooling',
-    charge: 1000.0,
-    status: 'invoice pending' as const,
-  },
-  {
-    tenant: {
-      id: '555',
-      firstName: { ar: 'فاطمة', en: 'Fatima' },
-      lastName: { ar: 'الحمادي', en: 'Al Hammadi' },
-    },
-    building: {
-      id: '1111',
-      name: { ar: 'مساكن لؤلؤة المها', en: 'Al Maha Pearl Residences' },
-    },
-    property: {
-      id: '1203',
-      name: { ar: 'شقة عائلية فاخرة – 1203', en: 'Deluxe Family Apartment – 1203' },
-    },
-    date: '2026-01-01',
-    month: 'January',
-    year: '2026',
-    dueDate: '2026-01-15',
-    type: 'Capacity',
-    charge: 500.0,
-    status: 'invoice pending' as const,
-  },
-];
+export default function UserChargesTable() {
+  const dispatch = useDispatch<AppDispatch>();
+  const currentLang = useSelector((state: RootState) => state.language?.code || 'en');
 
-type Charge = typeof mockCharges[0];
-type StatusType =
-  | 'payment done'
-  | 'payment pending'
-  | 'invoice generated'
-  | 'invoice pending'
-  | 'delay';
+  const { list: charges, total, loading, importLoading, error, importSuccessMessage } =
+    useSelector((state: RootState) => state.userCharge || {});
 
-export default function ChargesTable() {
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
-  const [selectedStatus, setSelectedStatus] = useState<'ALL' | StatusType>('ALL');
+  const [importOpen, setImportOpen] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
-  const currentLang = 'en' as 'en' | 'ar';
+  const totalPages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
 
-  const filteredCharges = useMemo(() => {
-    return mockCharges.filter((charge) => {
-      const searchLower = searchTerm.toLowerCase();
-      const matchesSearch =
-        charge.tenant.firstName[currentLang].toLowerCase().includes(searchLower) ||
-        charge.tenant.lastName[currentLang].toLowerCase().includes(searchLower) ||
-        charge.building.name[currentLang].toLowerCase().includes(searchLower) ||
-        charge.property.name[currentLang].toLowerCase().includes(searchLower) ||
-        charge.type.toLowerCase().includes(searchLower) ||
-        charge.charge.toString().includes(searchTerm);
+  const getName = (nameObj?: { en: string; ar?: string }) =>
+    currentLang === 'ar' && nameObj?.ar ? nameObj.ar : nameObj?.en || '—';
 
-      const matchesStatus =
-        selectedStatus === 'ALL' || charge.status === selectedStatus;
-      return matchesSearch && matchesStatus;
-    });
-  }, [searchTerm, selectedStatus, currentLang]);
-
-  const totalCount = filteredCharges.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
-  const paginatedData = filteredCharges.slice(
-    (page - 1) * ITEMS_PER_PAGE,
-    page * ITEMS_PER_PAGE
+  const fetchCharges = useCallback(
+    (currentPage: number, search?: string) => {
+      dispatch(
+        listUserCharges({
+          limit: ITEMS_PER_PAGE,
+          offset: (currentPage - 1) * ITEMS_PER_PAGE,
+          // You can extend with searchKey later if backend supports it
+        })
+      );
+    },
+    [dispatch]
   );
 
-  const stats = useMemo(() => {
-    return {
-      total: mockCharges.length,
-      done: 0,
-      pending: 0,
-      invoiceGen: 0,
-      invoicePend: mockCharges.filter((c) => c.status === 'invoice pending').length,
-      delay: 0,
-    };
-  }, []);
+  const debouncedSearch = useCallback(
+    debounce((term: string) => {
+      setPage(1);
+      fetchCharges(1);
+    }, 500),
+    [fetchCharges]
+  );
 
-  const getStatusVariant = (status: StatusType) => {
-    switch (status) {
-      case 'payment done':
-        return 'bg-green-100 text-green-800';
-      case 'payment pending':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'invoice generated':
-        return 'bg-blue-100 text-blue-800';
-      case 'invoice pending':
-        return 'bg-orange-100 text-orange-800';
-      case 'delay':
-        return 'bg-red-100 text-red-800';
+  useEffect(() => {
+    fetchCharges(page);
+  }, [page, fetchCharges]);
+
+  useEffect(() => {
+    if (searchTerm.trim()) {
+      debouncedSearch(searchTerm.trim());
+    } else {
+      fetchCharges(page);
+    }
+    return () => debouncedSearch.cancel();
+  }, [searchTerm, debouncedSearch, page, fetchCharges]);
+
+  useEffect(() => {
+    if (error) {
+      toast.error(error);
+      dispatch(clearError());
+    }
+  }, [error, dispatch]);
+
+  useEffect(() => {
+    if (importSuccessMessage) {
+      toast.success(importSuccessMessage);
+      dispatch(clearImportMessage());
+      setImportOpen(false);
+      setSelectedFile(null);
+      fetchCharges(page);
+    }
+  }, [importSuccessMessage, dispatch, page, fetchCharges]);
+
+  const handleImport = async () => {
+    if (!selectedFile) {
+      toast.error('Please select a file to import');
+      return;
+    }
+
+    const result = await dispatch(importUserCharges(selectedFile));
+
+    dispatch(listUserCharges({limit:20,offset:0}))
+
+    if (importUserCharges.rejected.match(result)) {
+      toast.error(result.payload || 'Import failed');
     }
   };
 
-  const getStatusLabel = (status: StatusType) => {
-    const labels: Record<StatusType, string> = {
-      'payment done': 'Payment Done',
-      'payment pending': 'Payment Pending',
-      'invoice generated': 'Invoice Generated',
-      'invoice pending': 'Invoice Pending',
-      delay: 'Delayed',
-    };
-    return labels[status];
-  };
-
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return '—';
-    return new Date(dateStr).toLocaleDateString(
-      currentLang === 'ar' ? 'ar-EG' : 'en-US',
-      { year: 'numeric', month: 'short', day: 'numeric' }
-    );
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.name.endsWith('.xlsx') && !file.name.endsWith('.csv')) {
+        toast.error('Please upload an Excel (.xlsx) or CSV (.csv) file');
+        return;
+      }
+      setSelectedFile(file);
+    }
   };
 
   return (
-    <div className="space-y-8 p-6" dir={currentLang === 'ar' ? 'rtl' : 'ltr'}>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-        <Card className="border-0 shadow-sm h-32">
-          <CardContent className="flex items-center justify-between p-6">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Total Charges</p>
-              <p className="text-3xl font-bold mt-2">{stats.total}</p>
+    <div className="space-y-8 p-6">
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Total Charges</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-24" /> : total}
+              </span>
             </div>
-            <div className="p-3 rounded-full bg-indigo-100">
-              <Search className="h-8 w-8 text-indigo-600" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-0 shadow-sm h-32">
-          <CardContent className="flex items-center justify-between p-6">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Payment Done</p>
-              <p className="text-3xl font-bold text-green-600 mt-2">{stats.done}</p>
-            </div>
-            <div className="p-3 rounded-full bg-green-100">
-              <CheckCircle2 className="h-8 w-8 text-green-600" />
+            <div className="p-3 rounded-xl bg-blue-100">
+              <Upload className="h-8 w-8 text-blue-700" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm h-32">
-          <CardContent className="flex items-center justify-between p-6">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Payment Pending</p>
-              <p className="text-3xl font-bold text-amber-600 mt-2">{stats.pending}</p>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Active</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-24" /> : charges.filter((c: any) => c.status === 'ACTIVE').length}
+              </span>
             </div>
-            <div className="p-3 rounded-full bg-amber-100">
-              <Clock className="h-8 w-8 text-amber-600" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-0 shadow-sm h-32">
-          <CardContent className="flex items-center justify-between p-6">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Invoice Pending</p>
-              <p className="text-3xl font-bold text-orange-600 mt-2">{stats.invoicePend}</p>
-            </div>
-            <div className="p-3 rounded-full bg-orange-100">
-              <FileText className="h-8 w-8 text-orange-600" />
+            <div className="p-3 rounded-xl bg-teal-100">
+              <Badge className="h-8 w-8 rounded-full bg-teal-700" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm h-32">
-          <CardContent className="flex items-center justify-between p-6">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Delayed</p>
-              <p className="text-3xl font-bold text-red-600 mt-2">{stats.delay}</p>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Inactive</span>
+              <span className="text-4xl font-bold">
+                {loading ? <Skeleton className="h-10 w-24" /> : charges.filter((c: any) => c.status === 'INACTIVE').length}
+              </span>
             </div>
-            <div className="p-3 rounded-full bg-red-100">
-              <AlertCircle className="h-8 w-8 text-red-600" />
+            <div className="p-3 rounded-xl bg-orange-100">
+              <Badge className="h-8 w-8 rounded-full bg-orange-700" />
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card>
+      {/* Main Table Card */}
+      <Card className="p-4">
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <CardTitle className="text-2xl font-bold">Charges</CardTitle>
-
-            <div className="flex flex-col sm:flex-row gap-3">
+            <CardTitle className="text-2xl font-bold">User Charges</CardTitle>
+            <div className="flex flex-wrap items-center gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search by tenant, type, amount..."
+                  placeholder="Search charges..."
                   value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
-                    setPage(1);
-                  }}
-                  className="pl-10 w-full sm:w-64"
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 w-64"
                 />
               </div>
 
-              <Select
-                value={selectedStatus}
-                onValueChange={(val) => setSelectedStatus(val as 'ALL' | StatusType)}
-              >
-                <SelectTrigger className="w-full sm:w-48">
-                  <SelectValue placeholder="All Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All Status</SelectItem>
-                  <SelectItem value="payment done">Payment Done</SelectItem>
-                  <SelectItem value="payment pending">Payment Pending</SelectItem>
-                  <SelectItem value="invoice generated">Invoice Generated</SelectItem>
-                  <SelectItem value="invoice pending">Invoice Pending</SelectItem>
-                  <SelectItem value="delay">Delayed</SelectItem>
-                </SelectContent>
-              </Select>
+              <Dialog open={importOpen} onOpenChange={setImportOpen}>
+                <DialogTrigger asChild>
+                  <Button className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+                    <Upload className="h-4 w-4" />
+                    Import Charges
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className='max-w-[450px]'>
+                  <DialogHeader>
+                    <DialogTitle>Import User Charges</DialogTitle>
+                    <DialogDescription>
+                      Upload an Excel or CSV file containing user charges data.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-6 py-4">
+                    <div className="grid w-full max-w-sm items-center gap-1.5">
+                      <Label htmlFor="charge-file">File</Label>
+                      <Input
+                        id="charge-file"
+                        type="file"
+                        accept=".xlsx,.csv"
+                        onChange={handleFileChange}
+                      />
+                      {selectedFile && (
+                        <p className="text-sm text-muted-foreground">
+                          Selected: <span className="font-medium">{selectedFile.name}</span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setImportOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleImport}
+                      disabled={importLoading || !selectedFile}
+                      className="gap-2"
+                    >
+                      {importLoading ? (
+                        <>
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                          Importing...
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="h-4 w-4" />
+                          Import
+                        </>
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </div>
           </div>
         </CardHeader>
@@ -274,47 +266,76 @@ export default function ChargesTable() {
         <CardContent>
           <div className="rounded-md border overflow-hidden">
             <Table>
-              <TableHeader className="bg-gray-50">
+              <TableHeader className="bg-gray-100">
                 <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Tenant</TableHead>
-                  <TableHead>Building</TableHead>
+                  <TableHead>User</TableHead>
                   <TableHead>Property</TableHead>
+                  <TableHead>Building</TableHead>
+                  <TableHead>Service</TableHead>
                   <TableHead>Type</TableHead>
-                  <TableHead className="text-right">Charge (AED)</TableHead>
-                  <TableHead>Due Date</TableHead>
+                  <TableHead>Charge (AED)</TableHead>
+                  <TableHead>Period</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginatedData.length === 0 ? (
+                {loading ? (
+                  Array.from({ length: 8 }).map((_, i) => (
+                    <TableRow key={i}>
+                      {Array.from({ length: 9 }).map((_, j) => (
+                        <TableCell key={j}>
+                          <Skeleton className="h-4 w-full" />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                ) : charges.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
-                      No charges found
+                    <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                      No user charges found
                     </TableCell>
                   </TableRow>
                 ) : (
-                  paginatedData.map((charge, idx) => (
-                    <TableRow key={`${charge.tenant.id}-${charge.type}-${idx}`}>
-                      <TableCell className="text-sm">{formatDate(charge.date)}</TableCell>
+                  charges.map((charge: any) => (
+                    <TableRow key={charge.id}>
                       <TableCell className="font-medium">
-                        {charge.tenant.firstName[currentLang]} {charge.tenant.lastName[currentLang]}
-                      </TableCell>
-                      <TableCell>{charge.building.name[currentLang]}</TableCell>
-                      <TableCell>{charge.property.name[currentLang]}</TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">{charge.type}</Badge>
-                      </TableCell>
-                      <TableCell className="text-right font-semibold text-emerald-600">
-                        AED {charge.charge.toFixed(2)}
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {formatDate(charge.dueDate)}
+                        {charge.user
+                          ? `${getName(charge.user.firstName)} ${getName(charge.user.lastName)}`
+                          : '—'}
                       </TableCell>
                       <TableCell>
-                        <Badge className={getStatusVariant(charge.status)}>
-                          {getStatusLabel(charge.status)}
+                        {charge.property
+                          ? `${getName(charge.property.name)} - ${charge.property.unit}`
+                          : '—'}
+                      </TableCell>
+                      <TableCell>{getName(charge.building?.name)}</TableCell>
+                      <TableCell>{getName(charge.homeService?.title)}</TableCell>
+                      <TableCell className="capitalize">{charge.type.toLowerCase()}</TableCell>
+                      <TableCell className="font-semibold text-green-700">
+                        {charge.charge}
+                      </TableCell>
+                      <TableCell>
+                        {format(new Date(charge.fromDate), 'dd MMM yyyy')} →{' '}
+                        {format(new Date(charge.toDate), 'dd MMM yyyy')}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={charge.status === 'ACTIVE' ? 'default' : 'secondary'}>
+                          {charge.status}
                         </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
+                          onClick={() => {
+                            // TODO: Open edit modal when implemented
+                            toast.info('Edit functionality coming soon');
+                          }}
+                        >
+                          <Edit className="h-4 w-4 text-white" />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))
@@ -323,46 +344,47 @@ export default function ChargesTable() {
             </Table>
           </div>
 
-          {totalPages > 1 && (
-            <div className="mt-6 flex justify-center">
-              <Pagination>
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious
+          {/* Pagination */}
+          <div className="mt-6 px-4 pb-4">
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (page > 1) setPage(page - 1);
+                    }}
+                    className={page === 1 ? 'pointer-events-none opacity-50' : ''}
+                  />
+                </PaginationItem>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                  <PaginationItem key={p}>
+                    <PaginationLink
                       href="#"
+                      isActive={p === page}
                       onClick={(e) => {
                         e.preventDefault();
-                        if (page > 1) setPage((p) => p - 1);
+                        setPage(p);
                       }}
-                    />
+                    >
+                      {p}
+                    </PaginationLink>
                   </PaginationItem>
-                  {Array.from({ length: totalPages }, (_, i) => (
-                    <PaginationItem key={i + 1}>
-                      <PaginationLink
-                        href="#"
-                        isActive={i + 1 === page}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setPage(i + 1);
-                        }}
-                      >
-                        {i + 1}
-                      </PaginationLink>
-                    </PaginationItem>
-                  ))}
-                  <PaginationItem>
-                    <PaginationNext
-                      href="#"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        if (page < totalPages) setPage((p) => p + 1);
-                      }}
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
-            </div>
-          )}
+                ))}
+                <PaginationItem>
+                  <PaginationNext
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (page < totalPages) setPage(page + 1);
+                    }}
+                    className={page === totalPages ? 'pointer-events-none opacity-50' : ''}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </div>
         </CardContent>
       </Card>
     </div>

@@ -34,6 +34,7 @@ import mediaReducer from './slices/domain/mediaSlice'
 import paymentReducer from './slices/domain/paymentSlice'
 import advertisementReducer from  './slices/domain/advertisementsSlice'
 import dashboardReducer from './slices/domain/domainDashBoardSlice'
+import userChargeReducer from './slices/domain/charges'
 
 export const store = configureStore({
     reducer:{
@@ -70,7 +71,8 @@ export const store = configureStore({
         media:mediaReducer,
         payment:paymentReducer,
         advertisement:advertisementReducer,
-        dashboard:dashboardReducer
+        dashboard:dashboardReducer,
+        userCharge:userChargeReducer,
     }
 })
 
