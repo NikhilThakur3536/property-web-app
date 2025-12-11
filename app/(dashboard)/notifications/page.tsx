@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
 import {
@@ -16,14 +16,15 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Bell, Search, CheckCircle, CircleX,  } from 'lucide-react';
+import { Bell, Search, CheckCircle, CircleX, Settings } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import {
-  listNotifications,
-  markNotificationsAsRead,
-  markOneAsRead,
-} from '@/redux/slices/domain/notificationSlice';
+  listNotificationConfigs,
+  editNotificationConfig,
+  NotificationConfig,
+} from '@/redux/actions/domain/notificationConfig'; 
+import { listNotifications,markNotificationsAsRead, markOneAsRead } from '@/redux/slices/domain/notificationSlice';
 import { AppDispatch, RootState } from '@/redux/store';
 import {
   Pagination,
@@ -33,6 +34,17 @@ import {
   PaginationPrevious,
   PaginationNext,
 } from '@/components/ui/pagination';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -43,6 +55,11 @@ export default function NotificationsTable() {
     (state: RootState) => state.notification || {}
   );
 
+  const [config, setConfig] = useState<NotificationConfig | null>(null);
+  const [isConfigLoading, setIsConfigLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+
   const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -51,13 +68,49 @@ export default function NotificationsTable() {
   const unreadCount = notifications.filter(n => !n.isRead).length;
   const totalPages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
 
+  const fetchConfig = useCallback(async () => {
+    setIsConfigLoading(true);
+    try {
+      const result = await dispatch(listNotificationConfigs({ limit: 1, offset: 0 })).unwrap();
+      if (result.rows.length > 0) {
+        setConfig(result.rows[0]);
+      }
+    } catch (err: any) {
+      toast.error(err || 'Failed to load notification settings');
+    } finally {
+      setIsConfigLoading(false);
+    }
+  }, [dispatch]);
+
+  // Save config
+  const handleSaveConfig = async () => {
+    if (!config) return;
+
+    setIsSaving(true);
+    try {
+      await dispatch(editNotificationConfig({
+        domainEmailNotification: config.domainEmailNotification,
+        buildingManagerEmailNotification: config.buildingManagerEmailNotification,
+        otherEmailNotification: config.otherEmailNotification,
+        domainPushNotification: config.domainPushNotification,
+        buildingManagerPushNotification: config.buildingManagerPushNotification,
+      })).unwrap();
+
+      toast.success('Notification settings saved successfully');
+      setIsDialogOpen(false);
+    } catch (err: any) {
+      toast.error(err || 'Failed to save settings');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const fetchNotifications = useCallback(
     (currentPage: number, search?: string) => {
       dispatch(
         listNotifications({
           limit: ITEMS_PER_PAGE,
           offset: (currentPage - 1) * ITEMS_PER_PAGE,
-          // You can extend search if backend supports it
         })
       );
     },
@@ -100,9 +153,7 @@ export default function NotificationsTable() {
 
   const handleMarkOneAsRead = (id: string) => {
     dispatch(markOneAsRead(id));
-    // Optional: optimistic backend sync
     dispatch(markNotificationsAsRead({ notificationIds: [id] })).unwrap().catch(() => {
-      // Revert if failed (optional)
       toast.error('Failed to mark notification as read');
     });
   };
@@ -188,10 +239,132 @@ export default function NotificationsTable() {
                   Mark All as Read
                 </Button>
               )}
+
+              {/* Settings Icon */}
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => {
+                      fetchConfig();
+                      setIsDialogOpen(true);
+                    }}
+                  >
+                    <Settings className="h-5 w-5" />
+                  </Button>
+                </DialogTrigger>
+
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Notification Settings</DialogTitle>
+                    <DialogDescription>
+                      Configure how notifications are sent for your domain.
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  {isConfigLoading ? (
+                    <div className="space-y-6">
+                      <Skeleton className="h-10 w-full mb-4" />
+                      <Skeleton className="h-10 w-full mb-4" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                  ) : config ? (
+                    <div className="space-y-6 py-4">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="domain-email" className="flex flex-col">
+                          <span>Domain Email Notifications</span>
+                          <span className="text-sm font-normal text-muted-foreground">
+                            Send to domain-level recipients
+                          </span>
+                        </Label>
+                        <Switch
+                          id="domain-email"
+                          checked={config.domainEmailNotification}
+                          onCheckedChange={(checked) =>
+                            setConfig({ ...config, domainEmailNotification: checked })
+                          }
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="manager-email" className="flex flex-col">
+                          <span>Building Manager Email</span>
+                          <span className="text-sm font-normal text-muted-foreground">
+                            Notify building managers
+                          </span>
+                        </Label>
+                        <Switch
+                          id="manager-email"
+                          checked={config.buildingManagerEmailNotification}
+                          onCheckedChange={(checked) =>
+                            setConfig({ ...config, buildingManagerEmailNotification: checked })
+                          }
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="domain-push" className="flex flex-col">
+                          <span>Domain Push Notifications</span>
+                        </Label>
+                        <Switch
+                          id="domain-push"
+                          checked={config.domainPushNotification}
+                          onCheckedChange={(checked) =>
+                            setConfig({ ...config, domainPushNotification: checked })
+                          }
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="manager-push" className="flex flex-col">
+                          <span>Building Manager Push</span>
+                        </Label>
+                        <Switch
+                          id="manager-push"
+                          checked={config.buildingManagerPushNotification}
+                          onCheckedChange={(checked) =>
+                            setConfig({ ...config, buildingManagerPushNotification: checked })
+                          }
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="other-emails">Other Email Recipients</Label>
+                        <Input
+                          id="other-emails"
+                          placeholder="admin@example.com, support@example.com"
+                          value={config.otherEmailNotification || ''}
+                          onChange={(e) =>
+                            setConfig({ ...config, otherEmailNotification: e.target.value || null })
+                          }
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Comma-separated list of additional emails
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-center text-muted-foreground py-8">
+                      No notification configuration found.
+                    </p>
+                  )}
+
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button onClick={handleSaveConfig} disabled={isSaving || !config}>
+                      {isSaving ? 'Saving...' : 'Save Changes'}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </div>
           </div>
         </CardHeader>
 
+        {/* Rest of your table remains 100% unchanged */}
         <CardContent>
           <div className="rounded-md border overflow-hidden">
             <Table>
@@ -227,7 +400,7 @@ export default function NotificationsTable() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  notifications.map((notif:any) => (
+                  notifications.map((notif: any) => (
                     <TableRow
                       key={notif.id}
                       className={!notif.isRead ? 'bg-blue-50/50 font-medium' : ''}

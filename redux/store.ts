@@ -35,6 +35,8 @@ import paymentReducer from './slices/domain/paymentSlice'
 import advertisementReducer from  './slices/domain/advertisementsSlice'
 import dashboardReducer from './slices/domain/domainDashBoardSlice'
 import userChargeReducer from './slices/domain/charges'
+import notificationConfigReducer from './slices/domain/notificationCOnfigSlice'
+import serviceProviderDepartmentReducer from './slices/domain/serviceProviderDepartmentSlice'
 
 export const store = configureStore({
     reducer:{
@@ -73,6 +75,8 @@ export const store = configureStore({
         advertisement:advertisementReducer,
         dashboard:dashboardReducer,
         userCharge:userChargeReducer,
+        notificationConfig:notificationConfigReducer,
+        serviceProviderDepartment:serviceProviderDepartmentReducer
     }
 })
 
