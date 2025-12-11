@@ -11,12 +11,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, CreditCard, User } from 'lucide-react';
+import { Search, CreditCard, User, Download } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -35,6 +34,8 @@ import {
 import { AppDispatch, RootState } from '@/redux/store';
 import { listPayments } from '@/redux/actions/domain/payment';
 import { listDomainBuildings } from '@/redux/actions/domainBuilding';
+import api from '@/lib/axiosInstance';
+import { toast } from 'sonner';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -45,7 +46,7 @@ export default function PaymentsTable() {
     (state: RootState) => state.payment
   );
 
-  const { buildings, loading: buildingsLoading } = useSelector(
+  const { buildings } = useSelector(
     (state: RootState) => state.domainBuilding || { buildings: [] }
   );
 
@@ -58,7 +59,6 @@ export default function PaymentsTable() {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
 
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
-
   const completedCount = payments.filter(p => p.paymentStatus === 'COMPLETED').length;
   const pendingCount = payments.filter(p => p.paymentStatus === 'PENDING').length;
 
@@ -68,9 +68,9 @@ export default function PaymentsTable() {
   const pageRef = useRef(page);
   pageRef.current = page;
 
-  useEffect(()=>{
-      dispatch(listDomainBuildings({limit:20,offset:0}))
-  },[dispatch])
+  useEffect(() => {
+    dispatch(listDomainBuildings({ limit: 20, offset: 0 }));
+  }, [dispatch]);
 
   const fetchPayments = useCallback(() => {
     dispatch(
@@ -80,12 +80,11 @@ export default function PaymentsTable() {
         searchKey: searchTermRef.current.trim() || undefined,
         type: selectedType === 'ALL' ? undefined : selectedType,
         paymentStatus: selectedStatus === 'ALL' ? undefined : selectedStatus,
-        buildingId:filterBuildingId || undefined
+        buildingId: filterBuildingId || undefined,
       })
     );
-  }, [dispatch, selectedType, selectedStatus,filterBuildingId]);
+  }, [dispatch, selectedType, selectedStatus, filterBuildingId]);
 
-  // Properly memoized debounced function
   const debouncedFetch = useRef(
     debounce(() => {
       setPage(1);
@@ -112,10 +111,30 @@ export default function PaymentsTable() {
   }, [page, selectedType, selectedStatus, fetchPayments]);
 
   useEffect(() => {
-    return () => {
-      debouncedFetch.cancel();
-    };
+    return () => debouncedFetch.cancel();
   }, [debouncedFetch]);
+
+  const downloadInvoice = async (invoiceId: string, invoiceNumber: string) => {
+    try {
+      const response = await api.get(`/payment/get-invoice/${invoiceId}`, {
+        responseType: 'blob', 
+      });
+
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `${invoiceNumber}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      toast.success(`Invoice ${invoiceNumber} downloaded`);
+    } catch (error: any) {
+      console.error('Invoice download failed:', error);
+      toast.error('Failed to download invoice');
+    }
+  };
 
   const getUserName = (payment: any) => {
     if (!payment.user) return '—';
@@ -136,29 +155,20 @@ export default function PaymentsTable() {
 
   const getTypeBadgeVariant = (type: string): string => {
     switch (type) {
-      case 'HOME_SERVICE':
-        return 'bg-purple-100 text-purple-800 hover:bg-purple-200';
-      case 'AMENITY':
-        return 'bg-blue-100 text-blue-800 hover:bg-blue-200';
-      case 'MAINTENANCE':
-        return 'bg-orange-100 text-orange-800 hover:bg-orange-200';
-      case 'RENT':
-        return 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200';
-      default:
-        return 'bg-gray-100 text-gray-800 hover:bg-gray-200';
+      case 'HOME_SERVICE': return 'bg-purple-100 text-purple-800 hover:bg-purple-200';
+      case 'AMENITY': return 'bg-blue-100 text-blue-800 hover:bg-blue-200';
+      case 'MAINTENANCE': return 'bg-orange-100 text-orange-800 hover:bg-orange-200';
+      case 'RENT': return 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200';
+      default: return 'bg-gray-100 text-gray-800 hover:bg-gray-200';
     }
   };
 
   const getStatusVariant = (status: string): string => {
     switch (status) {
-      case 'COMPLETED':
-        return 'bg-green-100 text-green-800';
-      case 'PENDING':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'FAILED':
-        return 'bg-red-100 text-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
+      case 'COMPLETED': return 'bg-green-100 text-green-800';
+      case 'PENDING': return 'bg-yellow-100 text-yellow-800';
+      case 'FAILED': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
     }
   };
 
@@ -174,7 +184,6 @@ export default function PaymentsTable() {
 
   return (
     <div className="space-y-8 p-6">
-      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
@@ -217,27 +226,6 @@ export default function PaymentsTable() {
             </div>
           </CardContent>
         </Card>
-
-        {/* <Card className="border-0 shadow-sm">
-          <CardContent className="flex items-center justify-between p-4">
-            <div className="flex flex-col">
-              <span className="text-sm text-muted-foreground">Total Revenue</span>
-              <span className="text-3xl font-bold">
-                {loading ? (
-                  <Skeleton className="h-10 w-32" />
-                ) : (
-                  `AED ${payments
-                    .filter(p => p.paymentStatus === 'COMPLETED')
-                    .reduce((sum, p) => sum + parseFloat(p.amount), 0)
-                    .toLocaleString(undefined, { minimumFractionDigits: 2 })}`
-                )}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-100">
-              <CreditCard className="h-7 w-7 text-emerald-700" />
-            </div>
-          </CardContent>
-        </Card> */}
       </div>
 
       <Card>
@@ -323,30 +311,27 @@ export default function PaymentsTable() {
                       <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-36" /></TableCell>
                       <TableCell><Skeleton className="h-8 w-24 rounded-full" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                     </TableRow>
                   ))
                 ) : payments.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-12 text-muted-foreground text-lg">
+                    <TableCell colSpan={8} className="text-center py-12 text-muted-foreground text-lg">
                       No payments found
                     </TableCell>
                   </TableRow>
                 ) : (
                   payments.map((payment) => (
                     <TableRow key={payment.id}>
-                      <TableCell className="font-medium truncate max-w-12">
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span className="text-blue-600 hover:underline cursor-help ">
-                                {payment.invoiceNumber}
-                              </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>Ref: {payment.refNumber}</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
+                      <TableCell className="font-medium">
+                        <button
+                          onClick={() => downloadInvoice(payment.id, payment.invoiceNumber)}
+                          className="text-blue-600 hover:underline flex items-center gap-1.5 group transition-all"
+                        >
+                          {payment.invoiceNumber}
+                          <Download className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </button>
                       </TableCell>
 
                       <TableCell>
@@ -361,17 +346,14 @@ export default function PaymentsTable() {
                           <span className="font-medium">{getUserName(payment)}</span>
                         </div>
                       </TableCell>
+
                       <TableCell>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{payment?.building?.name?.[currentLang]}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{payment?.property?.name?.[currentLang]}</span>
-                        </div>
+                        {payment?.building?.name?.[currentLang] || '—'}
                       </TableCell>
 
+                      <TableCell>
+                        {payment?.property?.name?.[currentLang] || '—'}
+                      </TableCell>
 
                       <TableCell className="font-semibold text-emerald-600">
                         AED {parseFloat(payment.amount).toFixed(2)}
@@ -393,7 +375,6 @@ export default function PaymentsTable() {
             </Table>
           </div>
 
-          {/* Pagination */}
           {totalPages > 1 && (
             <div className="mt-6 flex justify-center">
               <Pagination>
@@ -407,7 +388,14 @@ export default function PaymentsTable() {
                   </PaginationItem>
 
                   {Array.from({ length: Math.min(7, totalPages) }, (_, i) => {
-                    const pageNum = totalPages <= 7 ? i + 1 : page <= 4 ? i + 1 : page >= totalPages - 3 ? totalPages - 6 + i : page - 3 + i;
+                    const pageNum = totalPages <= 7
+                      ? i + 1
+                      : page <= 4
+                        ? i + 1
+                        : page >= totalPages - 3
+                          ? totalPages - 6 + i
+                          : page - 3 + i;
+
                     if (pageNum < 1 || pageNum > totalPages) return null;
 
                     return (
