@@ -1,0 +1,160 @@
+import { createAsyncThunk } from '@reduxjs/toolkit';
+import api from '@/lib/axiosInstance';
+
+
+export interface AmenitySlot {
+  id: string;
+  status: string;
+  isDeleted: boolean;
+  amenityId: string;
+  date: string; 
+  startTime: string; 
+  endTime: string; 
+  domainId: string;
+  updatedAt: string;
+  createdAt: string;
+}
+
+export interface AmenitySlotListItem extends AmenitySlot {
+}
+
+export interface AmenitySlotListResponse {
+  count?: number;
+  rows: AmenitySlotListItem[];
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  message?: string;
+}
+
+export const addAmenitySlot = createAsyncThunk<
+  AmenitySlot,
+  {
+    amenityId: string;
+    date: string; 
+    startTime: string;
+    endTime: string; 
+  },
+  { rejectValue: string }
+>('amenitySlot/add', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<AmenitySlot>>(
+      '/domain/amenity/slot/add',
+      payload
+    );
+
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to add amenity slot');
+    }
+
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
+  }
+});
+
+export const listAmenitySlots = createAsyncThunk<
+  AmenitySlotListResponse,
+  {
+    amenityId: string;
+    date: string;
+  },
+  { rejectValue: string }
+>('amenitySlot/list', async (params, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<AmenitySlotListResponse>>(
+      '/domain/amenity/slot/list',
+      params
+    );
+
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to fetch amenity slots');
+    }
+
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
+  }
+});
+
+export const removeAmenitySlot = createAsyncThunk<
+  { success: true },
+  { amenitySlotId: string },
+  { rejectValue: string }
+>('amenitySlot/remove', async ({ amenitySlotId }, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<{ success: true }>>(
+      '/domain/amenity/slot/remove',
+      { amenitySlotId }
+    );
+
+    if (!response.data.success) {
+      return rejectWithValue(response.data.message || 'Failed to remove amenity slot');
+    }
+
+    return { success: true };
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
+  }
+});
+
+export const getBookedAmenitySlots = createAsyncThunk<
+  AmenitySlot[], 
+  {
+    amenityId: string;
+    date: string; 
+    userId: string;
+  },
+  { rejectValue: string }
+>('amenitySlot/booked', async (params, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<AmenitySlot[]>>(
+      '/domain/amenity/slot/booked',
+      params
+    );
+
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to fetch booked slots');
+    }
+
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
+  }
+});
+
+export const getAvailableAmenitySlots = createAsyncThunk<
+  AmenitySlot[], 
+  {
+    amenityId: string;
+    date: string; 
+  },
+  { rejectValue: string }
+>('amenitySlot/available', async (params, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<AmenitySlot[]>>(
+      '/domain/amenity/slot/available',
+      params
+    );
+
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to fetch available slots');
+    }
+
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
+  }
+});

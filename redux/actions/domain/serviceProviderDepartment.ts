@@ -55,7 +55,6 @@ export interface ApiResponse<T = any> {
   message?: string;
 }
 
-
 export const listServiceProviderDepartments = createAsyncThunk<
   DepartmentListResponse,
   ListDepartmentsPayload,
@@ -131,7 +130,7 @@ export const removeServiceProviderDepartment = createAsyncThunk<
   { rejectValue: string }
 >('serviceProviderDepartment/remove', async (payload, { rejectWithValue }) => {
   try {
-    const response = await api.delete<ApiResponse<void>>(
+    const response = await api.post<ApiResponse<void>>(
       '/serviceProviderDepartment/remove',
       { data: payload }
     );

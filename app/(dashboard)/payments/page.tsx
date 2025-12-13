@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, CreditCard, User, Download } from 'lucide-react';
+import { Search, CreditCard, User, Download, Calendar } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -31,13 +31,34 @@ import {
   PaginationPrevious,
   PaginationNext,
 } from '@/components/ui/pagination';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import { AppDispatch, RootState } from '@/redux/store';
 import { listPayments } from '@/redux/actions/domain/payment';
 import { listDomainBuildings } from '@/redux/actions/domainBuilding';
+import { fetchPaymentSummary } from '@/redux/actions/domain/paymentSummary';
 import api from '@/lib/axiosInstance';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
 
 const ITEMS_PER_PAGE = 10;
+
+interface PaymentSummary {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  building: string;
+  property: string;
+  totalAmount: number;
+  totalPaidAmount: number;
+  totalUnpaidAmount: number;
+  totalOutstanding: number;
+  paidCount: number;
+  unpaidCount: number;
+}
 
 export default function PaymentsTable() {
   const dispatch = useDispatch<AppDispatch>();
@@ -50,6 +71,11 @@ export default function PaymentsTable() {
     (state: RootState) => state.domainBuilding || { buildings: [] }
   );
 
+  const paymentSummaryState = useSelector(
+    (state: RootState) => state.paymentSummary || {}
+  );
+  const { data: summaryData = [], loading: summaryLoading = false, error: summaryError } = paymentSummaryState;
+
   const currentLang = useSelector((state: RootState) => (state.language.code || 'en') as 'en' | 'ar');
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -58,15 +84,17 @@ export default function PaymentsTable() {
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
 
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [summary, setSummary] = useState<PaymentSummary | null>(null);
+  const [fromDate, setFromDate] = useState<string>('2025-01-01');
+  const [toDate, setToDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+ console.log("summary payments",summary)
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
   const completedCount = payments.filter(p => p.paymentStatus === 'COMPLETED').length;
   const pendingCount = payments.filter(p => p.paymentStatus === 'PENDING').length;
 
   const searchTermRef = useRef(searchTerm);
-  searchTermRef.current = searchTerm;
-
   const pageRef = useRef(page);
-  pageRef.current = page;
 
   useEffect(() => {
     dispatch(listDomainBuildings({ limit: 20, offset: 0 }));
@@ -76,14 +104,14 @@ export default function PaymentsTable() {
     dispatch(
       listPayments({
         limit: ITEMS_PER_PAGE,
-        offset: (pageRef.current - 1) * ITEMS_PER_PAGE,
+        offset: (page - 1) * ITEMS_PER_PAGE,
         searchKey: searchTermRef.current.trim() || undefined,
         type: selectedType === 'ALL' ? undefined : selectedType,
         paymentStatus: selectedStatus === 'ALL' ? undefined : selectedStatus,
         buildingId: filterBuildingId || undefined,
       })
     );
-  }, [dispatch, selectedType, selectedStatus, filterBuildingId]);
+  }, [dispatch, selectedType, selectedStatus, filterBuildingId,page]);
 
   const debouncedFetch = useRef(
     debounce(() => {
@@ -96,28 +124,66 @@ export default function PaymentsTable() {
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setSearchTerm(value);
-    if (value.trim()) {
-      debouncedFetch();
-    } else {
-      debouncedFetch.cancel();
-      setPage(1);
-      pageRef.current = 1;
-      fetchPayments();
-    }
+    searchTermRef.current = value;
+    debouncedFetch();
   };
 
   useEffect(() => {
     fetchPayments();
-  }, [page, selectedType, selectedStatus, fetchPayments]);
+  }, [page, fetchPayments]);
 
   useEffect(() => {
     return () => debouncedFetch.cancel();
   }, [debouncedFetch]);
 
+  // Fetch summary using the Redux thunk whenever user or dates change
+  useEffect(() => {
+    if (selectedUserId) {
+      dispatch(
+        fetchPaymentSummary({
+          userId: selectedUserId,
+          fromDate,
+          toDate,
+        })
+      )
+        .unwrap()
+        .then((data: PaymentSummary[]) => {
+          if (data && data.length > 0) {
+            setSummary(data[0]);
+          } else {
+            setSummary(null);
+            toast.info('No payment data found for the selected range');
+          }
+        })
+        .catch((err: string) => {
+          toast.error(err || 'Failed to load payment summary');
+          setSummary(null);
+        });
+    } else {
+      setSummary(null);
+    }
+  }, [selectedUserId, fromDate, toDate, dispatch]);
+
+  // Show error toast if summary fetch failed
+  useEffect(() => {
+    if (summaryError && selectedUserId) {
+      toast.error(summaryError);
+    }
+  }, [summaryError, selectedUserId]);
+
+  const openUserSummary = (userId: string) => {
+    setSelectedUserId(userId);
+  };
+
+  const closeDrawer = () => {
+    setSelectedUserId(null);
+    setSummary(null);
+  };
+
   const downloadInvoice = async (invoiceId: string, invoiceNumber: string) => {
     try {
       const response = await api.get(`/payment/get-invoice/${invoiceId}`, {
-        responseType: 'blob', 
+        responseType: 'blob',
       });
 
       const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
@@ -138,9 +204,9 @@ export default function PaymentsTable() {
 
   const getUserName = (payment: any) => {
     if (!payment.user) return '—';
-    const first = currentLang === 'ar' ? payment.user.firstName.ar : payment.user.firstName.en;
-    const last = currentLang === 'ar' ? payment.user.lastName.ar : payment.user.lastName.en;
-    return `${first || ''} ${last || ''}`.trim() || payment.user.email;
+    const first = currentLang === 'ar' ? payment.user.firstName?.ar : payment.user.firstName?.en;
+    const last = currentLang === 'ar' ? payment.user.lastName?.ar : payment.user.lastName?.en;
+    return `${first || ''} ${last || ''}`.trim() || payment.user.email || '—';
   };
 
   const formatDate = (dateString: string) => {
@@ -182,8 +248,16 @@ export default function PaymentsTable() {
     return labels[type] || type;
   };
 
+  const pieData = summary
+    ? [
+        { name: 'Paid', value: summary.totalPaidAmount, color: '#10b981' },
+        { name: 'Unpaid', value: summary.totalUnpaidAmount, color: '#ef4444' },
+      ]
+    : [];
+
   return (
     <div className="space-y-8 p-6">
+      {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
@@ -228,6 +302,7 @@ export default function PaymentsTable() {
         </Card>
       </div>
 
+      {/* Payments Table */}
       <Card>
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -244,7 +319,7 @@ export default function PaymentsTable() {
                 />
               </div>
 
-              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+              <Select value={filterBuildingId || 'all'} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
                 <SelectTrigger className="w-56">
                   <SelectValue placeholder="All Buildings" />
                 </SelectTrigger>
@@ -341,10 +416,13 @@ export default function PaymentsTable() {
                       </TableCell>
 
                       <TableCell>
-                        <div className="flex items-center gap-2">
-                          <User className="h-4 w-4 text-muted-foreground" />
+                        <button
+                          onClick={() => payment.user?.id && openUserSummary(payment.user.id)}
+                          className="flex items-center gap-2 hover:text-blue-600 transition-colors group"
+                        >
+                          <User className="h-4 w-4 text-muted-foreground group-hover:text-blue-600" />
                           <span className="font-medium">{getUserName(payment)}</span>
-                        </div>
+                        </button>
                       </TableCell>
 
                       <TableCell>
@@ -424,6 +502,147 @@ export default function PaymentsTable() {
           )}
         </CardContent>
       </Card>
+
+      {/* User Payment Summary Drawer */}
+      <Drawer open={!!selectedUserId} onOpenChange={(open: any) => !open && closeDrawer()}>
+        <DrawerContent className="max-h-[90vh]">
+          <DrawerHeader>
+            <DrawerTitle className="text-2xl">Payment Summary</DrawerTitle>
+          </DrawerHeader>
+
+          <div className="p-6 overflow-y-auto">
+            {summaryLoading ? (
+              <div className="space-y-4">
+                <Skeleton className="h-8 w-64" />
+                <Skeleton className="h-64 w-full" />
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <Skeleton key={i} className="h-32" />
+                  ))}
+                </div>
+              </div>
+            ) : summary ? (
+              <div className="space-y-8">
+                {/* Tenant Info */}
+                <div className="bg-gray-50 rounded-lg p-5">
+                  <h3 className="font-semibold text-lg mb-3">Tenant Details</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Name</p>
+                      <p className="font-medium">{summary.firstName} {summary.lastName}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Email</p>
+                      <p className="font-medium">{summary.email || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Building</p>
+                      <p className="font-medium">{summary.building}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Property</p>
+                      <p className="font-medium">{summary.property}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Date Range Filter */}
+                <div className="flex flex-col sm:flex-row gap-4 items-end">
+                  <div className="flex-1">
+                    <Label>From Date</Label>
+                    <Input
+                      type="date"
+                      value={fromDate}
+                      onChange={(e) => setFromDate(e.target.value)}
+                      max={toDate}
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <Label>To Date</Label>
+                    <Input
+                      type="date"
+                      value={toDate}
+                      onChange={(e) => setToDate(e.target.value)}
+                      min={fromDate}
+                      max={format(new Date(), 'yyyy-MM-dd')}
+                    />
+                  </div>
+                  <Button variant="outline" size="lg">
+                    <Calendar className="h-4 w-4 mr-2" />
+                    Apply Range
+                  </Button>
+                </div>
+
+                {/* Pie Chart */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Payment Overview</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ResponsiveContainer width="100%" height={300}>
+                      <PieChart>
+                        <Pie
+                          data={pieData}
+                          cx="50%"
+                          cy="50%"
+                          labelLine={false}
+                          label={({ name, value }) => `${name}: AED ${value.toFixed(2)}`}
+                          outerRadius={100}
+                          fill="#8884d8"
+                          dataKey="value"
+                        >
+                          {pieData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip formatter={(value: number) => `AED ${value.toFixed(2)}`} />
+                        <Legend />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </CardContent>
+                </Card>
+
+                {/* Stats Grid */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                  <Card>
+                    <CardContent className="pt-6">
+                      <p className="text-sm text-muted-foreground">Total Amount</p>
+                      <p className="text-2xl font-bold text-indigo-600">AED {summary.totalAmount.toFixed(2)}</p>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardContent className="pt-6">
+                      <p className="text-sm text-muted-foreground">Total Paid</p>
+                      <p className="text-2xl font-bold text-green-600">AED {summary.totalPaidAmount.toFixed(2)}</p>
+                      <p className="text-sm text-green-600">{summary.paidCount} invoices</p>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardContent className="pt-6">
+                      <p className="text-sm text-muted-foreground">Total Unpaid</p>
+                      <p className="text-2xl font-bold text-red-600">AED {summary.totalUnpaidAmount.toFixed(2)}</p>
+                      <p className="text-sm text-red-600">{summary.unpaidCount} invoices</p>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardContent className="pt-6">
+                      <p className="text-sm text-muted-foreground">Outstanding</p>
+                      <p className="text-3xl font-bold text-orange-600">AED {summary.totalOutstanding.toFixed(2)}</p>
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                No payment summary available for the selected date range.
+              </div>
+            )}
+          </div>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

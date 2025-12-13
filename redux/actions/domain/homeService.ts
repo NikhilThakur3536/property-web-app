@@ -31,6 +31,7 @@ export interface HomeService {
   id: string;
   building: Property;
   buildingTower:BuildingTower;
+  departmentId:string;
   title: Name;
   name: Name;
   mediaId: string | null;
@@ -78,6 +79,7 @@ export interface HomeServiceResponse {
   id: string;
   status: 'ACTIVE' | 'INACTIVE';
   isDeleted: boolean;
+  departmentId:string;
   buildingId: string;
   buildingTower:BuildingTower;
   building:Building;

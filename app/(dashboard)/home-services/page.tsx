@@ -54,7 +54,7 @@ import {
 import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import { uploadMediaDomain } from '@/redux/actions/domain/media';
 import type { MediaFile } from '@/redux/actions/domain/media';
-
+import { listServiceProviderDepartments } from '@/redux/actions/domain/serviceProviderDepartment';
 import { AppDispatch, RootState } from '@/redux/store';
 import {
   Pagination,
@@ -73,6 +73,10 @@ export default function HomeServicesTable() {
 
   const { list, loading, error, addSuccess, editSuccess, removeSuccess } = useSelector(
     (state: RootState) => state.homeService || {}
+  );
+
+  const { list: departments = [], totalCount = 0, loading:departmentLoading, error:departmentError } = useSelector(
+    (state: RootState) => state.serviceProviderDepartment || {}
   );
 
   const { buildings, loading: buildingsLoading } = useSelector(
@@ -105,6 +109,7 @@ export default function HomeServicesTable() {
     buildingId: '',
     titleEn: '',
     price: '',
+    departmentId:"",
     mediaFile: null as File | null,
     uploadedMedia: null as MediaFile | null,
   });
@@ -128,6 +133,10 @@ export default function HomeServicesTable() {
     },
     [dispatch,filterBuildingId]
   );
+
+  useEffect(()=>{
+    dispatch(listServiceProviderDepartments({limit:20,offset:0}))
+  },[dispatch])
 
   const getDisplayTitle = (service: any) =>
     currentLang === 'ar' && service.title?.ar ? service.title.ar : service.title?.en || '—';
@@ -209,6 +218,7 @@ export default function HomeServicesTable() {
     setFormData({
       buildingId: '',
       titleEn: '',
+      departmentId:'',
       price: '',
       mediaFile: null,
       uploadedMedia: null,
@@ -223,6 +233,7 @@ export default function HomeServicesTable() {
     setFormData({
       buildingId: service.buildingId || '',
       titleEn: service.title?.en || '',
+      departmentId:service.departmenId || '',
       price: service.price ? service.price.toString() : '',
       mediaFile: null,
       uploadedMedia: service.media || null,
@@ -275,6 +286,7 @@ export default function HomeServicesTable() {
       buildingId: formData.buildingId,
       title: { en: formData.titleEn.trim() },
       price: Number(formData.price),
+      departmentId:formData.departmentId,
     };
 
     if (formData.uploadedMedia?.id) {
@@ -407,6 +419,26 @@ export default function HomeServicesTable() {
                         </SelectTrigger>
                         <SelectContent>
                           {buildings.map((b: any) => (
+                            <SelectItem key={b.id} value={b.id}>
+                              {currentLang === 'ar' && b.name?.ar ? b.name.ar : b.name?.en || b.id}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {errors.buildingId && <p className="text-sm text-red-500">{errors.buildingId}</p>}
+                    </div>
+                    <div className="grid gap-2">
+                      <Label>Department *</Label>
+                      <Select
+                        value={formData.departmentId}
+                        onValueChange={(v) => setFormData(prev => ({ ...prev, departmentId: v }))}
+                        disabled={departmentLoading}
+                      >
+                        <SelectTrigger className={errors.departmentId ? 'border-red-500' : ''}>
+                          <SelectValue placeholder={departmentLoading ? "Loading..." : "Select building"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {departments.map((b: any) => (
                             <SelectItem key={b.id} value={b.id}>
                               {currentLang === 'ar' && b.name?.ar ? b.name.ar : b.name?.en || b.id}
                             </SelectItem>

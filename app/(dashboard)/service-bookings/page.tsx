@@ -25,8 +25,7 @@ import {
   Users,
   Download,
   AlertCircle,
-  UserCheck,
-  CheckCircle,
+  Edit
 } from 'lucide-react';
 import {
   Dialog,
@@ -59,6 +58,7 @@ import {
   HomeServiceStatus,
   type BookingRow,
 } from '@/redux/actions/domain/serviceBookings';
+import { listServiceProviderDepartments } from '@/redux/actions/domain/serviceProviderDepartment';
 import { fetchHomeServiceBookingReport } from '@/redux/actions/domain/reportDownload';
 import { AppDispatch, RootState } from '@/redux/store';
 import {
@@ -91,6 +91,10 @@ export default function HomeServiceBookingsTable() {
     (state: RootState) => state.reportDownload || {}
   );
 
+   const { list: departments = [], totalCount = 0, loading, error } = useSelector(
+    (state: RootState) => state.serviceProviderDepartment || {}
+  );
+
   const currentLang = useSelector(
     (state: RootState) => (state.language?.code || 'en') as 'en' | 'ar'
   );
@@ -117,7 +121,6 @@ export default function HomeServiceBookingsTable() {
   const [selectedBooking, setSelectedBooking] = useState<BookingRow | null>(null);
   const [newStatus, setNewStatus] = useState<HomeServiceStatus>(HomeServiceStatus.PENDING);
 
-  // Report Filters
   const [reportFilters, setReportFilters] = useState({
     fromDate: '',
     toDate: '',
@@ -133,52 +136,24 @@ export default function HomeServiceBookingsTable() {
 
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
 
-  // Assign Dialog State
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [assigningBooking, setAssigningBooking] = useState<BookingRow | null>(null);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState('');
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedPriority, setSelectedPriority] = useState<'URGENT' | 'NORMAL'>('NORMAL');
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
 
-  // Static Departments & Users
-  const STATIC_DEPARTMENTS = [
-    { id: '1', name: { en: 'Maintenance Team', ar: 'فريق الصيانة' } },
-    { id: '2', name: { en: 'Cleaning Services', ar: 'خدمات التنظيف' } },
-    { id: '3', name: { en: 'Pest Control', ar: 'مكافحة الآفات' } },
-    { id: '4', name: { en: 'Electrical Team', ar: 'فريق الكهرباء' } },
-    { id: '5', name: { en: 'Plumbing Team', ar: 'فريق السباكة' } },
-  ];
+  // const STATIC_DEPARTMENTS = [
+  //   { id: '1', name: { en: 'Maintenance Team', ar: 'فريق الصيانة' } },
+  //   { id: '2', name: { en: 'Cleaning Services', ar: 'خدمات التنظيف' } },
+  //   { id: '3', name: { en: 'Pest Control', ar: 'مكافحة الآفات' } },
+  //   { id: '4', name: { en: 'Electrical Team', ar: 'فريق الكهرباء' } },
+  //   { id: '5', name: { en: 'Plumbing Team', ar: 'فريق السباكة' } },
+  // ];
 
-  const STATIC_USERS_BY_DEPARTMENT: Record<string, Array<{
-    id: string;
-    firstName: { en: string; ar: string };
-    lastName: { en: string; ar: string };
-    email: string;
-  }>> = {
-    '1': [
-      { id: 'u1', firstName: { en: 'Ahmed', ar: 'أحمد' }, lastName: { en: 'Ali', ar: 'علي' }, email: 'ahmed@company.com' },
-      { id: 'u2', firstName: { en: 'Mohammed', ar: 'محمد' }, lastName: { en: 'Khan', ar: 'خان' }, email: 'mohammed@company.com' },
-    ],
-    '2': [
-      { id: 'u3', firstName: { en: 'Fatima', ar: 'فاطمة' }, lastName: { en: 'Hassan', ar: 'حسن' }, email: 'fatima@company.com' },
-      { id: 'u4', firstName: { en: 'Aisha', ar: 'عائشة' }, lastName: { en: 'Salem', ar: 'سالم' }, email: 'aisha@company.com' },
-      { id: 'u5', firstName: { en: 'Omar', ar: 'عمر' }, lastName: { en: 'Yousef', ar: 'يوسف' }, email: 'omar@company.com' },
-    ],
-    '3': [
-      { id: 'u6', firstName: { en: 'Khalid', ar: 'خالد' }, lastName: { en: 'Rahman', ar: 'رحمن' }, email: 'khalid@pest.com' },
-    ],
-    '4': [
-      { id: 'u7', firstName: { en: 'Ibrahim', ar: 'إبراهيم' }, lastName: { en: 'Electrician', ar: 'كهربائي' }, email: 'ibrahim@elec.com' },
-    ],
-    '5': [
-      { id: 'u8', firstName: { en: 'Youssef', ar: 'يوسف' }, lastName: { en: 'Plumber', ar: 'سباك' }, email: 'youssef@plumb.com' },
-    ],
-  };
+  // /
+  // const [departmentUsers, setDepartmentUsers] = useState<typeof STATIC_USERS_BY_DEPARTMENT[string]>([]);
 
-  const [departments] = useState(STATIC_DEPARTMENTS);
-  const [departmentUsers, setDepartmentUsers] = useState<typeof STATIC_USERS_BY_DEPARTMENT[string]>([]);
-
-  // Update users when department changes
   useEffect(() => {
     if (selectedDepartmentId) {
       setDepartmentUsers(STATIC_USERS_BY_DEPARTMENT[selectedDepartmentId] || []);
@@ -188,7 +163,6 @@ export default function HomeServiceBookingsTable() {
     }
   }, [selectedDepartmentId]);
 
-  // Reset assign form when dialog closes
   useEffect(() => {
     if (!assignDialogOpen) {
       setAssigningBooking(null);
@@ -198,7 +172,6 @@ export default function HomeServiceBookingsTable() {
     }
   }, [assignDialogOpen]);
 
-  // Default report date range: last 30 days
   useEffect(() => {
     const to = new Date();
     const from = new Date();
@@ -211,7 +184,6 @@ export default function HomeServiceBookingsTable() {
     }));
   }, []);
 
-  // Load buildings & services when report dialog opens
   useEffect(() => {
     if (reportDialogOpen) {
       dispatch(listDomainBuildings({ limit: 20, offset: 0 }));
@@ -219,7 +191,6 @@ export default function HomeServiceBookingsTable() {
     }
   }, [reportDialogOpen, dispatch]);
 
-  // Load properties when building selected in report
   useEffect(() => {
     if (reportDialogOpen && reportFilters.buildingId) {
       dispatch(listProperties({ limit: 20, offset: 0, buildingId: reportFilters.buildingId }));
@@ -294,7 +265,6 @@ export default function HomeServiceBookingsTable() {
       return;
     }
 
-    // Simulate assignment
     await new Promise(resolve => setTimeout(resolve, 800));
 
     const user = departmentUsers.find(u => u.id === selectedUserId);
@@ -361,7 +331,6 @@ export default function HomeServiceBookingsTable() {
 
   return (
     <div className="space-y-8 p-6">
-      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
@@ -453,7 +422,6 @@ export default function HomeServiceBookingsTable() {
                   </DialogHeader>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 py-4">
-                    {/* From / To Date */}
                     <div className="space-y-2">
                       <Label>Date From</Label>
                       <Popover>
@@ -622,27 +590,22 @@ export default function HomeServiceBookingsTable() {
                           {booking.paymentStatus || '—'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right space-x-2">
+                      <TableCell className="text-right">
                         <Button
                           size="sm"
-                          variant="outline"
+                          variant="ghost"
+                          className="h-8 w-8 p-0 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
                           onClick={() => {
+                            setSelectedBooking(booking);
+                            setNewStatus(booking.homeServiceStatus);
                             setAssigningBooking(booking);
-                            setAssignDialogOpen(true);
+                            setSelectedDepartmentId('');
+                            setSelectedUserId('');
+                            setSelectedPriority('NORMAL');
+                            setEditDialogOpen(true);
                           }}
-                          className="gap-1.5 border-emerald-200 text-emerald-700 hover:bg-emerald-50"
                         >
-                          <CheckCircle className="h-3.5 w-3.5" />
-                          Assign
-                        </Button>
-
-                        <Button
-                          size="sm"
-                          onClick={() => openStatusModal(booking)}
-                          disabled={loadingEdit}
-                          className="bg-emerald-600 hover:bg-emerald-700"
-                        >
-                          Update Status
+                          <Edit className="h-4 w-4" />
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -687,125 +650,158 @@ export default function HomeServiceBookingsTable() {
         </div>
       </Card>
 
-      {/* Status Update Dialog */}
-      <Dialog open={openStatusDialog} onOpenChange={setOpenStatusDialog}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Update Booking Status</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="text-sm text-muted-foreground space-y-1">
-              <div><strong>Customer:</strong> {selectedBooking && `${getName(selectedBooking.user.firstName)} ${getName(selectedBooking.user.lastName)}`}</div>
-              <div><strong>Service:</strong> {selectedBooking && getName(selectedBooking.homeService.title)}</div>
-              <div><strong>Product:</strong> {selectedBooking && getName(selectedBooking.homeServiceProduct?.name)}</div>
-            </div>
-            <div className="space-y-2">
-              <Label>New Status</Label>
-              <Select value={newStatus} onValueChange={(v) => setNewStatus(v as HomeServiceStatus)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={HomeServiceStatus.PENDING}>Pending</SelectItem>
-                  <SelectItem value={HomeServiceStatus.CONFIRMED}>Confirmed</SelectItem>
-                  <SelectItem value={HomeServiceStatus.COMPLETED}>Completed</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpenStatusDialog(false)}>Cancel</Button>
-            <Button onClick={handleStatusUpdate} disabled={loadingEdit}>
-              {loadingEdit ? 'Updating...' : 'Update Status'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Assign Dialog */}
-      <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+      {/* Unified Edit & Assign Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <UserCheck className="h-5 w-5" />
-              Assign Booking
+              <Edit className="h-5 w-5" />
+              Edit Booking
             </DialogTitle>
             <DialogDescription>
-              Assign booking to a team member with priority level.
+              Update status and/or assign this booking to a team member.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-5 py-4">
-            <div className="rounded-lg bg-gray-50 p-4 space-y-2 text-sm">
-              <div><strong>Customer:</strong> {assigningBooking && `${getName(assigningBooking.user.firstName)} ${getName(assigningBooking.user.lastName)}`}</div>
-              <div><strong>Service:</strong> {assigningBooking && getName(assigningBooking.homeService.title)}</div>
-              <div><strong>Booked on:</strong> {assigningBooking && formatDate(assigningBooking.createdAt)}</div>
-            </div>
+          {selectedBooking && (
+            <div className="space-y-6 py-4">
+              {/* Booking Summary */}
+              <div className="rounded-lg bg-gray-50 p-4 space-y-2 text-sm">
+                <div><strong>Customer:</strong> {getName(selectedBooking.user.firstName)} {getName(selectedBooking.user.lastName)}</div>
+                <div><strong>Service:</strong> {getName(selectedBooking.homeService.title)}</div>
+                <div><strong>Product:</strong> {getName(selectedBooking.homeServiceProduct?.name)}</div>
+                <div><strong>Booked on:</strong> {formatDate(selectedBooking.createdAt)}</div>
+                <div><strong>Current Status:</strong> {getStatusBadge(selectedBooking.homeServiceStatus)}</div>
+              </div>
 
-            <div className="space-y-2">
-              <Label>Department <span className="text-red-500">*</span></Label>
-              <Select value={selectedDepartmentId} onValueChange={setSelectedDepartmentId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select department" />
-                </SelectTrigger>
-                <SelectContent>
-                  {departments.map(dept => (
-                    <SelectItem key={dept.id} value={dept.id}>
-                      {getName(dept.name)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+              <div className="grid grid-cols-3 grid-rows-2 gap-2">
+                <div className="transform -translate-y-2">
+                  <Label className="font-medium text-base">Update Status</Label>
+                  <Select value={newStatus} onValueChange={(v) => setNewStatus(v as HomeServiceStatus)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={HomeServiceStatus.PENDING}>
+                        <Badge variant="secondary">Pending</Badge>
+                      </SelectItem>
+                      <SelectItem value={HomeServiceStatus.CONFIRMED}>
+                        <Badge className="bg-green-100 text-green-800">Confirmed</Badge>
+                      </SelectItem>
+                      <SelectItem value={HomeServiceStatus.COMPLETED}>
+                        <Badge className="bg-blue-100 text-blue-800">Completed</Badge>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
 
-            <div className="space-y-2">
-              <Label>Assign To <span className="text-red-500">*</span></Label>
-              <Select value={selectedUserId} onValueChange={setSelectedUserId} disabled={!selectedDepartmentId}>
-                <SelectTrigger>
-                  <SelectValue placeholder={selectedDepartmentId ? "Select team member" : "First select department"} />
-                </SelectTrigger>
-                <SelectContent>
-                  {departmentUsers.map(user => (
-                    <SelectItem key={user.id} value={user.id}>
-                      {getName(user.firstName)} {getName(user.lastName)}
-                      <span className="text-xs text-muted-foreground ml-2">({user.email})</span>
-                    </SelectItem>
-                  ))}
-                  {selectedDepartmentId && departmentUsers.length === 0 && (
-                    <div className="px-4 py-2 text-sm text-muted-foreground">No users in this department</div>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Priority</Label>
-              <Select value={selectedPriority} onValueChange={(v) => setSelectedPriority(v as any)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="NORMAL">
-                    <div className="flex items-center gap-2">
-                      <div className="h-2 w-2 rounded-full bg-blue-500" />
-                      Normal
+                    <div>
+                      <Label>Department</Label>
+                      <Select value={selectedDepartmentId} onValueChange={setSelectedDepartmentId}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select department" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {departments.map(dept => (
+                            <SelectItem key={dept.id} value={dept.id}>
+                              {getName(dept.name)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
-                  </SelectItem>
-                  <SelectItem value="URGENT">
-                    <div className="flex items-center gap-2">
-                      <AlertCircle className="h-4 w-4 text-red-500" />
-                      <span className="text-red-700 font-medium">Urgent</span>
+                    <div>
+                      <Label>Team Member</Label>
+                      <Select value={selectedUserId} onValueChange={setSelectedUserId} disabled={!selectedDepartmentId}>
+                        <SelectTrigger>
+                          <SelectValue placeholder={selectedDepartmentId ? "Select member" : "Select department first"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {departmentUsers.map(user => (
+                            <SelectItem key={user.id} value={user.id}>
+                              {getName(user.firstName)} {getName(user.lastName)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAssignDialogOpen(false)}>Cancel</Button>
+                    <div>
+                      <Label>Priority</Label>
+                      <Select value={selectedPriority} onValueChange={(v) => setSelectedPriority(v as any)}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="NORMAL">
+                            <div className="flex items-center gap-2">
+                              <div className="h-2 w-2 rounded-full bg-blue-500" />
+                              Normal
+                            </div>
+                          </SelectItem>
+                          <SelectItem value="URGENT">
+                            <div className="flex items-center gap-2">
+                              <AlertCircle className="h-4 w-4 text-red-500" />
+                              <span className="text-red-700 font-medium">Urgent</span>
+                            </div>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-3">
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
+              Cancel
+            </Button>
+
             <Button
-              onClick={handleAssignBooking}
-              disabled={!selectedUserId}
-              className={selectedPriority === 'URGENT' ? 'bg-red-600 hover:bg-red-700' : ''}
+              onClick={async () => {
+                let hasChanges = false;
+
+                if (newStatus !== selectedBooking?.homeServiceStatus) {
+                  const result = await dispatch(
+                    editHomeServiceBooking({
+                      bookingId: selectedBooking!.id,
+                      homeServiceStatus: newStatus,
+                    })
+                  );
+                  if (editHomeServiceBooking.fulfilled.match(result)) {
+                    hasChanges = true;
+                  }
+                }
+
+                if (selectedUserId) {
+                  await new Promise(resolve => setTimeout(resolve, 600));
+                  const user = departmentUsers.find(u => u.id === selectedUserId);
+                  const userName = user ? `${getName(user.firstName)} ${getName(user.lastName)}` : 'Team Member';
+
+                  toast.success(
+                    <div>
+                      Booking assigned to <strong>{userName}</strong>
+                      <br />
+                      <small>Priority: <strong className={selectedPriority === 'URGENT' ? 'text-red-600' : 'text-blue-600'}>
+                        {selectedPriority}
+                      </strong></small>
+                    </div>
+                  );
+                  hasChanges = true;
+                }
+
+                if (hasChanges) {
+                  setEditDialogOpen(false);
+                  setSelectedBooking(null);
+                  setSelectedDepartmentId('');
+                  setSelectedUserId('');
+                  setSelectedPriority('NORMAL');
+                } else {
+                  toast.info('No changes made');
+                }
+              }}
+              disabled={loadingEdit}
+              className="bg-emerald-600 hover:bg-emerald-700"
             >
-              Assign Booking
+              {loadingEdit ? 'Saving...' : 'Save Changes'}
             </Button>
           </DialogFooter>
         </DialogContent>
