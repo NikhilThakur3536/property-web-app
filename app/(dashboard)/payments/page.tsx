@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { debounce } from 'lodash';
+import { PolarRadiusAxis, RadialBar, RadialBarChart, Customized } from "recharts"
 import {
   Table,
   TableBody,
@@ -11,11 +11,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, CreditCard, User, Download, Calendar } from 'lucide-react';
+import { CreditCard, User, Download, Calendar as CalendarIcon } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -34,14 +33,22 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
-import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 import { AppDispatch, RootState } from '@/redux/store';
 import { listPayments } from '@/redux/actions/domain/payment';
 import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import { fetchPaymentSummary } from '@/redux/actions/domain/paymentSummary';
+import { listTenants } from '@/redux/actions/domain/tenant';
 import api from '@/lib/axiosInstance';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart"
 
 const ITEMS_PER_PAGE = 10;
 
@@ -71,6 +78,10 @@ export default function PaymentsTable() {
     (state: RootState) => state.domainBuilding || { buildings: [] }
   );
 
+  const { tenants = [], loading: tenantsLoading } = useSelector(
+    (state: RootState) => state.tenant || { tenants: [] }
+  );
+
   const paymentSummaryState = useSelector(
     (state: RootState) => state.paymentSummary || {}
   );
@@ -78,9 +89,9 @@ export default function PaymentsTable() {
 
   const currentLang = useSelector((state: RootState) => (state.language.code || 'en') as 'en' | 'ar');
 
-  const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [filterBuildingId, setFilterBuildingId] = useState<string>('');
+  const [filterTenantId, setFilterTenantId] = useState<string>('');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
 
@@ -88,16 +99,18 @@ export default function PaymentsTable() {
   const [summary, setSummary] = useState<PaymentSummary | null>(null);
   const [fromDate, setFromDate] = useState<string>('2025-01-01');
   const [toDate, setToDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
- console.log("summary payments",summary)
+
+  console.log("summary payments", summary);
+
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
   const completedCount = payments.filter(p => p.paymentStatus === 'COMPLETED').length;
   const pendingCount = payments.filter(p => p.paymentStatus === 'PENDING').length;
 
-  const searchTermRef = useRef(searchTerm);
   const pageRef = useRef(page);
 
   useEffect(() => {
-    dispatch(listDomainBuildings({ limit: 20, offset: 0 }));
+    dispatch(listDomainBuildings({ limit: 200, offset: 0 }));
+    dispatch(listTenants({ limit: 1000, offset: 0 }));
   }, [dispatch]);
 
   const fetchPayments = useCallback(() => {
@@ -105,38 +118,18 @@ export default function PaymentsTable() {
       listPayments({
         limit: ITEMS_PER_PAGE,
         offset: (page - 1) * ITEMS_PER_PAGE,
-        searchKey: searchTermRef.current.trim() || undefined,
         type: selectedType === 'ALL' ? undefined : selectedType,
         paymentStatus: selectedStatus === 'ALL' ? undefined : selectedStatus,
         buildingId: filterBuildingId || undefined,
+        userId: filterTenantId || undefined,
       })
     );
-  }, [dispatch, selectedType, selectedStatus, filterBuildingId,page]);
-
-  const debouncedFetch = useRef(
-    debounce(() => {
-      setPage(1);
-      pageRef.current = 1;
-      fetchPayments();
-    }, 600)
-  ).current;
-
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setSearchTerm(value);
-    searchTermRef.current = value;
-    debouncedFetch();
-  };
+  }, [dispatch, selectedType, selectedStatus, filterBuildingId, filterTenantId, page]);
 
   useEffect(() => {
     fetchPayments();
   }, [page, fetchPayments]);
 
-  useEffect(() => {
-    return () => debouncedFetch.cancel();
-  }, [debouncedFetch]);
-
-  // Fetch summary using the Redux thunk whenever user or dates change
   useEffect(() => {
     if (selectedUserId) {
       dispatch(
@@ -164,7 +157,6 @@ export default function PaymentsTable() {
     }
   }, [selectedUserId, fromDate, toDate, dispatch]);
 
-  // Show error toast if summary fetch failed
   useEffect(() => {
     if (summaryError && selectedUserId) {
       toast.error(summaryError);
@@ -248,6 +240,12 @@ export default function PaymentsTable() {
     return labels[type] || type;
   };
 
+  const getTenantName = (tenant: any) => {
+    const first = currentLang === 'ar' ? tenant.firstName?.ar : tenant.firstName?.en;
+    const last = currentLang === 'ar' ? tenant.lastName?.ar : tenant.lastName?.en;
+    return `${first || ''} ${last || ''}`.trim() || tenant.email || 'Unknown Tenant';
+  };
+
   const pieData = summary
     ? [
         { name: 'Paid', value: summary.totalPaidAmount, color: '#10b981' },
@@ -257,7 +255,6 @@ export default function PaymentsTable() {
 
   return (
     <div className="space-y-8 p-6">
-      {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
@@ -302,24 +299,36 @@ export default function PaymentsTable() {
         </Card>
       </div>
 
-      {/* Payments Table */}
       <Card>
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <CardTitle className="text-2xl font-bold">Payments History</CardTitle>
 
             <div className="flex flex-col sm:flex-row gap-3">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search by invoice, user, email..."
-                  value={searchTerm}
-                  onChange={handleSearchChange}
-                  className="pl-10 w-64"
-                />
-              </div>
+              <Select 
+                value={filterTenantId || 'all'} 
+                onValueChange={(val) => {
+                  setFilterTenantId(val === 'all' ? '' : val);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="w-64">
+                  <SelectValue placeholder={tenantsLoading ? "Loading tenants..." : "All Tenants"} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Tenants</SelectItem>
+                  {tenants.map((tenant: any) => (
+                    <SelectItem key={tenant.id} value={tenant.id}>
+                      {getTenantName(tenant)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-              <Select value={filterBuildingId || 'all'} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+              <Select value={filterBuildingId || 'all'} onValueChange={(val) => {
+                setFilterBuildingId(val === 'all' ? '' : val);
+                setPage(1);
+              }}>
                 <SelectTrigger className="w-56">
                   <SelectValue placeholder="All Buildings" />
                 </SelectTrigger>
@@ -503,7 +512,6 @@ export default function PaymentsTable() {
         </CardContent>
       </Card>
 
-      {/* User Payment Summary Drawer */}
       <Drawer open={!!selectedUserId} onOpenChange={(open: any) => !open && closeDrawer()}>
         <DrawerContent className="max-h-[90vh]">
           <DrawerHeader>
@@ -523,7 +531,6 @@ export default function PaymentsTable() {
               </div>
             ) : summary ? (
               <div className="space-y-8">
-                {/* Tenant Info */}
                 <div className="bg-gray-50 rounded-lg p-5">
                   <h3 className="font-semibold text-lg mb-3">Tenant Details</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -546,93 +553,171 @@ export default function PaymentsTable() {
                   </div>
                 </div>
 
-                {/* Date Range Filter */}
                 <div className="flex flex-col sm:flex-row gap-4 items-end">
                   <div className="flex-1">
                     <Label>From Date</Label>
-                    <Input
-                      type="date"
-                      value={fromDate}
-                      onChange={(e) => setFromDate(e.target.value)}
-                      max={toDate}
-                    />
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" className="w-full justify-start text-left font-normal">
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {fromDate ? format(parseISO(fromDate), 'PPP') : <span>Pick a date</span>}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={parseISO(fromDate)}
+                          onSelect={(date) => date && setFromDate(format(date, 'yyyy-MM-dd'))}
+                          disabled={(date) =>
+                            date > new Date() || date > parseISO(toDate)
+                          }
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
                   </div>
+
                   <div className="flex-1">
                     <Label>To Date</Label>
-                    <Input
-                      type="date"
-                      value={toDate}
-                      onChange={(e) => setToDate(e.target.value)}
-                      min={fromDate}
-                      max={format(new Date(), 'yyyy-MM-dd')}
-                    />
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" className="w-full justify-start text-left font-normal">
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {toDate ? format(parseISO(toDate), 'PPP') : <span>Pick a date</span>}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={parseISO(toDate)}
+                          onSelect={(date) => date && setToDate(format(date, 'yyyy-MM-dd'))}
+                          disabled={(date) =>
+                            date > new Date() || date < parseISO(fromDate)
+                          }
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
                   </div>
+
                   <Button variant="outline" size="lg">
-                    <Calendar className="h-4 w-4 mr-2" />
+                    <CalendarIcon className="h-4 w-4 mr-2" />
                     Apply Range
                   </Button>
                 </div>
 
-                {/* Pie Chart */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Payment Overview</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <PieChart>
-                        <Pie
-                          data={pieData}
-                          cx="50%"
-                          cy="50%"
-                          labelLine={false}
-                          label={({ name, value }) => `${name}: AED ${value.toFixed(2)}`}
-                          outerRadius={100}
-                          fill="#8884d8"
-                          dataKey="value"
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  <Card className="flex flex-col">
+                    <CardHeader className="items-center pb-4">
+                      <CardTitle>Payment Overview</CardTitle>
+                      <CardDescription>Paid vs Unpaid</CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex-1 pb-0">
+                      <ChartContainer
+                        config={{
+                          paid: { label: "Paid", color: "hsl(142, 71%, 45%)" }, 
+                          unpaid: { label: "Unpaid", color: "hsl(0, 84%, 60%)" }, 
+                        }}
+                        className="mx-auto aspect-4/3 max-w-[320px] max-h-[280px]" 
+                      >
+                        <RadialBarChart
+                          data={[{
+                            paid: summary.totalPaidAmount,
+                            unpaid: summary.totalUnpaidAmount,
+                          }]}
+                          startAngle={180}
+                          endAngle={0}
+                          innerRadius={80}
+                          outerRadius={130}
                         >
-                          {pieData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip formatter={(value: number) => `AED ${value.toFixed(2)}`} />
-                        <Legend />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-
-                {/* Stats Grid */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                  <Card>
-                    <CardContent className="pt-6">
-                      <p className="text-sm text-muted-foreground">Total Amount</p>
-                      <p className="text-2xl font-bold text-indigo-600">AED {summary.totalAmount.toFixed(2)}</p>
+                          <ChartTooltip
+                            cursor={false}
+                            content={<ChartTooltipContent hideLabel formatter={(value) => `AED ${(value as number).toFixed(2)}`} />}
+                          />
+                          <PolarRadiusAxis tick={false} tickLine={false} axisLine={false}>
+                            <Customized
+                              component={({ width, height }: any) => {
+                                const cx = width / 2;
+                                const cy = height / 2;
+                                return (
+                                  <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle">
+                                    <tspan x={cx} y={cy - 15} className="fill-foreground text-3xl font-bold">
+                                      AED {summary.totalOutstanding.toFixed(2)}
+                                    </tspan>
+                                    <tspan x={cx} y={cy + 15} className="fill-muted-foreground text-sm">
+                                      Outstanding
+                                    </tspan>
+                                  </text>
+                                );
+                              }}
+                            />
+                          </PolarRadiusAxis>
+                          <RadialBar dataKey="paid" stackId="a" cornerRadius={10} fill="var(--color-paid)" className="stroke-transparent" />
+                          <RadialBar dataKey="unpaid" stackId="a" cornerRadius={10} fill="var(--color-unpaid)" className="stroke-transparent" />
+                        </RadialBarChart>
+                      </ChartContainer>
                     </CardContent>
+                    <CardFooter className="flex-col gap-3 pt-4 text-sm">
+                      <div className="flex items-center justify-center gap-6">
+                        <div className="flex items-center gap-2">
+                          <div className="w-4 h-4 rounded-full bg-green-600" />
+                          <span>Paid: AED {summary.totalPaidAmount.toFixed(2)}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="w-4 h-4 rounded-full bg-red-600" />
+                          <span>Unpaid: AED {summary.totalUnpaidAmount.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    </CardFooter>
                   </Card>
 
-                  <Card>
-                    <CardContent className="pt-6">
-                      <p className="text-sm text-muted-foreground">Total Paid</p>
-                      <p className="text-2xl font-bold text-green-600">AED {summary.totalPaidAmount.toFixed(2)}</p>
-                      <p className="text-sm text-green-600">{summary.paidCount} invoices</p>
-                    </CardContent>
-                  </Card>
+                  <div className="grid grid-cols-2 gap-4">
+                    <Card className="flex flex-col justify-between h-36 p-6 shadow-sm">
+                      <div>
+                        <p className="text-sm text-muted-foreground flex items-center gap-2">
+                          <span className="text-indigo-600">●</span> Total Amount
+                        </p>
+                        <p className="text-3xl font-bold text-indigo-600 mt-2">
+                          AED {summary.totalAmount.toFixed(2)}
+                        </p>
+                      </div>
+                    </Card>
 
-                  <Card>
-                    <CardContent className="pt-6">
-                      <p className="text-sm text-muted-foreground">Total Unpaid</p>
-                      <p className="text-2xl font-bold text-red-600">AED {summary.totalUnpaidAmount.toFixed(2)}</p>
-                      <p className="text-sm text-red-600">{summary.unpaidCount} invoices</p>
-                    </CardContent>
-                  </Card>
+                    <Card className="flex flex-col justify-between h-36 p-6 shadow-sm">
+                      <div>
+                        <p className="text-sm text-muted-foreground flex items-center gap-2">
+                          <span className="text-green-600">●</span> Total Paid
+                        </p>
+                        <p className="text-3xl font-bold text-green-600 mt-2">
+                          AED {summary.totalPaidAmount.toFixed(2)}
+                        </p>
+                        <p className="text-sm text-green-600 mt-1">{summary.paidCount} invoices</p>
+                      </div>
+                    </Card>
 
-                  <Card>
-                    <CardContent className="pt-6">
-                      <p className="text-sm text-muted-foreground">Outstanding</p>
-                      <p className="text-3xl font-bold text-orange-600">AED {summary.totalOutstanding.toFixed(2)}</p>
-                    </CardContent>
-                  </Card>
+                    <Card className="flex flex-col justify-between h-36 p-6 shadow-sm">
+                      <div>
+                        <p className="text-sm text-muted-foreground flex items-center gap-2">
+                          <span className="text-red-600">●</span> Total Unpaid
+                        </p>
+                        <p className="text-3xl font-bold text-red-600 mt-2">
+                          AED {summary.totalUnpaidAmount.toFixed(2)}
+                        </p>
+                        <p className="text-sm text-red-600 mt-1">{summary.unpaidCount} invoices</p>
+                      </div>
+                    </Card>
+
+                    <Card className="flex flex-col justify-between h-36 p-6 shadow-sm">
+                      <div>
+                        <p className="text-sm text-muted-foreground flex items-center gap-2">
+                          <span className="text-orange-600">●</span> Outstanding
+                        </p>
+                        <p className="text-4xl font-bold text-orange-600 mt-2">
+                          AED {summary.totalOutstanding.toFixed(2)}
+                        </p>
+                      </div>
+                    </Card>
+                  </div>
                 </div>
               </div>
             ) : (

@@ -71,6 +71,7 @@ import {
 } from '@/components/ui/pagination';
 import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import { listProperties } from '@/redux/actions/domain/property';
+import { listServiceProviders } from '@/redux/actions/domain/serviceProvider';
 import { listHomeServices } from '@/redux/actions/domain/homeService';
 
 const ITEMS_PER_PAGE = 10;
@@ -86,6 +87,19 @@ export default function HomeServiceBookingsTable() {
     errorEdit,
     editedBooking,
   } = useSelector((state: RootState) => state.booking || {});
+
+  const {
+      list:provider,
+      count:providerCount,
+      loading:providerLoading,
+      error:providerError,
+      addLoading,
+      addError,
+      editLoading,
+      editError,
+      removeLoading,
+      removeError,
+    } = useSelector((state: RootState) => state.serviceProvider || {})
 
   const { loadingVisit: loadingReport } = useSelector(
     (state: RootState) => state.reportDownload || {}
@@ -143,16 +157,58 @@ export default function HomeServiceBookingsTable() {
   const [selectedPriority, setSelectedPriority] = useState<'URGENT' | 'NORMAL'>('NORMAL');
   const [editDialogOpen, setEditDialogOpen] = useState(false);
 
-  // const STATIC_DEPARTMENTS = [
-  //   { id: '1', name: { en: 'Maintenance Team', ar: 'فريق الصيانة' } },
-  //   { id: '2', name: { en: 'Cleaning Services', ar: 'خدمات التنظيف' } },
-  //   { id: '3', name: { en: 'Pest Control', ar: 'مكافحة الآفات' } },
-  //   { id: '4', name: { en: 'Electrical Team', ar: 'فريق الكهرباء' } },
-  //   { id: '5', name: { en: 'Plumbing Team', ar: 'فريق السباكة' } },
-  // ];
 
-  // /
-  // const [departmentUsers, setDepartmentUsers] = useState<typeof STATIC_USERS_BY_DEPARTMENT[string]>([]);
+  useEffect(()=>{
+    if(editDialogOpen){
+      dispatch(listServiceProviderDepartments({limit:20,offset:0}))
+    }
+  },[editDialogOpen])
+
+
+  const STATIC_DEPARTMENTS = [
+    { id: '1', name: { en: 'Maintenance Team', ar: 'فريق الصيانة' } },
+    { id: '2', name: { en: 'Cleaning Services', ar: 'خدمات التنظيف' } },
+    { id: '3', name: { en: 'Pest Control', ar: 'مكافحة الآفات' } },
+    { id: '4', name: { en: 'Electrical Team', ar: 'فريق الكهرباء' } },
+    { id: '5', name: { en: 'Plumbing Team', ar: 'فريق السباكة' } },
+  ];
+
+  const STATIC_USERS_BY_DEPARTMENT: Record<
+  string,
+  Array<{
+    id: string;
+    firstName: { en: string; ar: string };
+    lastName: { en: string; ar: string };
+  }>
+> = {
+  '1': [ 
+    { id: 'u101', firstName: { en: 'Ali', ar: 'علي' }, lastName: { en: 'Hassan', ar: 'حسن' } },
+    { id: 'u102', firstName: { en: 'Mohammed', ar: 'محمد' }, lastName: { en: 'Salem', ar: 'سالم' } },
+    { id: 'u103', firstName: { en: 'Omar', ar: 'عمر' }, lastName: { en: 'Khan', ar: 'خان' } },
+  ],
+  '2': [ 
+    { id: 'u201', firstName: { en: 'Fatima', ar: 'فاطمة' }, lastName: { en: 'Ahmed', ar: 'أحمد' } },
+    { id: 'u202', firstName: { en: 'Aisha', ar: 'عائشة' }, lastName: { en: 'Rahman', ar: 'رحمن' } },
+    { id: 'u203', firstName: { en: 'Mariam', ar: 'مريم' }, lastName: { en: 'Youssef', ar: 'يوسف' } },
+    { id: 'u204', firstName: { en: 'Sara', ar: 'سارة' }, lastName: { en: 'Ibrahim', ar: 'إبراهيم' } },
+  ],
+  '3': [ 
+    { id: 'u301', firstName: { en: 'Khaled', ar: 'خالد' }, lastName: { en: 'Mansour', ar: 'منصور' } },
+    { id: 'u302', firstName: { en: 'Youssef', ar: 'يوسف' }, lastName: { en: 'Farid', ar: 'فريد' } },
+  ],
+  '4': [ 
+    { id: 'u401', firstName: { en: 'Ibrahim', ar: 'إبراهيم' }, lastName: { en: 'Nasser', ar: 'ناصر' } },
+    { id: 'u402', firstName: { en: 'Hassan', ar: 'حسن' }, lastName: { en: 'Tarek', ar: 'طارق' } },
+    { id: 'u403', firstName: { en: 'Amr', ar: 'عمرو' }, lastName: { en: 'Mostafa', ar: 'مصطفى' } },
+  ],
+  '5': [ 
+    { id: 'u501', firstName: { en: 'Mahmoud', ar: 'محمود' }, lastName: { en: 'Abdel', ar: 'عبد' } },
+    { id: 'u502', firstName: { en: 'Karim', ar: 'كريم' }, lastName: { en: 'Sayed', ar: 'سيد' } },
+    { id: 'u503', firstName: { en: 'Ahmed', ar: 'أحمد' }, lastName: { en: 'Reda', ar: 'رضا' } },
+  ],
+};
+  
+  const [departmentUsers, setDepartmentUsers] = useState<typeof STATIC_USERS_BY_DEPARTMENT[string]>([]);
 
   useEffect(() => {
     if (selectedDepartmentId) {
@@ -328,6 +384,12 @@ export default function HomeServiceBookingsTable() {
       return 'Invalid Date';
     }
   };
+
+  useEffect(()=>{
+    if(selectedDepartmentId){
+      dispatch(listServiceProviders({limit:20,offset:0}))
+    }
+  },[selectedDepartmentId])
 
   return (
     <div className="space-y-8 p-6">
@@ -717,9 +779,9 @@ export default function HomeServiceBookingsTable() {
                           <SelectValue placeholder={selectedDepartmentId ? "Select member" : "Select department first"} />
                         </SelectTrigger>
                         <SelectContent>
-                          {departmentUsers.map(user => (
+                          {provider.map(user => (
                             <SelectItem key={user.id} value={user.id}>
-                              {getName(user.firstName)} {getName(user.lastName)}
+                              {user?.name?.[currentLang]}
                             </SelectItem>
                           ))}
                         </SelectContent>

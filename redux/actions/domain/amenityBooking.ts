@@ -15,6 +15,31 @@ export interface AmenitySlot {
   createdAt: string;
 }
 
+export interface BookedAmenityBooking {
+  id: string;
+  amenitySlotId: string;
+  amenityId: string;
+  bookingId: string;
+  userId: string;
+  domainId: string;
+  status: string;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  user: {
+    id: string;
+    firstName: { ar?: string; en?: string };
+    lastName: { ar?: string; en?: string };
+    email: string;
+    phoneNumber: string;
+  };
+}
+
+export interface BookedAmenitySlotsResponse {
+  count: number;
+  rows: BookedAmenityBooking[];
+}
+
 export interface AmenitySlotListItem extends AmenitySlot {
 }
 
@@ -41,7 +66,7 @@ export const addAmenitySlot = createAsyncThunk<
 >('amenitySlot/add', async (payload, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<AmenitySlot>>(
-      '/domain/amenity/slot/add',
+      '/amenity/slot/add',
       payload
     );
 
@@ -67,7 +92,7 @@ export const listAmenitySlots = createAsyncThunk<
 >('amenitySlot/list', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<AmenitySlotListResponse>>(
-      '/domain/amenity/slot/list',
+      '/amenity/slot/list',
       params
     );
 
@@ -90,7 +115,7 @@ export const removeAmenitySlot = createAsyncThunk<
 >('amenitySlot/remove', async ({ amenitySlotId }, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<{ success: true }>>(
-      '/domain/amenity/slot/remove',
+      '/amenity/slot/remove',
       { amenitySlotId }
     );
 
@@ -107,17 +132,17 @@ export const removeAmenitySlot = createAsyncThunk<
 });
 
 export const getBookedAmenitySlots = createAsyncThunk<
-  AmenitySlot[], 
+  BookedAmenitySlotsResponse,
   {
     amenityId: string;
     date: string; 
-    userId: string;
+    userId?: string;
   },
   { rejectValue: string }
 >('amenitySlot/booked', async (params, { rejectWithValue }) => {
   try {
-    const response = await api.post<ApiResponse<AmenitySlot[]>>(
-      '/domain/amenity/slot/booked',
+    const response = await api.post<ApiResponse<BookedAmenitySlotsResponse>>(
+      '/amenity/slot/booked',
       params
     );
 
@@ -143,7 +168,7 @@ export const getAvailableAmenitySlots = createAsyncThunk<
 >('amenitySlot/available', async (params, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<AmenitySlot[]>>(
-      '/domain/amenity/slot/available',
+      '/amenity/slot/available',
       params
     );
 

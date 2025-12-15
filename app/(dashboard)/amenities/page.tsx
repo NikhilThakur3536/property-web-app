@@ -17,14 +17,27 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, Plus, Edit, Trash2, DollarSign, Users, Building2, CheckCircle2, ImageIcon, Eye, X } from 'lucide-react';
+import {
+  Search,
+  Plus,
+  Edit,
+  Trash2,
+  DollarSign,
+  Users,
+  Building2,
+  CheckCircle2,
+  ImageIcon,
+  Eye,
+  X,
+  Calendar as CalendarIcon,
+  Clock,
+} from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
   AlertDialog,
@@ -36,6 +49,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from '@/components/ui/drawer';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
@@ -47,6 +67,11 @@ import {
 } from '@/redux/actions/domain/amenities';
 import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import { uploadMediaDomain } from '@/redux/actions/domain/media';
+import {
+  addAmenitySlot,
+  removeAmenitySlot,
+  listAmenitySlots,
+getBookedAmenitySlots} from '@/redux/actions/domain/amenityBooking';
 import { AppDispatch, RootState } from '@/redux/store';
 import type { MediaFile } from '@/redux/actions/domain/media';
 import {
@@ -57,18 +82,21 @@ import {
   PaginationPrevious,
   PaginationNext,
 } from '@/components/ui/pagination';
+import { Calendar } from '@/components/ui/calendar';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 const ITEMS_PER_PAGE = 10;
 
-export default function AmenitiesTable() {
+export default function AmenitiesManagement() {
   const dispatch = useDispatch<AppDispatch>();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { amenities, count, loading, error } = useSelector(
+  const { amenities, count, loading } = useSelector(
     (state: RootState) => state.amenity || {}
   );
 
-  const { buildings, loading: buildingsLoading } = useSelector(
+  const { buildings } = useSelector(
     (state: RootState) => state.domainBuilding || { buildings: [] }
   );
 
@@ -87,14 +115,13 @@ export default function AmenitiesTable() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [confirmText, setConfirmText] = useState('');
-  const [confirmError, setConfirmError] = useState('');
 
   const [formData, setFormData] = useState({
     nameEn: '',
     nameAr: '',
     descriptionEn: '',
     descriptionAr: '',
-    buildingId:'',
+    buildingId: '',
     capacity: '',
     price: '',
     mediaFile: null as File | null,
@@ -104,6 +131,19 @@ export default function AmenitiesTable() {
   const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const activeCount = amenities.filter((a: any) => a.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
+
+  const [slotsDrawerOpen, setSlotsDrawerOpen] = useState(false);
+  const [selectedAmenityForSlots, setSelectedAmenityForSlots] = useState<any>(null);
+  const [selectedDateFor, setSelectedDateFor] = useState<string | null>(null);
+  const [allDefinedSlots, setAllDefinedSlots] = useState<Record<string, any[]>>({});
+  const [allBookedSlots, setAllBookedSlots] = useState<Record<string, any[]>>({});
+  const [slotsLoading, setSlotsLoading] = useState<Record<string, boolean>>({});
+
+  const [slotDialogOpen, setSlotDialogOpen] = useState(false);
+  const [slotMode, setSlotMode] = useState<'add' | 'edit'>('add');
+  const [editingSlot, setEditingSlot] = useState<any>(null);
+  const [slotStartTime, setSlotStartTime] = useState('');
+  const [slotEndTime, setSlotEndTime] = useState('');
 
   const fetchAmenities = useCallback(
     (currentPage: number, search?: string) => {
@@ -134,12 +174,6 @@ export default function AmenitiesTable() {
     : '';
 
   const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
-
-  useEffect(() => {
-    if (!buildingsLoading && buildings.length > 0 && !filterBuildingId) {
-      setFilterBuildingId(buildings[0].id);
-    }
-  }, [buildings, buildingsLoading, filterBuildingId]);
 
   useEffect(() => {
     dispatch(listDomainBuildings({ limit: 20, offset: 0 }));
@@ -209,7 +243,7 @@ export default function AmenitiesTable() {
       nameAr: '',
       descriptionEn: '',
       descriptionAr: '',
-      buildingId:'',
+      buildingId: '',
       capacity: '',
       price: '',
       mediaFile: null,
@@ -225,7 +259,7 @@ export default function AmenitiesTable() {
     setFormData({
       nameEn: amenity.name?.en || '',
       nameAr: amenity.name?.ar || '',
-      buildingId:amenity.buildingId||'',
+      buildingId: amenity.buildingId || '',
       descriptionEn: amenity.description?.en || '',
       descriptionAr: amenity.description?.ar || '',
       capacity: amenity.capacity?.toString() || '',
@@ -241,6 +275,7 @@ export default function AmenitiesTable() {
     const newErrors: Record<string, string> = {};
 
     if (!formData.nameEn.trim()) newErrors.nameEn = 'Name (English) is required';
+    if (!formData.buildingId) newErrors.buildingId = 'Building is required';
     if (!formData.capacity || Number(formData.capacity) <= 0)
       newErrors.capacity = 'Valid capacity is required';
     if (!formData.price || Number(formData.price) < 0)
@@ -274,7 +309,7 @@ export default function AmenitiesTable() {
             },
           }
         : {}),
-        buildingId:formData.buildingId,
+      buildingId: formData.buildingId,
       capacity: Number(formData.capacity),
       price: Number(formData.price),
       mediaId: formData.uploadedMedia.id,
@@ -310,6 +345,7 @@ export default function AmenitiesTable() {
       }
     }
     setDeleteId(null);
+    setConfirmText('');
   };
 
   const getBuildingName = (amenity: any): string => {
@@ -317,9 +353,248 @@ export default function AmenitiesTable() {
     return currentLang === 'ar' && name?.ar ? name.ar : name?.en || '—';
   };
 
+  const openSlotsDrawer = (amenity: any) => {
+    setSelectedAmenityForSlots(amenity);
+    setSelectedDateFor(null);
+    setSlotsDrawerOpen(true);
+  };
+
+  const handleDateSelect = async (date: Date | undefined) => {
+    if (!date || !selectedAmenityForSlots) return;
+
+    const formattedDate = format(date, 'yyyy-MM-dd');
+    const key = `${selectedAmenityForSlots.id}-${formattedDate}`;
+
+    setSelectedDateFor(key);
+    setSlotsLoading(prev => ({ ...prev, [key]: true }));
+
+    try {
+      const definedRes = await dispatch(listAmenitySlots({
+        amenityId: selectedAmenityForSlots.id,
+        date: formattedDate
+      }));
+
+      if (listAmenitySlots.fulfilled.match(definedRes)) {
+        setAllDefinedSlots(prev => ({ ...prev, [key]: definedRes.payload.rows || [] }));
+      }
+
+      const bookedRes = await dispatch(getBookedAmenitySlots({
+        amenityId: selectedAmenityForSlots.id,
+        date: formattedDate
+      }));
+
+      if (getBookedAmenitySlots.fulfilled.match(bookedRes)) {
+        setAllBookedSlots(prev => ({ ...prev, [key]: bookedRes.payload.rows || [] }));
+      }
+    } catch (err) {
+      toast.error('Failed to load slots or bookings');
+    } finally {
+      setSlotsLoading(prev => ({ ...prev, [key]: false }));
+    }
+  };
+
+  const openAddSlot = () => {
+    setSlotMode('add');
+    setEditingSlot(null);
+    setSlotStartTime('');
+    setSlotEndTime('');
+    setSlotDialogOpen(true);
+  };
+
+  const openEditSlot = (slot: any) => {
+    setSlotMode('edit');
+    setEditingSlot(slot);
+    setSlotStartTime(slot.startTime);
+    setSlotEndTime(slot.endTime);
+    setSlotDialogOpen(true);
+  };
+
+  const handleSaveSlot = async () => {
+    if (!selectedDateFor || !slotStartTime || !slotEndTime || !selectedAmenityForSlots) {
+      toast.error('Please fill all fields');
+      return;
+    }
+
+    const date = selectedDateFor.split('-').slice(-3).join('-');
+
+    const payload = {
+      amenityId: selectedAmenityForSlots.id,
+      date,
+      startTime: slotStartTime,
+      endTime: slotEndTime,
+    };
+
+    let result;
+    if (slotMode === 'add') {
+      result = await dispatch(addAmenitySlot(payload));
+    } else {
+      toast.error('Edit slot not implemented');
+      return;
+    }
+
+    if (addAmenitySlot.fulfilled.match(result)) {
+      toast.success(`Slot ${slotMode === 'add' ? 'added' : 'updated'} successfully`);
+      setSlotDialogOpen(false);
+      handleDateSelect(new Date(date));
+    } else {
+      toast.error('Failed to save slot');
+    }
+  };
+
+  const handleRemoveSlot = async (slotId: string) => {
+    const result = await dispatch(removeAmenitySlot({ amenitySlotId: slotId }));
+    if (removeAmenitySlot.fulfilled.match(result)) {
+      toast.success('Slot removed successfully');
+      if (selectedDateFor) {
+        const date = selectedDateFor.split('-').slice(-3).join('-');
+        handleDateSelect(new Date(date));
+      }
+    } else {
+      toast.error('Failed to remove slot');
+    }
+  };
+
+  const SlotsContent = () => {
+    if (!selectedDateFor || !selectedAmenityForSlots) {
+      return (
+        <div className="flex items-center justify-center h-96 text-muted-foreground">
+          <p>Select a date to view and manage slots</p>
+        </div>
+      );
+    }
+
+    const key = selectedDateFor;
+    const loading = slotsLoading[key] || false;
+    const defined = allDefinedSlots[key] || [];
+    const booked = allBookedSlots[key] || [];
+
+    const dateStr = key.split('-').slice(-3).join('-');
+
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <p className="text-lg font-medium">
+            {format(new Date(dateStr), 'PPP')}
+          </p>
+          <Button onClick={openAddSlot} size="sm">
+            <Plus className="h-4 w-4 mr-2" />
+            Add Slot
+          </Button>
+        </div>
+
+        {loading ? (
+          <div className="space-y-3">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full" />
+            ))}
+          </div>
+        ) : (
+          <>
+            {defined.length > 0 && (
+              <div className="space-y-3">
+                <p className="text-sm font-semibold text-muted-foreground">Available Time Slots</p>
+                {defined
+                  .sort((a: any, b: any) => a.startTime.localeCompare(b.startTime))
+                  .map((slot: any) => {
+                    const isBooked = booked.some((b: any) => b.amenitySlotId === slot.id);
+                    return (
+                      <div
+                        key={slot.id}
+                        className={cn(
+                          "px-4 py-3 rounded-lg border flex items-center justify-between",
+                          isBooked
+                            ? "bg-red-50 border-red-200"
+                            : "bg-gray-50 border-gray-300"
+                        )}
+                      >
+                        <div className="flex items-center gap-3">
+                          <Clock className="h-5 w-5 text-gray-600" />
+                          <div>
+                            <p className="font-medium">{slot.startTime} - {slot.endTime}</p>
+                            <p className="text-xs opacity-80">
+                              {isBooked ? 'Booked' : 'Available'}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {!isBooked && (
+                            <>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8"
+                                onClick={() => openEditSlot(slot)}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 text-red-600"
+                                onClick={() => handleRemoveSlot(slot.id)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
+                          {isBooked && (
+                            <Badge variant="destructive">Booked</Badge>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+
+            {booked.length > 0 && (
+              <div className="space-y-3">
+                <p className="text-sm font-semibold text-muted-foreground">Bookings</p>
+                {booked.map((booking: any) => {
+                  const slot = defined.find((s: any) => s.id === booking.amenitySlotId);
+                  const userName = currentLang === 'ar'
+                    ? `${booking.user.firstName.ar || ''} ${booking.user.lastName.ar || ''}`.trim() || booking.user.email
+                    : `${booking.user.firstName.en || ''} ${booking.user.lastName.en || ''}`.trim() || booking.user.email;
+
+                  return (
+                    <div
+                      key={booking.id}
+                      className="px-4 py-3 rounded-lg border bg-orange-50 border-orange-200 flex items-center justify-between"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Users className="h-5 w-5 text-orange-600" />
+                        <div>
+                          <p className="font-medium">
+                            {slot ? `${slot.startTime} - ${slot.endTime}` : 'Unknown time'}
+                          </p>
+                          <p className="text-sm text-orange-800">
+                            Booked by: <span className="font-medium">{userName}</span>
+                          </p>
+                          <p className="text-xs text-orange-700">
+                            {booking.user.phoneNumber || booking.user.email}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge variant="secondary">{booking.status}</Badge>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {defined.length === 0 && booked.length === 0 && (
+              <p className="text-center text-muted-foreground py-8">
+                No slots defined or bookings for this date.
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-8 p-6">
-      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
@@ -403,11 +678,12 @@ export default function AmenitiesTable() {
                 />
               </div>
 
-              <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
+              <Select value={filterBuildingId || 'all'} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
                 <SelectTrigger className="w-56">
                   <SelectValue placeholder="All Buildings" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="all">All Buildings</SelectItem>
                   {buildings.map((building: any) => (
                     <SelectItem key={building.id} value={building.id}>
                       {building.name?.[currentLang] || building.name?.en || 'Unnamed Building'}
@@ -416,154 +692,9 @@ export default function AmenitiesTable() {
                 </SelectContent>
               </Select>
 
-              <Dialog open={open} onOpenChange={setOpen}>
-                <DialogTrigger asChild>
-                  <Button onClick={handleOpenAdd} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
-                    <Plus className="h-4 w-4" /> Add Amenity
-                  </Button>
-                </DialogTrigger>
-
-                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle className="text-2xl">
-                      {isEditMode ? 'Edit Amenity' : 'Add New Amenity'}
-                    </DialogTitle>
-                  </DialogHeader>
-
-                  <div className="grid gap-5 py-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label>Name (English) *</Label>
-                        <Input
-                          value={formData.nameEn}
-                          onChange={(e) => setFormData((p) => ({ ...p, nameEn: e.target.value }))}
-                          placeholder="Swimming Pool"
-                          className={errors.nameEn ? 'border-red-500' : ''}
-                        />
-                        {errors.nameEn && <p className="text-xs text-red-500 mt-1">{errors.nameEn}</p>}
-                      </div>
-                      <div>
-                        <Label>Name (Arabic)</Label>
-                        <Input
-                          value={formData.nameAr}
-                          onChange={(e) => setFormData((p) => ({ ...p, nameAr: e.target.value }))}
-                          placeholder="حمام سباحة"
-                          dir={currentLang === 'ar' ? 'rtl' : 'ltr'}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label>Description (English)</Label>
-                        <Textarea
-                          value={formData.descriptionEn}
-                          onChange={(e) => setFormData((p) => ({ ...p, descriptionEn: e.target.value }))}
-                          placeholder="Rooftop infinity pool with city view..."
-                          rows={3}
-                        />
-                      </div>
-                      <div>
-                        <Label>Description (Arabic)</Label>
-                        <Textarea
-                          value={formData.descriptionAr}
-                          onChange={(e) => setFormData((p) => ({ ...p, descriptionAr: e.target.value }))}
-                          placeholder="مسبح إنفينيتي على السطح بإطلالة على المدينة..."
-                          dir={currentLang === 'ar' ? 'rtl' : 'ltr'}
-                          rows={3}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-4">
-                      <div>
-                        <Label>Capacity *</Label>
-                        <Input
-                          type="number"
-                          value={formData.capacity}
-                          onChange={(e) => setFormData((p) => ({ ...p, capacity: e.target.value }))}
-                          placeholder="50"
-                          className={errors.capacity ? 'border-red-500' : ''}
-                        />
-                        {errors.capacity && <p className="text-xs text-red-500 mt-1">{errors.capacity}</p>}
-                      </div>
-                      <div>
-                        <Label>Price (AED) *</Label>
-                        <Input
-                          type="number"
-                          value={formData.price}
-                          onChange={(e) => setFormData((p) => ({ ...p, price: e.target.value }))}
-                          placeholder="150"
-                          className={errors.price ? 'border-red-500' : ''}
-                        />
-                        {errors.price && <p className="text-xs text-red-500 mt-1">{errors.price}</p>}
-                      </div>
-                      <div>
-                        <Label>Building *</Label>
-                      <Select value={formData.buildingId} onValueChange={(v) => setFormData({ ...formData, buildingId: v})}>
-                        <SelectTrigger><SelectValue placeholder="Select building" /></SelectTrigger>
-                        <SelectContent>
-                          {buildings.map((b) => (
-                            <SelectItem key={b.id} value={b.id}>{b.name?.[currentLang]}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      </div>
-                    </div>
-
-
-
-                    {/* Media Upload */}
-                    <div className="col-span-full space-y-3">
-                      <Label>Amenity Image *</Label>
-                      <div className="border-2 border-dashed rounded-lg p-6 text-center">
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/*"
-                          onChange={handleFileChange}
-                          className="hidden"
-                          id="amenity-media-upload"
-                          disabled={mediaLoading}
-                        />
-                        <label htmlFor="amenity-media-upload" className="cursor-pointer">
-                          {!formData.uploadedMedia?.url &&(<div className="mx-auto w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mb-4">
-                            <ImageIcon className="h-8 w-8 text-gray-500" />
-                          </div>)}
-                          <p className="text-sm text-muted-foreground">
-                            {mediaLoading
-                              ? 'Uploading image...'
-                              : formData.mediaFile
-                              ? formData.mediaFile.name
-                              : formData.uploadedMedia
-                              ? 'Image ready'
-                              : 'Click to upload image'}
-                            {!formData.uploadedMedia?.url && (' | ')}
-                            {!formData.uploadedMedia?.url && (<span className="text-primary font-medium">Browse</span>)}
-                          </p>
-                        </label>
-
-                        {formData.uploadedMedia?.url && (
-                          <div className="mt-4 flex justify-center">
-                            <img
-                              src={formData.uploadedMedia.url}
-                              alt="Amenity preview"
-                              className="h-32 w-32 object-cover rounded-lg border"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-                    <Button onClick={handleSubmit} disabled={loading || mediaLoading}>
-                      {loading || mediaLoading ? 'Saving...' : isEditMode ? 'Update Amenity' : 'Create Amenity'}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+              <Button onClick={handleOpenAdd} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+                <Plus className="h-4 w-4" /> Add Amenity
+              </Button>
             </div>
           </div>
         </CardHeader>
@@ -578,6 +709,7 @@ export default function AmenitiesTable() {
                   <TableHead>Capacity</TableHead>
                   <TableHead>Price</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Slots</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -585,13 +717,13 @@ export default function AmenitiesTable() {
                 {loading ? (
                   Array.from({ length: 6 }).map((_, i) => (
                     <TableRow key={i}>
-                      <TableCell><Skeleton className="h-12 w-12 rounded-lg" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-48" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-16" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                      <TableCell><Skeleton className="h-8 w-20 rounded-full" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
+                      <TableCell><Skeleton className="h-8 w-24 rounded-full" /></TableCell>
+                      <TableCell><Skeleton className="h-8 w-32" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-8 w-32 ml-auto" /></TableCell>
                     </TableRow>
                   ))
                 ) : amenities.length === 0 ? (
@@ -603,7 +735,14 @@ export default function AmenitiesTable() {
                 ) : (
                   amenities.map((amenity: any) => (
                     <TableRow key={amenity.id}>
-                      <TableCell className="font-medium">{getDisplayName(amenity)}</TableCell>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-3">
+                          {amenity.media?.url && (
+                            <img src={amenity.media.url} alt={getDisplayName(amenity)} className="h-10 w-10 object-cover rounded" />
+                          )}
+                          {getDisplayName(amenity)}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {getBuildingName(amenity)}
                       </TableCell>
@@ -616,32 +755,40 @@ export default function AmenitiesTable() {
                           {amenity.status}
                         </Badge>
                       </TableCell>
+                      <TableCell>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openSlotsDrawer(amenity)}
+                        >
+                          <CalendarIcon className="h-4 w-4 mr-2" />
+                          Manage Slots
+                        </Button>
+                      </TableCell>
                       <TableCell className="text-right space-x-1">
                         {amenity.media?.url && (
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="bg-blue-600 hover:bg-blue-700 rounded-xl"
                             onClick={() => setPreviewImage(amenity.media.url)}
                           >
-                            <Eye className="h-4 w-4 text-white" />
+                            <Eye className="h-4 w-4" />
                           </Button>
                         )}
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
                           onClick={() => handleOpenEdit(amenity)}
                         >
-                          <Edit className="h-4 w-4 text-white" />
+                          <Edit className="h-4 w-4" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="bg-red-600/70 hover:bg-red-700 rounded-xl"
+                          className="text-red-600"
                           onClick={() => setDeleteId(amenity.id)}
                         >
-                          <Trash2 className="h-4 w-4 text-white" />
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -652,7 +799,6 @@ export default function AmenitiesTable() {
           </div>
         </CardContent>
 
-        {/* Pagination */}
         <div className="px-4 pb-4">
           <Pagination>
             <PaginationContent>
@@ -685,7 +831,7 @@ export default function AmenitiesTable() {
                   href="#"
                   onClick={(e) => {
                     e.preventDefault();
-                    if (page < totalPages) setPage(page + +1);
+                    if (page < totalPages) setPage(page + 1);
                   }}
                   className={page === totalPages ? 'pointer-events-none opacity-50' : ''}
                 />
@@ -695,86 +841,274 @@ export default function AmenitiesTable() {
         </div>
       </Card>
 
-      {/* Large Image Preview Dialog */}
+      <Drawer open={slotsDrawerOpen} onOpenChange={setSlotsDrawerOpen}>
+        <DrawerContent className="max-h-[95vh]">
+          <DrawerHeader>
+            <DrawerTitle>
+              Manage Slots — {selectedAmenityForSlots && getDisplayName(selectedAmenityForSlots)}
+            </DrawerTitle>
+            <DrawerDescription>
+              Select a date to add, edit, or remove time slots
+            </DrawerDescription>
+          </DrawerHeader>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6 pt-0 overflow-y-auto px-24">
+            <div className="flex flex-col">
+              <Calendar
+                mode="single"
+                selected={selectedDateFor ? new Date(selectedDateFor.split('-').slice(-3).join('-')) : undefined}
+                onSelect={handleDateSelect}
+                disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                className="rounded-md border"
+              />
+            </div>
+            <div className="overflow-y-auto">
+              <SlotsContent />
+            </div>
+          </div>
+        </DrawerContent>
+      </Drawer>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-2xl">
+              {isEditMode ? 'Edit Amenity' : 'Add New Amenity'}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="grid gap-5 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Name (English) *</Label>
+                <Input
+                  value={formData.nameEn}
+                  onChange={(e) => setFormData((p) => ({ ...p, nameEn: e.target.value }))}
+                  placeholder="Swimming Pool"
+                  className={errors.nameEn ? 'border-red-500' : ''}
+                />
+                {errors.nameEn && <p className="text-xs text-red-500 mt-1">{errors.nameEn}</p>}
+              </div>
+              <div>
+                <Label>Name (Arabic)</Label>
+                <Input
+                  value={formData.nameAr}
+                  onChange={(e) => setFormData((p) => ({ ...p, nameAr: e.target.value }))}
+                  placeholder="حمام سباحة"
+                  dir={currentLang === 'ar' ? 'rtl' : 'ltr'}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Description (English)</Label>
+                <Textarea
+                  value={formData.descriptionEn}
+                  onChange={(e) => setFormData((p) => ({ ...p, descriptionEn: e.target.value }))}
+                  placeholder="Rooftop infinity pool with city view..."
+                  rows={3}
+                />
+              </div>
+              <div>
+                <Label>Description (Arabic)</Label>
+                <Textarea
+                  value={formData.descriptionAr}
+                  onChange={(e) => setFormData((p) => ({ ...p, descriptionAr: e.target.value }))}
+                  placeholder="مسبح إنفينيتي على السطح بإطلالة على المدينة..."
+                  dir={currentLang === 'ar' ? 'rtl' : 'ltr'}
+                  rows={3}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <div>
+                <Label>Capacity *</Label>
+                <Input
+                  type="number"
+                  value={formData.capacity}
+                  onChange={(e) => setFormData((p) => ({ ...p, capacity: e.target.value }))}
+                  placeholder="50"
+                  className={errors.capacity ? 'border-red-500' : ''}
+                />
+                {errors.capacity && <p className="text-xs text-red-500 mt-1">{errors.capacity}</p>}
+              </div>
+              <div>
+                <Label>Price (AED) *</Label>
+                <Input
+                  type="number"
+                  value={formData.price}
+                  onChange={(e) => setFormData((p) => ({ ...p, price: e.target.value }))}
+                  placeholder="150"
+                  className={errors.price ? 'border-red-500' : ''}
+                />
+                {errors.price && <p className="text-xs text-red-500 mt-1">{errors.price}</p>}
+              </div>
+              <div>
+                <Label>Building *</Label>
+                <Select value={formData.buildingId} onValueChange={(v) => setFormData({ ...formData, buildingId: v })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select building" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {buildings.map((b: any) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.name?.[currentLang] || b.name?.en}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.buildingId && <p className="text-xs text-red-500 mt-1">{errors.buildingId}</p>}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <Label>Amenity Image *</Label>
+              <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  className="hidden"
+                  id="amenity-media-upload"
+                  disabled={mediaLoading}
+                />
+                <label htmlFor="amenity-media-upload" className="cursor-pointer block">
+                  <div className="mx-auto w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mb-4">
+                    <ImageIcon className="h-8 w-8 text-gray-500" />
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {mediaLoading
+                      ? 'Uploading image...'
+                      : formData.mediaFile
+                      ? formData.mediaFile.name
+                      : formData.uploadedMedia
+                      ? 'Image ready'
+                      : 'Click to upload image'}
+                  </p>
+                  <span className="text-primary font-medium"> Browse</span>
+                </label>
+
+                {formData.uploadedMedia?.url && (
+                  <div className="mt-4">
+                    <img
+                      src={formData.uploadedMedia.url}
+                      alt="Preview"
+                      className="mx-auto h-48 w-48 object-cover rounded-lg border"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button onClick={handleSubmit} disabled={loading || mediaLoading}>
+              {loading || mediaLoading ? 'Saving...' : isEditMode ? 'Update Amenity' : 'Create Amenity'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={slotDialogOpen} onOpenChange={setSlotDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{slotMode === 'add' ? 'Add New Slot' : 'Edit Slot'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Start Time</Label>
+                <Input
+                  type="time"
+                  value={slotStartTime}
+                  onChange={(e) => setSlotStartTime(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>End Time</Label>
+                <Input
+                  type="time"
+                  value={slotEndTime}
+                  onChange={(e) => setSlotEndTime(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSlotDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveSlot}>
+              {slotMode === 'add' ? 'Add' : 'Update'} Slot
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
-        <DialogContent className="max-w-4xl p-0 overflow-hidden bg-black/90">
+        <DialogContent className="max-w-4xl p-0 bg-transparent border-0 shadow-none">
           <div className="relative">
             <Button
               size="icon"
               variant="ghost"
-              className="absolute right-4 top-4 z-10 bg-black/50 hover:bg-black/70"
+              className="absolute right-4 top-4 z-10 bg-black/50 hover:bg-black/70 text-white"
               onClick={() => setPreviewImage(null)}
             >
-              <X className="h-5 w-5 text-white" />
+              <X className="h-5 w-5" />
             </Button>
             {previewImage && (
               <img
                 src={previewImage}
                 alt="Amenity preview"
-                className="w-full h-auto max-h-[85vh] object-contain"
+                className="w-full max-h-[90vh] object-contain rounded-lg"
               />
             )}
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
-      <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <AlertDialogContent className="max-w-md">
+      <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-xl">Permanently Delete Amenity?</AlertDialogTitle>
+            <AlertDialogTitle>Permanently Delete Amenity?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action <strong>cannot be undone</strong>. This will permanently delete the amenity
-              and remove it from all booking options.
+              This action <strong>cannot be undone</strong>. This will permanently delete the amenity.
             </AlertDialogDescription>
           </AlertDialogHeader>
-
           {amenityToDelete && (
-            <div className="space-y-4 py-4">
-              <div className="rounded-md bg-orange-50 border border-orange-200 p-4">
+            <div className="py-4 space-y-4">
+              <div className="p-4 bg-orange-50 border border-orange-200 rounded-md">
                 <p className="text-sm font-medium text-orange-900">
-                  To confirm deletion, type the amenity name exactly as shown:
+                  Type the amenity name to confirm:
                 </p>
-                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                <p className="mt-2 font-mono text-orange-800 font-bold">
                   {targetConfirmationText}
                 </p>
               </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="confirm-amenity-input">
-                  Enter the name above to continue:
-                </Label>
-                <Input
-                  id="confirm-amenity-input"
-                  value={confirmText}
-                  onChange={(e) => setConfirmText(e.target.value)}
-                  placeholder="Type the amenity name..."
-                  className="font-mono"
-                  autoFocus
-                />
-                {confirmError && (
-                  <p className="text-sm text-red-600">{confirmError}</p>
-                )}
-              </div>
+              <Input
+                value={confirmText}
+                onChange={(e) => setConfirmText(e.target.value)}
+                placeholder="Type amenity name..."
+                autoFocus
+              />
             </div>
           )}
-
           <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={() => {
-                setDeleteId(null);
-                setConfirmText('');
-                setConfirmError('');
-              }}
-            >
+            <AlertDialogCancel onClick={() => {
+              setDeleteId(null);
+              setConfirmText('');
+            }}>
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               disabled={!isDeleteConfirmed || loading}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-destructive"
             >
-              {loading ? 'Deleting...' : 'Delete Amenity'}
+              Delete Amenity
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
