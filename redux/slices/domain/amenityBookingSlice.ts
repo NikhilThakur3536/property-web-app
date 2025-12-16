@@ -1,24 +1,30 @@
-
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { addAmenitySlot,listAmenitySlots,removeAmenitySlot,getBookedAmenitySlots,getAvailableAmenitySlots } from '@/redux/actions/domain/amenityBooking';
+import { createSlice } from '@reduxjs/toolkit';
+import {
+  addAmenitySlot,
+  listAmenitySlots,
+  removeAmenitySlot,
+  getBookedAmenitySlots,
+  getAvailableAmenitySlots,
+  BookedAmenityBooking, // Import this for correct typing
+} from '@/redux/actions/domain/amenityBooking';
 
 export interface AmenitySlot {
   id: string;
   status: string;
   isDeleted: boolean;
   amenityId: string;
-  date: string; 
-  startTime: string; 
-  endTime: string; 
+  date: string;
+  startTime: string;
+  endTime: string;
   domainId: string;
   updatedAt: string;
   createdAt: string;
 }
 
 interface AmenitySlotState {
-  slots: AmenitySlot[];          
-  availableSlots: AmenitySlot[]; 
-  bookedSlots: AmenitySlot[];   
+  slots: AmenitySlot[];
+  availableSlots: AmenitySlot[];
+  bookedSlots: BookedAmenityBooking[]; // Changed to correct type with user info
 
   loading: {
     add: boolean;
@@ -90,9 +96,11 @@ const amenitySlotSlice = createSlice({
     clearAvailableSlots(state) {
       state.availableSlots = [];
     },
+
     clearBookedSlots(state) {
       state.bookedSlots = [];
     },
+
     clearAllSlots(state) {
       state.slots = [];
       state.availableSlots = [];
@@ -101,12 +109,13 @@ const amenitySlotSlice = createSlice({
   },
 
   extraReducers: (builder) => {
+    // addAmenitySlot
     builder
       .addCase(addAmenitySlot.pending, (state) => {
         state.loading.add = true;
         state.error.add = null;
       })
-      .addCase(addAmenitySlot.fulfilled, (state, action: PayloadAction<AmenitySlot>) => {
+      .addCase(addAmenitySlot.fulfilled, (state, action) => {
         state.loading.add = false;
         state.lastAction.addedSlotId = action.payload.id;
         state.slots.push(action.payload);
@@ -116,20 +125,22 @@ const amenitySlotSlice = createSlice({
         state.error.add = action.payload ?? 'Failed to add slot';
       });
 
+    // listAmenitySlots
     builder
       .addCase(listAmenitySlots.pending, (state) => {
         state.loading.list = true;
         state.error.list = null;
       })
-      .addCase(listAmenitySlots.fulfilled, (state, action: PayloadAction<AmenitySlot[]>) => {
+      .addCase(listAmenitySlots.fulfilled, (state, action) => {
         state.loading.list = false;
-        state.slots = action.payload;
+        state.slots = action.payload.rows;
       })
       .addCase(listAmenitySlots.rejected, (state, action) => {
         state.loading.list = false;
         state.error.list = action.payload ?? 'Failed to load slots';
       });
 
+    // removeAmenitySlot
     builder
       .addCase(removeAmenitySlot.pending, (state) => {
         state.loading.remove = true;
@@ -145,15 +156,14 @@ const amenitySlotSlice = createSlice({
         state.loading.remove = false;
         state.error.remove = action.payload ?? 'Failed to remove slot';
       });
-
     builder
       .addCase(getBookedAmenitySlots.pending, (state) => {
         state.loading.booked = true;
         state.error.booked = null;
       })
-      .addCase(getBookedAmenitySlots.fulfilled, (state, action: PayloadAction<AmenitySlot[]>) => {
+      .addCase(getBookedAmenitySlots.fulfilled, (state, action) => {
         state.loading.booked = false;
-        state.bookedSlots = action.payload;
+        state.bookedSlots = action.payload.rows; // rows contains BookedAmenityBooking[]
       })
       .addCase(getBookedAmenitySlots.rejected, (state, action) => {
         state.loading.booked = false;
@@ -165,9 +175,9 @@ const amenitySlotSlice = createSlice({
         state.loading.available = true;
         state.error.available = null;
       })
-      .addCase(getAvailableAmenitySlots.fulfilled, (state, action: PayloadAction<AmenitySlot[]>) => {
+      .addCase(getAvailableAmenitySlots.fulfilled, (state, action) => {
         state.loading.available = false;
-        state.availableSlots = action.payload;
+        state.availableSlots = action.payload; // Direct array of AmenitySlot
       })
       .addCase(getAvailableAmenitySlots.rejected, (state, action) => {
         state.loading.available = false;
