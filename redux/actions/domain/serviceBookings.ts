@@ -46,11 +46,18 @@ export interface BookingRow {
   user: User;
   property: Details;
   homeService: Service;
-  serviceProvider: Name;
+  serviceProvider:{
+    id:string,
+    name:{
+      en:string,
+      ar?:string,
+    }
+  };
   homeServiceProduct: Name;
   domainId: string;
   homeServiceStatus: HomeServiceStatus;
   paymentStatus: string;
+  priority:string;
   eventStatus: string;           
   note: string | null;
   status: string;                
@@ -99,7 +106,7 @@ export const listHomeServiceBookings = createAsyncThunk<
 
 export const editHomeServiceBooking = createAsyncThunk<
   BookingEditResponse,
-  { bookingId: string; homeServiceStatus?: HomeServiceStatus,serviceProviderId:string },
+  { bookingId: string; homeServiceStatus?: HomeServiceStatus,serviceProviderId?:string,priority?:string },
   { rejectValue: string }
 >('booking/edit', async (payload, { rejectWithValue }) => {
   try {

@@ -307,7 +307,8 @@ export default function HomeServiceBookingsTable() {
       editHomeServiceBooking({
         bookingId: selectedBooking.id,
         homeServiceStatus: newStatus,
-        serviceProviderId:selectedUserId
+        serviceProviderId:selectedUserId,
+        priority:selectedPriority
       })
     );
 
@@ -824,54 +825,73 @@ export default function HomeServiceBookingsTable() {
             </Button>
 
             <Button
-              onClick={async () => {
-                let hasChanges = false;
+  onClick={async () => {
+    if (!selectedBooking) return;
 
-                if (newStatus !== selectedBooking?.homeServiceStatus) {
-                  const result = await dispatch(
-                    editHomeServiceBooking({
-                      bookingId: selectedBooking!.id,
-                      homeServiceStatus: newStatus,
-                      serviceProviderId:selectedUserId
-                    })
-                  );
-                  if (editHomeServiceBooking.fulfilled.match(result)) {
-                    hasChanges = true;
-                  }
-                }
+    const hasStatusChanged = newStatus !== selectedBooking.homeServiceStatus;
+    const hasProviderChanged = selectedUserId && selectedUserId !== (selectedBooking.serviceProvider?.id || '');
+    const hasPriorityChanged = selectedPriority !== (selectedBooking.priority || 'NORMAL');
 
-                if (selectedUserId) {
-                  await new Promise(resolve => setTimeout(resolve, 600));
-                  const user = departmentUsers.find(u => u.id === selectedUserId);
-                  const userName = user ? `${getName(user.firstName)} ${getName(user.lastName)}` : 'Team Member';
+    const shouldUpdateBooking =
+      hasStatusChanged || hasProviderChanged || hasPriorityChanged;
 
-                  toast.success(
-                    <div>
-                      Booking assigned to <strong>{userName}</strong>
-                      <br />
-                      <small>Priority: <strong className={selectedPriority === 'URGENT' ? 'text-red-600' : 'text-blue-600'}>
-                        {selectedPriority}
-                      </strong></small>
-                    </div>
-                  );
-                  hasChanges = true;
-                }
+    let apiSuccess = false;
 
-                if (hasChanges) {
-                  setEditDialogOpen(false);
-                  setSelectedBooking(null);
-                  setSelectedDepartmentId('');
-                  setSelectedUserId('');
-                  setSelectedPriority('NORMAL');
-                } else {
-                  toast.info('No changes made');
-                }
-              }}
-              disabled={loadingEdit}
-              className="bg-emerald-600 hover:bg-emerald-700"
-            >
-              {loadingEdit ? 'Saving...' : 'Save Changes'}
-            </Button>
+    if (shouldUpdateBooking) {
+      const result = await dispatch(
+        editHomeServiceBooking({
+          bookingId: selectedBooking.id,
+          homeServiceStatus: hasStatusChanged ? newStatus : undefined,
+          serviceProviderId: selectedUserId,
+          priority: hasPriorityChanged ? selectedPriority : '',
+        })
+      );
+
+      // if (editHomeServiceBooking.fulfilled.match(result)) {
+      //   apiSuccess = true;
+      //   toast.success('Booking updated successfully');
+      // } else {
+      //   toast.error('Failed to update booking');
+      //   return; // don't close dialog on failure
+      // }
+    }
+
+    if (selectedUserId && hasProviderChanged) {
+      const user = departmentUsers.find(u => u.id === selectedUserId) ||
+                   provider.find(p => p.id === selectedUserId);
+      const userName = user
+        ? 'name' in user
+          ? user.name?.[currentLang] || 'Team Member'
+          : `${getName(user.firstName)} ${getName(user.lastName)}`
+        : 'Team Member';
+
+      toast.success(
+        <div>
+          Booking assigned to <strong>{userName}</strong>
+          <br />
+          <small>Priority: <strong className={selectedPriority === 'URGENT' ? 'text-red-600' : 'text-blue-600'}>
+            {selectedPriority}
+          </strong></small>
+        </div>
+      );
+    }
+
+    if (apiSuccess || selectedUserId) {
+      setEditDialogOpen(false);
+      setSelectedBooking(null);
+      setNewStatus(HomeServiceStatus.PENDING);
+      setSelectedDepartmentId('');
+      setSelectedUserId('');
+      setSelectedPriority('NORMAL');
+    } else {
+      toast.info('No changes made');
+    }
+  }}
+  disabled={loadingEdit}
+  className="bg-emerald-600 hover:bg-emerald-700"
+>
+  {loadingEdit ? 'Saving...' : 'Save Changes'}
+</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
