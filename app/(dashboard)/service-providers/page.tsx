@@ -54,6 +54,7 @@ import {
   PaginationPrevious,
   PaginationNext,
 } from '@/components/ui/pagination';
+import { listServiceProviderDepartments } from '@/redux/actions/domain/serviceProviderDepartment';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -77,12 +78,13 @@ export default function ServiceProvidersTable() {
     (state: RootState) => (state.language?.code || 'en') as 'en' | 'ar'
   );
 
+  const { list: departments = [], totalCount = 0, loading:departmentLoading, error:deepartmnetError } = useSelector(
+    (state: RootState) => state.serviceProviderDepartment || {}
+  );
+
   const { list:homeServiceList, loading:homeServiceLoading, error:homeServiceError, addSuccess, editSuccess, removeSuccess } = useSelector(
     (state: RootState) => state.homeService || {}
   );
-
- 
-
 
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
@@ -96,7 +98,8 @@ export default function ServiceProvidersTable() {
   const [confirmError, setConfirmError] = useState('');
 
   const [formData, setFormData] = useState({
-    serviceId: '',        
+    serviceId: '', 
+    departmentId:'',       
     nameEn: '',
     nameAr: '',
     phone: '',
@@ -109,16 +112,9 @@ export default function ServiceProvidersTable() {
   useEffect(()=>{
     if(open){
       dispatch(listHomeServices({limit:20,offset:0}))
+      dispatch(listServiceProviderDepartments({limit:20,offset:0}))
     }  
   },[open])
- 
-  const availableServices = [
-    { id: 'svc-1', title: { en: 'Cleaning', ar: 'تنظيف' } },
-    { id: 'svc-2', title: { en: 'Maintenance', ar: 'صيانة' } },
-    { id: 'svc-3', title: { en: 'Pest Control', ar: 'مكافحة حشرات' } },
-  ];
-
-
 
 
   const fetchProviders = useCallback(
@@ -177,7 +173,7 @@ export default function ServiceProvidersTable() {
   const handleOpenAdd = () => {
     setIsEditMode(false);
     setEditingId(null);
-    setFormData({ serviceId: '', nameEn: '', nameAr: '', phone: '', email: '' });
+    setFormData({ serviceId: '', nameEn: '', nameAr: '', phone: '', email: '',departmentId:"" });
     setErrors({});
     setOpen(true);
   };
@@ -191,6 +187,7 @@ export default function ServiceProvidersTable() {
       nameAr: provider.name?.ar || '',
       phone: provider.phone || '',
       email: provider.email || '',
+      departmentId:provider.departmentId || ''
     });
     setErrors({});
     setOpen(true);
@@ -220,6 +217,7 @@ export default function ServiceProvidersTable() {
       },
       phone: formData.phone.trim(),
       email: formData.email.trim(),
+      departmentId:formData.departmentId
     };
 
     let result;
@@ -251,11 +249,6 @@ export default function ServiceProvidersTable() {
       else fetchProviders(page, searchTerm);
     }
     setDeleteId(null);
-  };
-
-  const getServiceTitle = (serviceId: string) => {
-    const service = availableServices.find(s => s.id === serviceId);
-    return currentLang === 'ar' ? service?.title.ar : service?.title.en || '—';
   };
 
   return (
@@ -334,6 +327,7 @@ export default function ServiceProvidersTable() {
                   </DialogHeader>
 
                   <div className="grid gap-5 py-4">
+                    <div className='flex gap-52'>
                     <div>
                       <Label>Service *</Label>
                       <Select
@@ -352,6 +346,26 @@ export default function ServiceProvidersTable() {
                         </SelectContent>
                       </Select>
                       {errors.serviceId && <p className="text-xs text-red-500 mt-1">{errors.serviceId}</p>}
+                    </div>
+                    <div>
+                      <Label>Department *</Label>
+                      <Select
+                        value={formData.departmentId}
+                        onValueChange={(v) => setFormData(p => ({ ...p, departmentId: v }))}
+                      >
+                        <SelectTrigger className={errors.departmentId ? 'border-red-500' : ''}>
+                          <SelectValue placeholder="Select a dapartment" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {departments?.map((dep) => (
+                            <SelectItem key={dep.id} value={dep.id}>
+                              {currentLang === 'ar' ? dep.name.ar : dep.name.en}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {errors.departmentId && <p className="text-xs text-red-500 mt-1">{errors.serviceId}</p>}
+                    </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">

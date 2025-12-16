@@ -39,6 +39,7 @@ import notificationConfigReducer from './slices/domain/notificationCOnfigSlice'
 import serviceProviderDepartmentReducer from './slices/domain/serviceProviderDepartmentSlice'
 import paymentInvoiceReducer from './slices/domain/invoiceSlice'
 import paymentSummaryReducer from './slices/domain/paymetnSummarySlice'
+import tenantPaymentReportReducer from './slices/domain/payemntReportDownload'
 
 export const store = configureStore({
     reducer:{
@@ -80,7 +81,8 @@ export const store = configureStore({
         notificationConfig:notificationConfigReducer,
         serviceProviderDepartment:serviceProviderDepartmentReducer,
         paymentInvoice:paymentInvoiceReducer,
-        paymentSummary:paymentSummaryReducer
+        paymentSummary:paymentSummaryReducer,
+        tenantPaymentReport:tenantPaymentReportReducer,
     }
 })
 

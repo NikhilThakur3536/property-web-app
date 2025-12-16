@@ -73,6 +73,7 @@ import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import { listProperties } from '@/redux/actions/domain/property';
 import { listServiceProviders } from '@/redux/actions/domain/serviceProvider';
 import { listHomeServices } from '@/redux/actions/domain/homeService';
+import { current } from '@reduxjs/toolkit';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -306,6 +307,7 @@ export default function HomeServiceBookingsTable() {
       editHomeServiceBooking({
         bookingId: selectedBooking.id,
         homeServiceStatus: newStatus,
+        serviceProviderId:selectedUserId
       })
     );
 
@@ -604,6 +606,7 @@ export default function HomeServiceBookingsTable() {
                   <TableHead>Customer</TableHead>
                   <TableHead>Service</TableHead>
                   <TableHead>Product</TableHead>
+                  <TableHead>Assigned To</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Payment</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -645,6 +648,9 @@ export default function HomeServiceBookingsTable() {
                       </TableCell>
                       <TableCell>
                         {getName(booking.homeServiceProduct?.name)}
+                      </TableCell>
+                      <TableCell>
+                        {booking.serviceProvider?.name?.[currentLang]||"N/A"}
                       </TableCell>
                       <TableCell>{getStatusBadge(booking.homeServiceStatus)}</TableCell>
                       <TableCell>
@@ -826,6 +832,7 @@ export default function HomeServiceBookingsTable() {
                     editHomeServiceBooking({
                       bookingId: selectedBooking!.id,
                       homeServiceStatus: newStatus,
+                      serviceProviderId:selectedUserId
                     })
                   );
                   if (editHomeServiceBooking.fulfilled.match(result)) {

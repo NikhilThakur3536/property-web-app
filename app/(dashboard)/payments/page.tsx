@@ -14,7 +14,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CreditCard, User, Download, Calendar as CalendarIcon } from 'lucide-react';
+import { CreditCard, User, Download, Calendar as CalendarIcon,FileDown } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -30,6 +30,14 @@ import {
   PaginationPrevious,
   PaginationNext,
 } from '@/components/ui/pagination';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
@@ -49,6 +57,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
+import { fetchTenantPaymentReport,resetTenantPaymentReportState } from '@/redux/slices/domain/payemntReportDownload';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -72,6 +81,10 @@ export default function PaymentsTable() {
 
   const { payments, totalCount, loading } = useSelector(
     (state: RootState) => state.payment
+  );
+
+  const { loading: reportLoading, error: reportError, success: reportSuccess } = useSelector(
+    (state: RootState) => state.tenantPaymentReport || {}
   );
 
   const { buildings } = useSelector(
@@ -100,7 +113,10 @@ export default function PaymentsTable() {
   const [fromDate, setFromDate] = useState<string>('2025-01-01');
   const [toDate, setToDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
 
-  console.log("summary payments", summary);
+
+  const [reportFromDate, setReportFromDate] = useState<string>('');
+  const [reportToDate, setReportToDate] = useState<string>('');
+  const [reportUserId, setReportUserId] = useState<string>('');
 
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
   const completedCount = payments.filter(p => p.paymentStatus === 'COMPLETED').length;
@@ -129,6 +145,17 @@ export default function PaymentsTable() {
   useEffect(() => {
     fetchPayments();
   }, [page, fetchPayments]);
+
+  useEffect(() => {
+    if (reportSuccess) {
+      toast.success('Tenant-wise payment report downloaded successfully');
+      dispatch(resetTenantPaymentReportState());
+    }
+    if (reportError) {
+      toast.error(reportError || 'Failed to download report');
+      dispatch(resetTenantPaymentReportState());
+    }
+  }, [reportSuccess, reportError, dispatch]);
 
   useEffect(() => {
     if (selectedUserId) {
@@ -192,6 +219,17 @@ export default function PaymentsTable() {
       console.error('Invoice download failed:', error);
       toast.error('Failed to download invoice');
     }
+  };
+
+  const handleDownloadReport = () => {
+    dispatch(
+      fetchTenantPaymentReport({
+        fromDate: reportFromDate || undefined,
+        toDate: reportToDate || undefined,
+        userId: reportUserId || undefined,
+        isCsv: false,
+      })
+    );
   };
 
   const getUserName = (payment: any) => {
@@ -366,6 +404,132 @@ export default function PaymentsTable() {
                   <SelectItem value="FAILED">Failed</SelectItem>
                 </SelectContent>
               </Select>
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="default" className="flex items-center gap-2">
+                    <FileDown className="h-4 w-4" />
+                  </Button>
+                </DialogTrigger>
+
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Download Tenant-wise Payment Report</DialogTitle>
+                    <div className="text-sm text-muted-foreground">
+                      Optionally filter by date range and tenant
+                    </div>
+                  </DialogHeader>
+
+                  <div className="grid gap-5 py-4">
+                    {/* From Date */}
+                    <div className="grid gap-2">
+                      <Label>From Date (Optional)</Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="w-full justify-start text-left font-normal"
+                          >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {reportFromDate ? (
+                              format(parseISO(reportFromDate), 'PPP')
+                            ) : (
+                              <span>Pick a date</span>
+                            )}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={reportFromDate ? parseISO(reportFromDate) : undefined}
+                            onSelect={(date) =>
+                              date && setReportFromDate(format(date, 'yyyy-MM-dd'))
+                            }
+                            disabled={(date) => date > new Date()}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+
+                    {/* To Date */}
+                    <div className="grid gap-2">
+                      <Label>To Date (Optional)</Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="w-full justify-start text-left font-normal"
+                          >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {reportToDate ? (
+                              format(parseISO(reportToDate), 'PPP')
+                            ) : (
+                              <span>Pick a date</span>
+                            )}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={reportToDate ? parseISO(reportToDate) : undefined}
+                            onSelect={(date) =>
+                              date && setReportToDate(format(date, 'yyyy-MM-dd'))
+                            }
+                            disabled={(date) => date > new Date()}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+
+                    {/* Tenant Select */}
+                    <div className="grid gap-2">
+                      <Label>Tenant (Optional)</Label>
+                      <Select value={reportUserId} onValueChange={setReportUserId}>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="All Tenants" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Tenants</SelectItem>
+                          {tenants.map((tenant: any) => (
+                            <SelectItem key={tenant.id} value={tenant.id}>
+                              {getTenantName(tenant)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <DialogFooter className="flex flex-col sm:flex-row gap-3">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setReportFromDate('');
+                        setReportToDate('');
+                        setReportUserId('');
+                      }}
+                    >
+                      Clear Filters
+                    </Button>
+
+                    <Button
+                      onClick={handleDownloadReport}
+                      disabled={reportLoading}
+                      className="flex items-center gap-2"
+                    >
+                      {reportLoading ? (
+                        <>Downloading...</>
+                      ) : (
+                        <>
+                          <Download className="h-4 w-4" />
+                          Download PDF Report
+                        </>
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </div>
           </div>
         </CardHeader>
@@ -413,7 +577,7 @@ export default function PaymentsTable() {
                           onClick={() => downloadInvoice(payment.id, payment.invoiceNumber)}
                           className="text-blue-600 hover:underline flex items-center gap-1.5 group transition-all"
                         >
-                          {payment.invoiceNumber}
+                          Invoice
                           <Download className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </button>
                       </TableCell>
