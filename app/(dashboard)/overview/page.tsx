@@ -26,7 +26,12 @@ import {
 
 import { AlertCircle, DollarSign, Home, Calendar, FileText, User, ArrowRight,TrendingUp,CalendarDays,Clock} from 'lucide-react';
 import { format } from 'date-fns';
-
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   BarChart,
   Bar,
@@ -44,7 +49,7 @@ const DashboardLayout = () => {
 
   const { data: dashboardData, loading: dashLoading, error } = useSelector((state: RootState) => state.dashboard);
   const { payments = [], loading: paymentsLoading } = useSelector((state: RootState) => state.payment);
-
+  const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
   const [isErrorDialogOpen, setIsErrorDialogOpen] = useState(true);
 
   useEffect(() => {
@@ -615,14 +620,30 @@ const DashboardLayout = () => {
       <CardTitle className="text-2xl">Recent Bookings</CardTitle>
       <CardDescription>Latest home service & amenity bookings</CardDescription>
     </div>
-    <Button
-      variant="outline"
-      onClick={() => router.push('/bookings')} 
-      className="gap-2"
-    >
-      View All
-      <ArrowRight className="h-4 w-4" />
-    </Button>
+    <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="gap-2">
+                View All
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem
+                onClick={() => router.push('/service-bookings')}
+                className="gap-2 cursor-pointer"
+              >
+                <Home className="h-4 w-4" />
+                Service Bookings
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => router.push('/amenity-bookings')}
+                className="gap-2 cursor-pointer"
+              >
+                <CalendarDays className="h-4 w-4" />
+                Amenity Bookings
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
   </CardHeader>
   <CardContent>
     <div className="rounded-md border overflow-hidden">
@@ -631,7 +652,7 @@ const DashboardLayout = () => {
           <TableRow>
             <TableHead>Type</TableHead>
             <TableHead>User</TableHead>
-            <TableHead>Details</TableHead>
+            <TableHead>Building</TableHead>
             <TableHead>Date</TableHead>
             <TableHead>Status</TableHead>
           </TableRow>
@@ -685,7 +706,7 @@ const DashboardLayout = () => {
                   <TableRow key={booking.id}>
                     <TableCell>
                       <Badge className={getTypeBadgeVariant(bookingType)}>
-                        {getTypeLabel(bookingType)}
+                        {booking.bookingType}
                       </Badge>
                     </TableCell>
 
@@ -697,19 +718,7 @@ const DashboardLayout = () => {
                     </TableCell>
 
                     <TableCell className="max-w-xs">
-                      <div className="flex items-center gap-2">
-                        {isHomeService ? (
-                          <Home className="h-4 w-4 text-purple-600" />
-                        ) : (
-                          <CalendarDays className="h-4 w-4 text-blue-600" />
-                        )}
-                        <span className="truncate">{title}</span>
-                      </div>
-                      {isHomeService && booking.homeServiceProduct && (
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {booking.homeServiceProduct.name?.en || 'Product'}
-                        </p>
-                      )}
+                      {booking.building?.name?.[currentLang]}
                     </TableCell>
 
                     <TableCell className="text-sm">
