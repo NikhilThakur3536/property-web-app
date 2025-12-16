@@ -457,7 +457,7 @@ export default function HomeServiceBookingsTable() {
       <Card className="p-4">
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <CardTitle className="text-2xl font-bold">Home Service Bookings</CardTitle>
+            <CardTitle className="text-2xl font-bold">Service Bookings</CardTitle>
 
             <div className="flex items-center gap-3">
               <div className="relative">
@@ -719,7 +719,6 @@ export default function HomeServiceBookingsTable() {
         </div>
       </Card>
 
-      {/* Unified Edit & Assign Dialog */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
@@ -847,13 +846,9 @@ export default function HomeServiceBookingsTable() {
         })
       );
 
-      // if (editHomeServiceBooking.fulfilled.match(result)) {
-      //   apiSuccess = true;
-      //   toast.success('Booking updated successfully');
-      // } else {
-      //   toast.error('Failed to update booking');
-      //   return; // don't close dialog on failure
-      // }
+      if (editHomeServiceBooking.fulfilled.match(result)) {
+        dispatch(listHomeServiceBookings({limit:20,offset:0}))
+      } 
     }
 
     if (selectedUserId && hasProviderChanged) {

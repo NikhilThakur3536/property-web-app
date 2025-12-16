@@ -12,6 +12,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -455,143 +461,179 @@ export default function AmenitiesManagement() {
   };
 
   const SlotsContent = () => {
-    if (!selectedDateFor || !selectedAmenityForSlots) {
-      return (
-        <div className="flex items-center justify-center h-96 text-muted-foreground">
-          <p>Select a date to view and manage slots</p>
-        </div>
-      );
-    }
-
-    const key = selectedDateFor;
-    const loading = slotsLoading[key] || false;
-    const defined = allDefinedSlots[key] || [];
-    const booked = allBookedSlots[key] || [];
-
-    const dateStr = key.split('-').slice(-3).join('-');
-
+  if (!selectedDateFor || !selectedAmenityForSlots) {
     return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <p className="text-lg font-medium">
-            {format(new Date(dateStr), 'PPP')}
-          </p>
-          <Button onClick={openAddSlot} size="sm">
-            <Plus className="h-4 w-4 mr-2" />
-            Add Slot
-          </Button>
-        </div>
-
-        {loading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
-          </div>
-        ) : (
-          <>
-            {defined.length > 0 && (
-              <div className="space-y-3">
-                <p className="text-sm font-semibold text-muted-foreground">Available Time Slots</p>
-                {defined
-                  .sort((a: any, b: any) => a.startTime.localeCompare(b.startTime))
-                  .map((slot: any) => {
-                    const isBooked = booked.some((b: any) => b.amenitySlotId === slot.id);
-                    return (
-                      <div
-                        key={slot.id}
-                        className={cn(
-                          "px-4 py-3 rounded-lg border flex items-center justify-between",
-                          isBooked
-                            ? "bg-red-50 border-red-200"
-                            : "bg-gray-50 border-gray-300"
-                        )}
-                      >
-                        <div className="flex items-center gap-3">
-                          <Clock className="h-5 w-5 text-gray-600" />
-                          <div>
-                            <p className="font-medium">{slot.startTime} - {slot.endTime}</p>
-                            <p className="text-xs opacity-80">
-                              {isBooked ? 'Booked' : 'Available'}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {!isBooked && (
-                            <>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="h-8 w-8"
-                                onClick={() => openEditSlot(slot)}
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="h-8 w-8 text-red-600"
-                                onClick={() => handleRemoveSlot(slot.id)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </>
-                          )}
-                          {isBooked && (
-                            <Badge variant="destructive">Booked</Badge>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
-
-            {booked.length > 0 && (
-              <div className="space-y-3">
-                <p className="text-sm font-semibold text-muted-foreground">Bookings</p>
-                {booked.map((booking: any) => {
-                  const slot = defined.find((s: any) => s.id === booking.amenitySlotId);
-                  const userName = currentLang === 'ar'
-                    ? `${booking.user.firstName.ar || ''} ${booking.user.lastName.ar || ''}`.trim() || booking.user.email
-                    : `${booking.user.firstName.en || ''} ${booking.user.lastName.en || ''}`.trim() || booking.user.email;
-
-                  return (
-                    <div
-                      key={booking.id}
-                      className="px-4 py-3 rounded-lg border bg-orange-50 border-orange-200 flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Users className="h-5 w-5 text-orange-600" />
-                        <div>
-                          <p className="font-medium">
-                            {slot ? `${slot.startTime} - ${slot.endTime}` : 'Unknown time'}
-                          </p>
-                          <p className="text-sm text-orange-800">
-                            Booked by: <span className="font-medium">{userName}</span>
-                          </p>
-                          <p className="text-xs text-orange-700">
-                            {booking.user.phoneNumber || booking.user.email}
-                          </p>
-                        </div>
-                      </div>
-                      <Badge variant="secondary">{booking.status}</Badge>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {defined.length === 0 && booked.length === 0 && (
-              <p className="text-center text-muted-foreground py-8">
-                No slots defined or bookings for this date.
-              </p>
-            )}
-          </>
-        )}
+      <div className="flex items-center justify-center h-96 text-muted-foreground">
+        <p>Select a date to view and manage slots</p>
       </div>
     );
-  };
+  }
+
+  const key = selectedDateFor;
+  const loading = slotsLoading[key] || false;
+  const defined = allDefinedSlots[key] || [];
+  const booked = allBookedSlots[key] || [];
+
+  const dateStr = key.split('-').slice(-3).join('-');
+  const formattedDate = format(new Date(dateStr), 'PPP');
+
+  // Merge defined slots with booking info
+  const slotsWithStatus = defined
+    .sort((a: any, b: any) => a.startTime.localeCompare(b.startTime))
+    .map((slot: any) => {
+      const booking = booked.find((b: any) => b.amenitySlotId === slot.id);
+      return { ...slot, booking };
+    });
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <p className="text-lg font-semibold">{formattedDate}</p>
+          <p className="text-sm text-muted-foreground">
+            {defined.length} slot{defined.length !== 1 ? 's' : ''} defined •{' '}
+            {booked.length} booking{booked.length !== 1 ? 's' : ''}
+          </p>
+        </div>
+        <Button onClick={openAddSlot} size="sm">
+          <Plus className="h-4 w-4 mr-2" />
+          Add Slot
+        </Button>
+      </div>
+
+      {loading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-12 w-full" />
+          ))}
+        </div>
+      ) : (
+        <div className="flex-1 overflow-hidden border rounded-lg bg-gray-50">
+          <Tabs defaultValue="slots" className="h-full flex flex-col">
+            <TabsList className="grid w-full grid-cols-2 rounded-t-lg">
+              <TabsTrigger value="slots">
+                Available Slots ({defined.length})
+              </TabsTrigger>
+              <TabsTrigger value="bookings">
+                Bookings ({booked.length})
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="slots" className="flex-1 overflow-hidden mt-0">
+              <div className="h-full overflow-y-auto">
+                {slotsWithStatus.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
+                    <CalendarIcon className="h-12 w-12 mb-4 opacity-50" />
+                    <p>No time slots defined for this date</p>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Time Slot</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {slotsWithStatus.map((slot) => {
+                        const isBooked = !!slot.booking;
+                        return (
+                          <TableRow
+                            key={slot.id}
+                            className={isBooked ? 'bg-red-50/50' : ''}
+                          >
+                            <TableCell className="font-medium">
+                              {slot.startTime} – {slot.endTime}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={isBooked ? 'destructive' : 'secondary'}>
+                                {isBooked ? 'Booked' : 'Available'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {!isBooked && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => openEditSlot(slot)}
+                                  >
+                                    <Edit className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="text-red-600"
+                                    onClick={() => handleRemoveSlot(slot.id)}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+            </TabsContent>
+
+            <TabsContent value="bookings" className="flex-1 overflow-hidden mt-0">
+              <div className="h-full overflow-y-auto">
+                {booked.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
+                    <Users className="h-12 w-12 mb-4 opacity-50" />
+                    <p>No bookings for this date</p>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Time Slot</TableHead>
+                        <TableHead>Booked By</TableHead>
+                        <TableHead>Contact</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {booked.map((booking: any) => {
+                        const slot = defined.find((s: any) => s.id === booking.amenitySlotId);
+                        const userName =
+                          currentLang === 'ar'
+                            ? `${booking.user.firstName?.ar || ''} ${booking.user.lastName?.ar || ''}`.trim() ||
+                              booking.user.email
+                            : `${booking.user.firstName?.en || ''} ${booking.user.lastName?.en || ''}`.trim() ||
+                              booking.user.email;
+
+                        return (
+                          <TableRow key={booking.id}>
+                            <TableCell className="font-medium">
+                              {slot ? `${slot.startTime} – ${slot.endTime}` : '—'}
+                            </TableCell>
+                            <TableCell>{userName}</TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {booking.user.phoneNumber || booking.user.email}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">{booking.status}</Badge>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        </div>
+      )}
+    </div>
+  );
+};
 
   return (
     <div className="space-y-8 p-6">
@@ -842,31 +884,62 @@ export default function AmenitiesManagement() {
       </Card>
 
       <Drawer open={slotsDrawerOpen} onOpenChange={setSlotsDrawerOpen}>
-        <DrawerContent className="max-h-[95vh]">
-          <DrawerHeader>
-            <DrawerTitle>
-              Manage Slots — {selectedAmenityForSlots && getDisplayName(selectedAmenityForSlots)}
-            </DrawerTitle>
-            <DrawerDescription>
-              Select a date to add, edit, or remove time slots
-            </DrawerDescription>
-          </DrawerHeader>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6 pt-0 overflow-y-auto px-24">
-            <div className="flex flex-col">
-              <Calendar
-                mode="single"
-                selected={selectedDateFor ? new Date(selectedDateFor.split('-').slice(-3).join('-')) : undefined}
-                onSelect={handleDateSelect}
-                disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
-                className="rounded-md border"
-              />
-            </div>
-            <div className="overflow-y-auto">
-              <SlotsContent />
-            </div>
+  <DrawerContent className="max-h-[95vh] flex flex-col">
+    {/* Enhanced Header */}
+    <DrawerHeader className="border-b bg-muted/40">
+      <div className="flex items-center gap-4">
+        {selectedAmenityForSlots?.media?.url && (
+          <img
+            src={selectedAmenityForSlots.media.url}
+            alt={getDisplayName(selectedAmenityForSlots)}
+            className="h-16 w-16 rounded-lg object-cover border"
+          />
+        )}
+        <div>
+          <DrawerTitle className="text-2xl font-semibold">
+            Manage Slots — {selectedAmenityForSlots && getDisplayName(selectedAmenityForSlots)}
+          </DrawerTitle>
+          <DrawerDescription className="text-sm mt-1">
+            Configure availability and view bookings for this amenity
+          </DrawerDescription>
+        </div>
+      </div>
+    </DrawerHeader>
+
+    {/* Main Content */}
+    <div className="flex-1 overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-3 h-full">
+        {/* Calendar Sidebar */}
+        <div className="lg:border-r bg-background px-6 py-6 overflow-y-auto">
+          <div className="sticky top-0 bg-background z-10 pb-4">
+            <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
+              <CalendarIcon className="h-5 w-5" />
+              Select Date
+            </h3>
           </div>
-        </DrawerContent>
-      </Drawer>
+          <Calendar
+            mode="single"
+            selected={
+              selectedDateFor
+                ? new Date(selectedDateFor.split('-').slice(-3).join('-'))
+                : undefined
+            }
+            onSelect={handleDateSelect}
+            disabled={(date) =>
+              date < new Date(new Date().setHours(0, 0, 0, 0))
+            }
+            className="rounded-lg border shadow-sm"
+          />
+        </div>
+
+        {/* Slots & Bookings Content */}
+        <div className="lg:col-span-2 overflow-y-auto px-6 py-6">
+          <SlotsContent />
+        </div>
+      </div>
+    </div>
+  </DrawerContent>
+</Drawer>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -1013,7 +1086,7 @@ export default function AmenitiesManagement() {
       </Dialog>
 
       <Dialog open={slotDialogOpen} onOpenChange={setSlotDialogOpen}>
-        <DialogContent>
+        <DialogContent className='max-w-[60vh]'>
           <DialogHeader>
             <DialogTitle>{slotMode === 'add' ? 'Add New Slot' : 'Edit Slot'}</DialogTitle>
           </DialogHeader>
