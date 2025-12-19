@@ -77,6 +77,7 @@ import {
   addAmenitySlot,
   removeAmenitySlot,
   listAmenitySlots,
+  editAmenitySlot,
 getBookedAmenitySlots} from '@/redux/actions/domain/amenityBooking';
 import { AppDispatch, RootState } from '@/redux/store';
 import type { MediaFile } from '@/redux/actions/domain/media';
@@ -415,37 +416,60 @@ export default function AmenitiesManagement() {
     setSlotDialogOpen(true);
   };
 
-  const handleSaveSlot = async () => {
-    if (!selectedDateFor || !slotStartTime || !slotEndTime || !selectedAmenityForSlots) {
-      toast.error('Please fill all fields');
-      return;
-    }
+    const handleSaveSlot = async () => {
+  if (!selectedDateFor || !slotStartTime || !slotEndTime || !selectedAmenityForSlots) {
+    toast.error('Please fill all fields');
+    return;
+  }
 
-    const date = selectedDateFor.split('-').slice(-3).join('-');
+  const dateParts = selectedDateFor.split('-');
+  const date = dateParts.slice(-3).join('-'); 
 
-    const payload = {
-      amenityId: selectedAmenityForSlots.id,
-      date,
-      startTime: slotStartTime,
-      endTime: slotEndTime,
-    };
+  const payload = {
+    amenityId: selectedAmenityForSlots.id,
+    date,
+    startTime: slotStartTime,
+    endTime: slotEndTime,
+  };
 
+  try {
     let result;
+
     if (slotMode === 'add') {
       result = await dispatch(addAmenitySlot(payload));
+    } else if (slotMode === 'edit') {
+      if (!editingSlot?.id) {
+        toast.error('Missing slot ID for editing');
+        return;
+      }
+
+      const editPayload = {
+        amenitySlotId: editingSlot.id,
+        ...payload,
+      };
+
+      result = await dispatch(editAmenitySlot(editPayload));
     } else {
-      toast.error('Edit slot not implemented');
+      toast.error('Invalid slot mode');
       return;
     }
 
-    if (addAmenitySlot.fulfilled.match(result)) {
+    if (result.type.endsWith('/fulfilled')) {
       toast.success(`Slot ${slotMode === 'add' ? 'added' : 'updated'} successfully`);
       setSlotDialogOpen(false);
-      handleDateSelect(new Date(date));
+
+      if (selectedDateFor) {
+        const dateStr = selectedDateFor.split('-').slice(-3).join('-');
+        await handleDateSelect(new Date(dateStr));
+      }
     } else {
-      toast.error('Failed to save slot');
+      toast.error(result.payload as string || 'Failed to save slot');
     }
-  };
+  } catch (error) {
+    toast.error('Failed to save slot');
+    console.error(error);
+  }
+};
 
   const handleRemoveSlot = async (slotId: string) => {
     const result = await dispatch(removeAmenitySlot({ amenitySlotId: slotId }));
@@ -477,7 +501,6 @@ export default function AmenitiesManagement() {
   const dateStr = key.split('-').slice(-3).join('-');
   const formattedDate = format(new Date(dateStr), 'PPP');
 
-  // Merge defined slots with booking info
   const slotsWithStatus = defined
     .sort((a: any, b: any) => a.startTime.localeCompare(b.startTime))
     .map((slot: any) => {
@@ -885,16 +908,15 @@ export default function AmenitiesManagement() {
 
       <Drawer open={slotsDrawerOpen} onOpenChange={setSlotsDrawerOpen}>
   <DrawerContent className="max-h-[95vh] flex flex-col">
-    {/* Enhanced Header */}
     <DrawerHeader className="border-b bg-muted/40">
       <div className="flex items-center gap-4">
-        {selectedAmenityForSlots?.media?.url && (
+        {/* {selectedAmenityForSlots?.media?.url && (
           <img
             src={selectedAmenityForSlots.media.url}
             alt={getDisplayName(selectedAmenityForSlots)}
             className="h-16 w-16 rounded-lg object-cover border"
           />
-        )}
+        )} */}
         <div>
           <DrawerTitle className="text-2xl font-semibold">
             Manage Slots — {selectedAmenityForSlots && getDisplayName(selectedAmenityForSlots)}
@@ -906,10 +928,8 @@ export default function AmenitiesManagement() {
       </div>
     </DrawerHeader>
 
-    {/* Main Content */}
     <div className="flex-1 overflow-hidden">
       <div className="grid grid-cols-1 lg:grid-cols-3 h-full">
-        {/* Calendar Sidebar */}
         <div className="lg:border-r bg-background px-6 py-6 overflow-y-auto">
           <div className="sticky top-0 bg-background z-10 pb-4">
             <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
@@ -932,7 +952,6 @@ export default function AmenitiesManagement() {
           />
         </div>
 
-        {/* Slots & Bookings Content */}
         <div className="lg:col-span-2 overflow-y-auto px-6 py-6">
           <SlotsContent />
         </div>

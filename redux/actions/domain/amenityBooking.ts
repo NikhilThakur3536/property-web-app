@@ -183,3 +183,31 @@ export const getAvailableAmenitySlots = createAsyncThunk<
     );
   }
 });
+export const editAmenitySlot = createAsyncThunk<
+  AmenitySlot,
+  {
+    amenitySlotId: string;
+    amenityId: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+  },
+  { rejectValue: string }
+>('amenitySlot/edit', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<AmenitySlot>>(
+      '/amenity/slot/edit', 
+      payload
+    );
+
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to edit amenity slot');
+    }
+
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
+  }
+});

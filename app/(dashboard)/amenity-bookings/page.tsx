@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
@@ -18,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, Download, Clock, CheckCircle, Users } from 'lucide-react';
+import { Search, Download, Clock, CheckCircle, Users,CalendarIcon } from 'lucide-react';
 import {
   Dialog,
   DialogTrigger,
@@ -110,6 +111,12 @@ export default function AmenityBookingsTable() {
   const pendingCount = bookings.filter((b: any) => b.amenityStatus === 'PENDING').length;
   const confirmedCount = bookings.filter((b: any) => b.amenityStatus === 'CONFIRMED').length;
   const completedCount = bookings.filter((b: any) => b.amenityStatus === 'COMPLETED').length;
+
+ const getName = (nameObj?: { en?: string; ar?: string } | string): string => {
+    if (!nameObj) return '—';
+    if (typeof nameObj === 'string') return nameObj;
+    return currentLang === 'ar' && nameObj.ar ? nameObj.ar : nameObj.en || '—';
+  };
 
   useEffect(() => {
     if (reportDialogOpen) {
@@ -337,7 +344,193 @@ export default function AmenityBookingsTable() {
                     Download Report
                   </Button>
                 </DialogTrigger>
-                {/* Report dialog content remains unchanged */}
+                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>Download Visit Report</DialogTitle>
+                    <DialogDescription>
+                      Apply filters to generate a customized visit report. All fields are optional.
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 py-4">
+                    <div className="space-y-2">
+                      <Label>Date From</Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className={cn(
+                              "w-full justify-start text-left font-normal",
+                              !reportFilters.fromDate && "text-muted-foreground"
+                            )}
+                          >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {reportFilters.fromDate ? format(new Date(reportFilters.fromDate), 'PPP') : 'Pick date'}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={reportFilters.fromDate ? new Date(reportFilters.fromDate) : undefined}
+                            onSelect={(date: any) =>
+                              setReportFilters((prev) => ({
+                                ...prev,
+                                fromDate: date ? format(date, 'yyyy-MM-dd') : '',
+                              }))
+                            }
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+
+                    {/* To Date */}
+                    <div className="space-y-2">
+                      <Label>Date To</Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className={cn(
+                              "w-full justify-start text-left font-normal",
+                              !reportFilters.toDate && "text-muted-foreground"
+                            )}
+                          >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {reportFilters.toDate ? format(new Date(reportFilters.toDate), 'PPP') : 'Pick date'}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={reportFilters.toDate ? new Date(reportFilters.toDate) : undefined}
+                            onSelect={(date: any) =>
+                              setReportFilters((prev) => ({
+                                ...prev,
+                                toDate: date ? format(date, 'yyyy-MM-dd') : '',
+                              }))
+                            }
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Booking Status</Label>
+                      <Select
+                        value={reportFilters.bookingStatus}
+                        onValueChange={(value) =>
+                          setReportFilters((prev) => ({ ...prev, bookingStatus: value }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All statuses" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ALL">All Statuses</SelectItem>
+                          <SelectItem value="PENDING">Pending</SelectItem>
+                          <SelectItem value="COMPLETED">Completed</SelectItem>
+                          <SelectItem value="CONFIRMED">Confirmed</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label>Building</Label>
+                      <Select
+                        value={reportFilters.buildingId}
+                        onValueChange={(value) =>
+                          setReportFilters((prev) => ({ ...prev, buildingId: value }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All buildings" />
+                        </SelectTrigger>
+                          <SelectContent>
+                        {buildings.map((b)=>(
+                            <SelectItem value={b.id} key={b.id}>{getName(b?.name)}</SelectItem>
+                          ))}
+                          </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Property</Label>
+                      <Select
+                        value={reportFilters.propertyId}
+                        onValueChange={(value) =>
+                          setReportFilters((prev) => ({ ...prev, propertyId: value }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All properties" />
+                        </SelectTrigger>
+                          <SelectContent>
+                        {properties.map((p)=>(
+                            <SelectItem value={p.id} key={p.id}>{getName(p?.name)}</SelectItem>
+                          ))}
+                          </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Amenity</Label>
+                      <Select
+                        value={reportFilters.amenityId}
+                        onValueChange={(value) =>
+                          setReportFilters((prev) => ({ ...prev, amenityId: value }))
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="All properties" />
+                        </SelectTrigger>
+                          <SelectContent>
+                        {amenities.map((a)=>(
+                            <SelectItem value={a.id} key={a.id}>{getName(a?.name?.[currentLang])}</SelectItem>
+                          ))}
+                          </SelectContent>
+                      </Select>
+                    </div>
+
+
+                    <div className="space-y-2">
+                      <Label>Export Format</Label>
+                      <Select
+                        value={reportFilters.isCsv ? 'csv' : 'pdf'}
+                        onValueChange={(v) => setReportFilters(prev => ({ ...prev, isCsv: v === 'csv' }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="pdf">PDF</SelectItem>
+                          <SelectItem value="csv">CSV</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <DialogFooter className="gap-3">
+                    <Button variant="outline" onClick={() => setReportDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleDownloadReport}
+                      disabled={loadingReport}
+                      className="gap-2"
+                    >
+                      {loadingReport ? (
+                        <>
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                          Downloading...
+                        </>
+                      ) : (
+                        <>
+                          <Download className="h-4 w-4" />
+                          Download Report
+                        </>
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
               </Dialog>
             </div>
           </div>
@@ -420,7 +613,6 @@ export default function AmenityBookingsTable() {
           </div>
         </CardContent>
 
-        {/* Pagination */}
         <div className="px-4 pb-4">
           <Pagination>
             <PaginationContent>
@@ -463,7 +655,6 @@ export default function AmenityBookingsTable() {
         </div>
       </Card>
 
-      {/* Status Update Dialog */}
       <Dialog open={openStatusDialog} onOpenChange={setOpenStatusDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

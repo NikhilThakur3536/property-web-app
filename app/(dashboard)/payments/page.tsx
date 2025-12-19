@@ -71,6 +71,7 @@ interface PaymentSummary {
   totalAmount: number;
   totalPaidAmount: number;
   totalUnpaidAmount: number;
+  totalHomeServiceCharges:number;
   totalOutstanding: number;
   paidCount: number;
   unpaidCount: number;
@@ -842,7 +843,7 @@ export default function PaymentsTable() {
                           <span className="text-indigo-600">●</span> Total Amount
                         </p>
                         <p className="text-3xl font-bold text-indigo-600 mt-2">
-                          AED {summary.totalAmount.toFixed(2)}
+                          AED {(summary.totalAmount + summary.totalHomeServiceCharges).toFixed(2)}
                         </p>
                       </div>
                     </Card>

@@ -306,9 +306,9 @@ export default function HomeServiceBookingsTable() {
     const result = await dispatch(
       editHomeServiceBooking({
         bookingId: selectedBooking.id,
-        homeServiceStatus: newStatus,
-        serviceProviderId:selectedUserId,
-        priority:selectedPriority
+        homeServiceStatus: newStatus || undefined,
+        serviceProviderId:selectedUserId || undefined,
+        priority:selectedPriority || undefined
       })
     );
 
@@ -733,7 +733,6 @@ export default function HomeServiceBookingsTable() {
 
           {selectedBooking && (
             <div className="space-y-6 py-4">
-              {/* Booking Summary */}
               <div className="rounded-lg bg-gray-50 p-4 space-y-2 text-sm">
                 <div><strong>Customer:</strong> {getName(selectedBooking.user.firstName)} {getName(selectedBooking.user.lastName)}</div>
                 <div><strong>Service:</strong> {getName(selectedBooking.homeService.title)}</div>
@@ -840,9 +839,9 @@ export default function HomeServiceBookingsTable() {
       const result = await dispatch(
         editHomeServiceBooking({
           bookingId: selectedBooking.id,
-          homeServiceStatus: hasStatusChanged ? newStatus : undefined,
-          serviceProviderId: selectedUserId,
-          priority: hasPriorityChanged ? selectedPriority : '',
+          homeServiceStatus:  newStatus || undefined,
+          serviceProviderId: selectedUserId || undefined,
+          priority:selectedPriority || undefined ,
         })
       );
 
@@ -878,9 +877,7 @@ export default function HomeServiceBookingsTable() {
       setSelectedDepartmentId('');
       setSelectedUserId('');
       setSelectedPriority('NORMAL');
-    } else {
-      toast.info('No changes made');
-    }
+    } 
   }}
   disabled={loadingEdit}
   className="bg-emerald-600 hover:bg-emerald-700"

@@ -17,6 +17,7 @@ export interface PaymentSummaryItem {
   totalAmount: number;
   totalPaidAmount: number;
   totalUnpaidAmount: number;
+  totalHomeServiceCharges:number;
   totalOutstanding: number;
   paidCount: number;
   unpaidCount: number;
