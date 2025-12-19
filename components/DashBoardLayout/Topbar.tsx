@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { Globe, User, Bell, CheckCircle, RefreshCw } from "lucide-react"; // Added RefreshCw
+import { Globe, User, Bell, CheckCircle, RefreshCw } from "lucide-react"; 
 import { useDispatch, useSelector } from "react-redux";
 import type { RootState, AppDispatch } from "@/redux/store";
 import { setLanguage } from "@/redux/slices/languageSlice";
@@ -136,7 +136,6 @@ export default function Topbar() {
               <div className="flex items-center justify-between p-4 border-b">
                 <h3 className="font-semibold">Notifications</h3>
                 <div className="flex items-center gap-4">
-                  {/* Refresh button - always visible */}
                   <button
                     onClick={handleRefresh}
                     disabled={notifLoading}
@@ -144,10 +143,8 @@ export default function Topbar() {
                     title="Refresh notifications"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${notifLoading ? 'animate-spin' : ''}`} />
-                    Refresh
                   </button>
 
-                  {/* Mark all as read - only when there are unread */}
                   {unreadCount > 0 && (
                     <button
                       onClick={handleMarkAllAsRead}

@@ -200,7 +200,7 @@ const DashboardLayout = () => {
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
               <CardTitle className="text-sm font-medium text-gray-600">Total Revenue</CardTitle>
-              <div className="mt-3 text-3xl font-bold">AED {dashboardData.totalRevenue.toLocaleString()}</div>
+              <div className="mt-3 text-2xl font-bold">AED {dashboardData.totalRevenue.toLocaleString()}</div>
               <p className="text-xs text-gray-500 mt-2">All time revenue</p>
             </div>
             <div className="flex items-center justify-center pr-6">
@@ -215,7 +215,7 @@ const DashboardLayout = () => {
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
               <CardTitle className="text-sm font-medium text-gray-600">Home Services</CardTitle>
-              <div className="mt-3 text-3xl font-bold">AED {dashboardData.homeServiceRevenue.toLocaleString()}</div>
+              <div className="mt-3 text-2xl font-bold">AED {dashboardData.homeServiceRevenue.toLocaleString()}</div>
               <p className="text-xs text-gray-500 mt-2">Service bookings</p>
             </div>
             <div className="flex items-center justify-center pr-6">
@@ -230,7 +230,7 @@ const DashboardLayout = () => {
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
               <CardTitle className="text-sm font-medium text-gray-600">Amenity Revenue</CardTitle>
-              <div className="mt-3 text-3xl font-bold">AED {dashboardData.amenityRevenue.toLocaleString()}</div>
+              <div className="mt-3 text-2xl font-bold">AED {dashboardData.amenityRevenue.toLocaleString()}</div>
               <p className="text-xs text-gray-500 mt-2">Facility bookings</p>
             </div>
             <div className="flex items-center justify-center pr-6">
@@ -245,7 +245,7 @@ const DashboardLayout = () => {
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
               <CardTitle className="text-sm font-medium text-gray-600">Total Reports</CardTitle>
-              <div className="mt-3 text-3xl font-bold text-orange-600">{dashboardData.totalReports}</div>
+              <div className="mt-3 text-2xl font-bold text-orange-600">{dashboardData.totalReports}</div>
               <p className="text-xs text-gray-500 mt-2">All submitted reports</p>
             </div>
             <div className="flex items-center justify-center pr-6">
