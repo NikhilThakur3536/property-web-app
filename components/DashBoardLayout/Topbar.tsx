@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { Globe, User, Bell, CheckCircle } from "lucide-react";
+import { Globe, User, Bell, CheckCircle, RefreshCw } from "lucide-react"; // Added RefreshCw
 import { useDispatch, useSelector } from "react-redux";
 import type { RootState, AppDispatch } from "@/redux/store";
 import { setLanguage } from "@/redux/slices/languageSlice";
@@ -54,7 +54,8 @@ export default function Topbar() {
     return first || last ? `${first} ${last}`.trim() : "Loading...";
   };
 
-const displayName = getDisplayName();  const displayEmail = profile?.email || "";
+  const displayName = getDisplayName();
+  const displayEmail = profile?.email || "";
   const avatarUrl = profile?.media?.url;
 
   const handleMarkAllAsRead = async () => {
@@ -64,8 +65,14 @@ const displayName = getDisplayName();  const displayEmail = profile?.email || ""
     const result = await dispatch(markNotificationsAsRead({ notificationIds: unreadIds }));
     if (markNotificationsAsRead.fulfilled.match(result)) {
       toast.success("All notifications marked as read");
-      dispatch(listNotifications({ limit: 50, offset: 0 }))
+      dispatch(listNotifications({ limit: 50, offset: 0 }));
     }
+  };
+
+  // New refresh handler
+  const handleRefresh = () => {
+    dispatch(listNotifications({ limit: 50, offset: 0 }));
+    toast.success("Notifications refreshed");
   };
 
   const getTimeAgo = (date: string) => {
@@ -128,15 +135,29 @@ const displayName = getDisplayName();  const displayEmail = profile?.email || ""
             <DropdownMenuContent align="end" className="w-80 p-0">
               <div className="flex items-center justify-between p-4 border-b">
                 <h3 className="font-semibold">Notifications</h3>
-                {unreadCount > 0 && (
+                <div className="flex items-center gap-4">
+                  {/* Refresh button - always visible */}
                   <button
-                    onClick={handleMarkAllAsRead}
-                    className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                    onClick={handleRefresh}
+                    disabled={notifLoading}
+                    className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1 disabled:opacity-50"
+                    title="Refresh notifications"
                   >
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    Mark all as read
+                    <RefreshCw className={`w-3.5 h-3.5 ${notifLoading ? 'animate-spin' : ''}`} />
+                    Refresh
                   </button>
-                )}
+
+                  {/* Mark all as read - only when there are unread */}
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={handleMarkAllAsRead}
+                      className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      Mark all as read
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="max-h-96 overflow-y-auto">
@@ -183,7 +204,7 @@ const displayName = getDisplayName();  const displayEmail = profile?.email || ""
 
               {total > recentNotifications.length && (
                 <div className="p-3 border-t text-center">
-                  <button className="text-sm text-blue-600 hover:text-blue-700" onClick={()=>router.push('/notifications')}>
+                  <button className="text-sm text-blue-600 hover:text-blue-700" onClick={() => router.push('/notifications')}>
                     View all notifications
                   </button>
                 </div>
