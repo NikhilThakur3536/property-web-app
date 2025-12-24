@@ -14,7 +14,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CreditCard, User, Download, Calendar as CalendarIcon,FileDown } from 'lucide-react';
+import { CreditCard, User, Download, Calendar as CalendarIcon,FileDown, DollarSign, Hourglass } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -291,6 +291,37 @@ export default function PaymentsTable() {
         { name: 'Unpaid', value: summary.totalUnpaidAmount, color: '#ef4444' },
       ]
     : [];
+
+    const PaymentTooltip = ({ active, payload }: any) => {
+  if (!active || !payload?.length) return null
+
+  const item = payload[0]
+  const key = item.dataKey // "paid" | "unpaid"
+  const value = item.value
+
+  const isPaid = key === "paid"
+
+  return (
+    <div className="rounded-lg border bg-background px-3 py-2 shadow-md">
+      <div className="flex items-center gap-2 text-sm">
+        <span
+          className={`h-2.5 w-2.5 rounded-full ${
+            isPaid ? "bg-green-600" : "bg-red-600"
+          }`}
+        />
+
+        <span className="font-medium">
+          {isPaid ? "Paid" : "Unpaid"}
+        </span>
+      </div>
+
+      <div className="mt-1 text-sm text-muted-foreground">
+        AED {Number(value).toFixed(2)}
+      </div>
+    </div>
+  )
+}
+
 
   return (
     <div className="space-y-8 p-6">
@@ -817,8 +848,8 @@ export default function PaymentsTable() {
                               }}
                             />
                           </PolarRadiusAxis>
-                          <RadialBar dataKey="paid" stackId="a" cornerRadius={10} fill="var(--color-paid)" className="stroke-transparent" />
-                          <RadialBar dataKey="unpaid" stackId="a" cornerRadius={10} fill="var(--color-unpaid)" className="stroke-transparent" />
+                          <RadialBar dataKey="paid" stackId="a" cornerRadius={2} fill="var(--color-paid)" className="stroke-transparent" />
+                          <RadialBar dataKey="unpaid" stackId="a" cornerRadius={2} fill="var(--color-unpaid)" className="stroke-transparent" />
                         </RadialBarChart>
                       </ChartContainer>
                     </CardContent>
@@ -836,52 +867,100 @@ export default function PaymentsTable() {
                     </CardFooter>
                   </Card>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <Card className="flex flex-col justify-between h-36 p-6 shadow-sm">
-                      <div>
-                        <p className="text-sm text-muted-foreground flex items-center gap-2">
-                          <span className="text-indigo-600">●</span> Total Amount
-                        </p>
-                        <p className="text-3xl font-bold text-indigo-600 mt-2">
-                          AED {(summary.totalAmount + summary.totalHomeServiceCharges).toFixed(2)}
-                        </p>
-                      </div>
-                    </Card>
+                  <div className="grid grid-cols-2 gap-6">
+                    <div>
+                      <Card className="relative h-40 p-6 rounded-xl border border-indigo-100 bg-linear-to-br from-indigo-50 to-white shadow-sm hover:shadow-md transition-all">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <p className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                              <span className="w-2 h-2 rounded-full bg-indigo-600"></span>
+                              Total Amount
+                            </p>
+                            <p className="text-3xl font-bold text-indigo-600 mt-3">
+                              AED {(summary.totalAmount + summary.totalHomeServiceCharges).toFixed(2)}
+                            </p>
+                          </div>
+                          <div className="w-10 h-10 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600 text-lg">
+                            <DollarSign size={20}/>
+                          </div>
+                        </div>
+                      </Card>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Total invoice value including home services charges
+                      </p>
+                    </div>
 
-                    <Card className="flex flex-col justify-between h-36 p-6 shadow-sm">
-                      <div>
-                        <p className="text-sm text-muted-foreground flex items-center gap-2">
-                          <span className="text-green-600">●</span> Total Paid
-                        </p>
-                        <p className="text-3xl font-bold text-green-600 mt-2">
-                          AED {summary.totalPaidAmount.toFixed(2)}
-                        </p>
-                        <p className="text-sm text-green-600 mt-1">{summary.paidCount} invoices</p>
-                      </div>
-                    </Card>
+                    <div>
+                      <Card className="relative h-40 p-6 rounded-xl border border-green-100 bg-linear-to-br from-green-50 to-white shadow-sm hover:shadow-md transition-all">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <p className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                              <span className="w-2 h-2 rounded-full bg-green-600"></span>
+                              Total Paid
+                            </p>
+                            <p className="text-3xl font-bold text-green-600 mt-3">
+                              AED {summary.totalPaidAmount.toFixed(2)}
+                            </p>
+                            <p className="text-sm text-green-600 mt-1">
+                              {summary.paidCount} invoices
+                            </p>
+                          </div>
+                          <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center text-green-600 text-lg">
+                            ✔
+                          </div>
+                        </div>
+                      </Card>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Amount successfully received
+                      </p>
+                    </div>
 
-                    <Card className="flex flex-col justify-between h-36 p-6 shadow-sm">
-                      <div>
-                        <p className="text-sm text-muted-foreground flex items-center gap-2">
-                          <span className="text-red-600">●</span> Total Unpaid
-                        </p>
-                        <p className="text-3xl font-bold text-red-600 mt-2">
-                          AED {summary.totalUnpaidAmount.toFixed(2)}
-                        </p>
-                        <p className="text-sm text-red-600 mt-1">{summary.unpaidCount} invoices</p>
-                      </div>
-                    </Card>
+                    <div>
+                      <Card className="relative h-40 p-6 rounded-xl border border-red-100 bg-linear-to-br from-red-50 to-white shadow-sm hover:shadow-md transition-all">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <p className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                              <span className="w-2 h-2 rounded-full bg-red-600"></span>
+                              Total Unpaid
+                            </p>
+                            <p className="text-3xl font-bold text-red-600 mt-3">
+                              AED {summary.totalUnpaidAmount.toFixed(2)}
+                            </p>
+                            <p className="text-sm text-red-600 mt-1">
+                              {summary.unpaidCount} invoices
+                            </p>
+                          </div>
+                          <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center text-red-600 text-lg">
+                            ⚠
+                          </div>
+                        </div>
+                      </Card>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Invoices pending payment
+                      </p>
+                    </div>
 
-                    <Card className="flex flex-col justify-between h-36 p-6 shadow-sm">
-                      <div>
-                        <p className="text-sm text-muted-foreground flex items-center gap-2">
-                          <span className="text-orange-600">●</span> Outstanding
-                        </p>
-                        <p className="text-4xl font-bold text-orange-600 mt-2">
-                          AED {summary.totalOutstanding.toFixed(2)}
-                        </p>
-                      </div>
-                    </Card>
+                    <div>
+                      <Card className="relative h-40 p-6 rounded-xl border border-orange-100 bg-linear-to-br from-orange-50 to-white shadow-sm hover:shadow-md transition-all">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <p className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                              <span className="w-2 h-2 rounded-full bg-orange-600"></span>
+                              Outstanding
+                            </p>
+                            <p className="text-4xl font-bold text-orange-600 mt-3">
+                              AED {summary.totalOutstanding.toFixed(2)}
+                            </p>
+                          </div>
+                          <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center text-orange-600 text-lg">
+                            <Hourglass size={20}/>
+                          </div>
+                        </div>
+                      </Card>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Balance yet to be cleared
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
