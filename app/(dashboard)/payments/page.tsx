@@ -227,7 +227,7 @@ export default function PaymentsTable() {
       fetchTenantPaymentReport({
         fromDate: reportFromDate || undefined,
         toDate: reportToDate || undefined,
-        userId: reportUserId || undefined,
+        userId: reportUserId && reportUserId !== 'all' ? reportUserId : undefined,
         isCsv: false,
       })
     );
