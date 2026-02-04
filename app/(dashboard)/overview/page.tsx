@@ -244,9 +244,9 @@ const DashboardLayout = () => {
         <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden h-32">
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
-              <CardTitle className="text-sm font-medium text-gray-600">Total Reports</CardTitle>
+              <CardTitle className="text-sm font-medium text-gray-600">Total Issues</CardTitle>
               <div className="mt-3 text-2xl font-bold text-orange-600">{dashboardData.totalReports}</div>
-              <p className="text-xs text-gray-500 mt-2">All submitted reports</p>
+              <p className="text-xs text-gray-500 mt-2">All raised issues</p>
             </div>
             <div className="flex items-center justify-center pr-6">
               <div className="bg-orange-100 p-5 rounded-3xl">
