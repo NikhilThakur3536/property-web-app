@@ -1,77 +1,45 @@
 import { createSlice } from '@reduxjs/toolkit';
 import {
-  addAmenitySlot,
-  listAmenitySlots,
-  removeAmenitySlot,
+  getAmenityFixedSlots,
   getBookedAmenitySlots,
   getAvailableAmenitySlots,
-  BookedAmenityBooking, // Import this for correct typing
+} from '@/redux/actions/domain/amenityBooking';
+import { AmenitySlot } from '@/redux/actions/domain/amenityBooking';
+import type {
+  FixedSlotsResponse,
+  BookedAmenitySlotsResponse,
+  AvailableSlotsResponse,
 } from '@/redux/actions/domain/amenityBooking';
 
-export interface AmenitySlot {
-  id: string;
-  status: string;
-  isDeleted: boolean;
-  amenityId: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  domainId: string;
-  updatedAt: string;
-  createdAt: string;
-}
-
-interface AmenitySlotState {
-  slots: AmenitySlot[];
-  availableSlots: AmenitySlot[];
-  bookedSlots: BookedAmenityBooking[]; // Changed to correct type with user info
-
+export interface AmenitySlotState {
+  fixedSlots: FixedSlotsResponse | null;
+  bookedSlots: BookedAmenitySlotsResponse | null;
+  availableSlots: AvailableSlotsResponse | AmenitySlot[] | null;
   loading: {
-    add: boolean;
-    list: boolean;
-    remove: boolean;
-    available: boolean;
+    fixed: boolean;
     booked: boolean;
+    available: boolean;
   };
-
   error: {
-    add: string | null;
-    list: string | null;
-    remove: string | null;
-    available: string | null;
+    fixed: string | null;
     booked: string | null;
-  };
-
-  lastAction: {
-    addedSlotId: string | null;
-    removedSlotId: string | null;
+    available: string | null;
   };
 }
 
 const initialState: AmenitySlotState = {
-  slots: [],
-  availableSlots: [],
-  bookedSlots: [],
-
+  fixedSlots: null,
+  bookedSlots: null,
+  availableSlots: null,
   loading: {
-    add: false,
-    list: false,
-    remove: false,
-    available: false,
+    fixed: false,
     booked: false,
+    available: false,
   },
-
   error: {
-    add: null,
-    list: null,
-    remove: null,
-    available: null,
+    fixed: null,
     booked: null,
-  },
-
-  lastAction: {
-    addedSlotId: null,
-    removedSlotId: null,
+    available: null,
   },
 };
 
@@ -81,80 +49,39 @@ const amenitySlotSlice = createSlice({
   reducers: {
     clearAmenitySlotErrors(state) {
       state.error = {
-        add: null,
-        list: null,
-        remove: null,
-        available: null,
+        fixed: null,
         booked: null,
+        available: null,
       };
     },
-
-    clearLastAction(state) {
-      state.lastAction = { addedSlotId: null, removedSlotId: null };
+    clearFixedSlots(state) {
+      state.fixedSlots = null;
     },
-
-    clearAvailableSlots(state) {
-      state.availableSlots = [];
-    },
-
     clearBookedSlots(state) {
-      state.bookedSlots = [];
+      state.bookedSlots = null;
     },
-
+    clearAvailableSlots(state) {
+      state.availableSlots = null;
+    },
     clearAllSlots(state) {
-      state.slots = [];
-      state.availableSlots = [];
-      state.bookedSlots = [];
+      state.fixedSlots = null;
+      state.bookedSlots = null;
+      state.availableSlots = null;
     },
   },
-
   extraReducers: (builder) => {
-    // addAmenitySlot
     builder
-      .addCase(addAmenitySlot.pending, (state) => {
-        state.loading.add = true;
-        state.error.add = null;
+      .addCase(getAmenityFixedSlots.pending, (state) => {
+        state.loading.fixed = true;
+        state.error.fixed = null;
       })
-      .addCase(addAmenitySlot.fulfilled, (state, action) => {
-        state.loading.add = false;
-        state.lastAction.addedSlotId = action.payload.id;
-        state.slots.push(action.payload);
+      .addCase(getAmenityFixedSlots.fulfilled, (state, action) => {
+        state.loading.fixed = false;
+        state.fixedSlots = action.payload;
       })
-      .addCase(addAmenitySlot.rejected, (state, action) => {
-        state.loading.add = false;
-        state.error.add = action.payload ?? 'Failed to add slot';
-      });
-
-    // listAmenitySlots
-    builder
-      .addCase(listAmenitySlots.pending, (state) => {
-        state.loading.list = true;
-        state.error.list = null;
-      })
-      .addCase(listAmenitySlots.fulfilled, (state, action) => {
-        state.loading.list = false;
-        state.slots = action.payload.rows;
-      })
-      .addCase(listAmenitySlots.rejected, (state, action) => {
-        state.loading.list = false;
-        state.error.list = action.payload ?? 'Failed to load slots';
-      });
-
-    // removeAmenitySlot
-    builder
-      .addCase(removeAmenitySlot.pending, (state) => {
-        state.loading.remove = true;
-        state.error.remove = null;
-      })
-      .addCase(removeAmenitySlot.fulfilled, (state, action) => {
-        state.loading.remove = false;
-        const removedId = action.meta.arg.amenitySlotId;
-        state.lastAction.removedSlotId = removedId;
-        state.slots = state.slots.filter((slot) => slot.id !== removedId);
-      })
-      .addCase(removeAmenitySlot.rejected, (state, action) => {
-        state.loading.remove = false;
-        state.error.remove = action.payload ?? 'Failed to remove slot';
+      .addCase(getAmenityFixedSlots.rejected, (state, action) => {
+        state.loading.fixed = false;
+        state.error.fixed = action.payload ?? 'Failed to load fixed slots';
       });
     builder
       .addCase(getBookedAmenitySlots.pending, (state) => {
@@ -163,13 +90,12 @@ const amenitySlotSlice = createSlice({
       })
       .addCase(getBookedAmenitySlots.fulfilled, (state, action) => {
         state.loading.booked = false;
-        state.bookedSlots = action.payload.rows; // rows contains BookedAmenityBooking[]
+        state.bookedSlots = action.payload;
       })
       .addCase(getBookedAmenitySlots.rejected, (state, action) => {
         state.loading.booked = false;
         state.error.booked = action.payload ?? 'Failed to load booked slots';
       });
-
     builder
       .addCase(getAvailableAmenitySlots.pending, (state) => {
         state.loading.available = true;
@@ -177,7 +103,7 @@ const amenitySlotSlice = createSlice({
       })
       .addCase(getAvailableAmenitySlots.fulfilled, (state, action) => {
         state.loading.available = false;
-        state.availableSlots = action.payload; // Direct array of AmenitySlot
+        state.availableSlots = action.payload;
       })
       .addCase(getAvailableAmenitySlots.rejected, (state, action) => {
         state.loading.available = false;
@@ -188,9 +114,9 @@ const amenitySlotSlice = createSlice({
 
 export const {
   clearAmenitySlotErrors,
-  clearLastAction,
-  clearAvailableSlots,
+  clearFixedSlots,
   clearBookedSlots,
+  clearAvailableSlots,
   clearAllSlots,
 } = amenitySlotSlice.actions;
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -12,12 +12,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { AlertDialog,AlertDialogAction,AlertDialogDescription,AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,AlertDialogCancel } from '@/components/ui/alert-dialog';
+import { DialogFooter } from '@/components/ui/dialog';
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -25,9 +28,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Search,
-  Plus,
-  Edit,
-  Trash2,
   DollarSign,
   Users,
   Building2,
@@ -37,24 +37,17 @@ import {
   X,
   Calendar as CalendarIcon,
   Clock,
+  Plus,
+  Edit,
+  Trash2,
 } from 'lucide-react';
+import { Label } from '@/components/ui/label';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from '@/components/ui/dialog';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import {
   Drawer,
   DrawerContent,
@@ -62,8 +55,6 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import {
   listAmenities,
@@ -73,12 +64,7 @@ import {
 } from '@/redux/actions/domain/amenities';
 import { listDomainBuildings } from '@/redux/actions/domainBuilding';
 import { uploadMediaDomain } from '@/redux/actions/domain/media';
-import {
-  addAmenitySlot,
-  removeAmenitySlot,
-  listAmenitySlots,
-  editAmenitySlot,
-getBookedAmenitySlots} from '@/redux/actions/domain/amenityBooking';
+import { getAmenityFixedSlots,getBookedAmenitySlots } from '@/redux/actions/domain/amenityBooking';
 import { AppDispatch, RootState } from '@/redux/store';
 import type { MediaFile } from '@/redux/actions/domain/media';
 import {
@@ -97,7 +83,6 @@ const ITEMS_PER_PAGE = 10;
 
 export default function AmenitiesManagement() {
   const dispatch = useDispatch<AppDispatch>();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { amenities, count, loading } = useSelector(
     (state: RootState) => state.amenity || {}
@@ -111,6 +96,10 @@ export default function AmenitiesManagement() {
   const { files: uploadedMediaList, loading: mediaLoading, error: mediaError } = mediaState;
 
   const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
+
+  const fixedSlotsState = useSelector((state: RootState) => state.amenitySlot?.fixedSlots);
+  const bookedSlotsState = useSelector((state: RootState) => state.amenitySlot?.bookedSlots);
+  const slotsLoading = useSelector((state: RootState) => state.amenitySlot?.loading);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
@@ -142,15 +131,6 @@ export default function AmenitiesManagement() {
   const [slotsDrawerOpen, setSlotsDrawerOpen] = useState(false);
   const [selectedAmenityForSlots, setSelectedAmenityForSlots] = useState<any>(null);
   const [selectedDateFor, setSelectedDateFor] = useState<string | null>(null);
-  const [allDefinedSlots, setAllDefinedSlots] = useState<Record<string, any[]>>({});
-  const [allBookedSlots, setAllBookedSlots] = useState<Record<string, any[]>>({});
-  const [slotsLoading, setSlotsLoading] = useState<Record<string, boolean>>({});
-
-  const [slotDialogOpen, setSlotDialogOpen] = useState(false);
-  const [slotMode, setSlotMode] = useState<'add' | 'edit'>('add');
-  const [editingSlot, setEditingSlot] = useState<any>(null);
-  const [slotStartTime, setSlotStartTime] = useState('');
-  const [slotEndTime, setSlotEndTime] = useState('');
 
   const fetchAmenities = useCallback(
     (currentPage: number, search?: string) => {
@@ -197,7 +177,6 @@ export default function AmenitiesManagement() {
     if (mediaError) {
       toast.error(mediaError || 'Failed to upload image');
       setFormData(prev => ({ ...prev, mediaFile: null, uploadedMedia: null }));
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   }, [mediaError]);
 
@@ -208,7 +187,6 @@ export default function AmenitiesManagement() {
         mediaFile: null,
         uploadedMedia: null,
       }));
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   }, [open]);
 
@@ -366,300 +344,159 @@ export default function AmenitiesManagement() {
     setSlotsDrawerOpen(true);
   };
 
-  const handleDateSelect = async (date: Date | undefined) => {
+  const handleDateSelect = (date: Date | undefined) => {
     if (!date || !selectedAmenityForSlots) return;
 
     const formattedDate = format(date, 'yyyy-MM-dd');
-    const key = `${selectedAmenityForSlots.id}-${formattedDate}`;
+    setSelectedDateFor(formattedDate);
 
-    setSelectedDateFor(key);
-    setSlotsLoading(prev => ({ ...prev, [key]: true }));
-
-    try {
-      const definedRes = await dispatch(listAmenitySlots({
+    dispatch(
+      getAmenityFixedSlots({
         amenityId: selectedAmenityForSlots.id,
-        date: formattedDate
-      }));
+        limit: 50,
+        offset: 0,
+      })
+    );
 
-      if (listAmenitySlots.fulfilled.match(definedRes)) {
-        setAllDefinedSlots(prev => ({ ...prev, [key]: definedRes.payload.rows || [] }));
-      }
-
-      const bookedRes = await dispatch(getBookedAmenitySlots({
+    dispatch(
+      getBookedAmenitySlots({
         amenityId: selectedAmenityForSlots.id,
-        date: formattedDate
-      }));
-
-      if (getBookedAmenitySlots.fulfilled.match(bookedRes)) {
-        setAllBookedSlots(prev => ({ ...prev, [key]: bookedRes.payload.rows || [] }));
-      }
-    } catch (err) {
-      toast.error('Failed to load slots or bookings');
-    } finally {
-      setSlotsLoading(prev => ({ ...prev, [key]: false }));
-    }
-  };
-
-  const openAddSlot = () => {
-    setSlotMode('add');
-    setEditingSlot(null);
-    setSlotStartTime('');
-    setSlotEndTime('');
-    setSlotDialogOpen(true);
-  };
-
-  const openEditSlot = (slot: any) => {
-    setSlotMode('edit');
-    setEditingSlot(slot);
-    setSlotStartTime(slot.startTime);
-    setSlotEndTime(slot.endTime);
-    setSlotDialogOpen(true);
-  };
-
-    const handleSaveSlot = async () => {
-  if (!selectedDateFor || !slotStartTime || !slotEndTime || !selectedAmenityForSlots) {
-    toast.error('Please fill all fields');
-    return;
-  }
-
-  const dateParts = selectedDateFor.split('-');
-  const date = dateParts.slice(-3).join('-'); 
-
-  const payload = {
-    amenityId: selectedAmenityForSlots.id,
-    date,
-    startTime: slotStartTime,
-    endTime: slotEndTime,
-  };
-
-  try {
-    let result;
-
-    if (slotMode === 'add') {
-      result = await dispatch(addAmenitySlot(payload));
-    } else if (slotMode === 'edit') {
-      if (!editingSlot?.id) {
-        toast.error('Missing slot ID for editing');
-        return;
-      }
-
-      const editPayload = {
-        amenitySlotId: editingSlot.id,
-        ...payload,
-      };
-
-      result = await dispatch(editAmenitySlot(editPayload));
-    } else {
-      toast.error('Invalid slot mode');
-      return;
-    }
-
-    if (result.type.endsWith('/fulfilled')) {
-      toast.success(`Slot ${slotMode === 'add' ? 'added' : 'updated'} successfully`);
-      setSlotDialogOpen(false);
-
-      if (selectedDateFor) {
-        const dateStr = selectedDateFor.split('-').slice(-3).join('-');
-        await handleDateSelect(new Date(dateStr));
-      }
-    } else {
-      toast.error(result.payload as string || 'Failed to save slot');
-    }
-  } catch (error) {
-    toast.error('Failed to save slot');
-    console.error(error);
-  }
-};
-
-  const handleRemoveSlot = async (slotId: string) => {
-    const result = await dispatch(removeAmenitySlot({ amenitySlotId: slotId }));
-    if (removeAmenitySlot.fulfilled.match(result)) {
-      toast.success('Slot removed successfully');
-      if (selectedDateFor) {
-        const date = selectedDateFor.split('-').slice(-3).join('-');
-        handleDateSelect(new Date(date));
-      }
-    } else {
-      toast.error('Failed to remove slot');
-    }
+        date: formattedDate,
+      })
+    );
   };
 
   const SlotsContent = () => {
-  if (!selectedDateFor || !selectedAmenityForSlots) {
+    if (!selectedDateFor || !selectedAmenityForSlots) {
+      return (
+        <div className="flex items-center justify-center h-96 text-muted-foreground">
+          <p>Select a date to view fixed slots and bookings</p>
+        </div>
+      );
+    }
+
+    const fixedLoading = slotsLoading?.fixed ?? false;
+    const bookedLoading = slotsLoading?.booked ?? false;
+    const isLoading = fixedLoading || bookedLoading;
+
+    const fixed = fixedSlotsState?.rows || [];
+    const booked = bookedSlotsState?.rows || [];
+
+    const formattedDate = format(new Date(selectedDateFor), 'PPP');
+
     return (
-      <div className="flex items-center justify-center h-96 text-muted-foreground">
-        <p>Select a date to view and manage slots</p>
-      </div>
-    );
-  }
-
-  const key = selectedDateFor;
-  const loading = slotsLoading[key] || false;
-  const defined = allDefinedSlots[key] || [];
-  const booked = allBookedSlots[key] || [];
-
-  const dateStr = key.split('-').slice(-3).join('-');
-  const formattedDate = format(new Date(dateStr), 'PPP');
-
-  const slotsWithStatus = defined
-    .sort((a: any, b: any) => a.startTime.localeCompare(b.startTime))
-    .map((slot: any) => {
-      const booking = booked.find((b: any) => b.amenitySlotId === slot.id);
-      return { ...slot, booking };
-    });
-
-  return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <p className="text-lg font-semibold">{formattedDate}</p>
-          <p className="text-sm text-muted-foreground">
-            {defined.length} slot{defined.length !== 1 ? 's' : ''} defined •{' '}
-            {booked.length} booking{booked.length !== 1 ? 's' : ''}
-          </p>
+      <div className="flex flex-col h-full">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <p className="text-lg font-semibold">{formattedDate}</p>
+            <p className="text-sm text-muted-foreground">
+              {fixed.length} fixed slot{fixed.length !== 1 ? 's' : ''} •{' '}
+              {booked.length} booking{booked.length !== 1 ? 's' : ''}
+            </p>
+          </div>
         </div>
-        <Button onClick={openAddSlot} size="sm">
-          <Plus className="h-4 w-4 mr-2" />
-          Add Slot
-        </Button>
-      </div>
 
-      {loading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-12 w-full" />
-          ))}
-        </div>
-      ) : (
-        <div className="flex-1 overflow-hidden border rounded-lg bg-gray-50">
-          <Tabs defaultValue="slots" className="h-full flex flex-col">
-            <TabsList className="grid w-full grid-cols-2 rounded-t-lg">
-              <TabsTrigger value="slots">
-                Available Slots ({defined.length})
-              </TabsTrigger>
-              <TabsTrigger value="bookings">
-                Bookings ({booked.length})
-              </TabsTrigger>
-            </TabsList>
+        {isLoading ? (
+          <div className="space-y-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full" />
+            ))}
+          </div>
+        ) : (
+          <div className="flex-1 overflow-hidden border rounded-lg bg-gray-50">
+            <Tabs defaultValue="slots" className="h-full flex flex-col">
+              <TabsList className="grid w-full grid-cols-2 rounded-t-lg">
+                <TabsTrigger value="slots">
+                  Fixed Slots ({fixed.length})
+                </TabsTrigger>
+                <TabsTrigger value="bookings">
+                  Bookings ({booked.length})
+                </TabsTrigger>
+              </TabsList>
 
-            <TabsContent value="slots" className="flex-1 overflow-hidden mt-0">
-              <div className="h-full overflow-y-auto">
-                {slotsWithStatus.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
-                    <CalendarIcon className="h-12 w-12 mb-4 opacity-50" />
-                    <p>No time slots defined for this date</p>
-                  </div>
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Time Slot</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {slotsWithStatus.map((slot) => {
-                        const isBooked = !!slot.booking;
-                        return (
-                          <TableRow
-                            key={slot.id}
-                            className={isBooked ? 'bg-red-50/50' : ''}
-                          >
+              <TabsContent value="slots" className="flex-1 overflow-hidden mt-0">
+                <div className="h-full overflow-y-auto p-4">
+                  {fixed.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
+                      <Clock className="h-12 w-12 mb-4 opacity-50" />
+                      <p>No fixed time slots defined</p>
+                    </div>
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Time Slot</TableHead>
+                          <TableHead>Day</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {fixed.map((slot: any) => (
+                          <TableRow key={slot.id}>
                             <TableCell className="font-medium">
                               {slot.startTime} – {slot.endTime}
                             </TableCell>
                             <TableCell>
-                              <Badge variant={isBooked ? 'destructive' : 'secondary'}>
-                                {isBooked ? 'Booked' : 'Available'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {!isBooked && (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => openEditSlot(slot)}
-                                  >
-                                    <Edit className="h-4 w-4" />
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="text-red-600"
-                                    onClick={() => handleRemoveSlot(slot.id)}
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </>
-                              )}
+                              {slot.dayOfWeek !== undefined ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][slot.dayOfWeek] : '—'}
                             </TableCell>
                           </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                )}
-              </div>
-            </TabsContent>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </div>
+              </TabsContent>
 
-            <TabsContent value="bookings" className="flex-1 overflow-hidden mt-0">
-              <div className="h-full overflow-y-auto">
-                {booked.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
-                    <Users className="h-12 w-12 mb-4 opacity-50" />
-                    <p>No bookings for this date</p>
-                  </div>
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Time Slot</TableHead>
-                        <TableHead>Booked By</TableHead>
-                        <TableHead>Contact</TableHead>
-                        <TableHead>Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {booked.map((booking: any) => {
-                        const slot = defined.find((s: any) => s.id === booking.amenitySlotId);
-                        const userName =
-                          currentLang === 'ar'
-                            ? `${booking.user.firstName?.ar || ''} ${booking.user.lastName?.ar || ''}`.trim() ||
-                              booking.user.email
-                            : `${booking.user.firstName?.en || ''} ${booking.user.lastName?.en || ''}`.trim() ||
-                              booking.user.email;
-
-                        return (
+              <TabsContent value="bookings" className="flex-1 overflow-hidden mt-0">
+                <div className="h-full overflow-y-auto p-4">
+                  {booked.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
+                      <Users className="h-12 w-12 mb-4 opacity-50" />
+                      <p>No bookings for this date</p>
+                    </div>
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Time Slot</TableHead>
+                          <TableHead>Booked By</TableHead>
+                          <TableHead>Contact</TableHead>
+                          <TableHead>Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {booked.map((booking: any) => (
                           <TableRow key={booking.id}>
                             <TableCell className="font-medium">
-                              {slot ? `${slot.startTime} – ${slot.endTime}` : '—'}
+                              {booking.startTime} – {booking.endTime}
                             </TableCell>
-                            <TableCell>{userName}</TableCell>
+                            <TableCell>
+                              {currentLang === 'ar'
+                                ? `${booking.user?.firstName?.ar || ''} ${booking.user?.lastName?.ar || ''}`.trim() || booking.user?.email
+                                : `${booking.user?.firstName?.en || ''} ${booking.user?.lastName?.en || ''}`.trim() || booking.user?.email}
+                            </TableCell>
                             <TableCell className="text-muted-foreground">
-                              {booking.user.phoneNumber || booking.user.email}
+                              {booking.user?.phoneNumber || booking.user?.email}
                             </TableCell>
                             <TableCell>
                               <Badge variant="secondary">{booking.status}</Badge>
                             </TableCell>
                           </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                )}
-              </div>
-            </TabsContent>
-          </Tabs>
-        </div>
-      )}
-    </div>
-  );
-};
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-8 p-6">
+      {/* Stats cards – unchanged */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
@@ -728,6 +565,7 @@ export default function AmenitiesManagement() {
         </Card>
       </div>
 
+      {/* Main table – mostly unchanged */}
       <Card className="p-4">
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -827,7 +665,7 @@ export default function AmenitiesManagement() {
                           onClick={() => openSlotsDrawer(amenity)}
                         >
                           <CalendarIcon className="h-4 w-4 mr-2" />
-                          Manage Slots
+                          View Slots
                         </Button>
                       </TableCell>
                       <TableCell className="text-right space-x-1">
@@ -906,60 +744,49 @@ export default function AmenitiesManagement() {
         </div>
       </Card>
 
+      {/* Slots Drawer – now read-only */}
       <Drawer open={slotsDrawerOpen} onOpenChange={setSlotsDrawerOpen}>
-  <DrawerContent className="max-h-[95vh] flex flex-col">
-    <DrawerHeader className="border-b bg-muted/40">
-      <div className="flex items-center gap-4">
-        {/* {selectedAmenityForSlots?.media?.url && (
-          <img
-            src={selectedAmenityForSlots.media.url}
-            alt={getDisplayName(selectedAmenityForSlots)}
-            className="h-16 w-16 rounded-lg object-cover border"
-          />
-        )} */}
-        <div>
-          <DrawerTitle className="text-2xl font-semibold">
-            Manage Slots — {selectedAmenityForSlots && getDisplayName(selectedAmenityForSlots)}
-          </DrawerTitle>
-          <DrawerDescription className="text-sm mt-1">
-            Configure availability and view bookings for this amenity
-          </DrawerDescription>
-        </div>
-      </div>
-    </DrawerHeader>
+        <DrawerContent className="max-h-[95vh] flex flex-col">
+          <DrawerHeader className="border-b bg-muted/40">
+            <div className="flex items-center gap-4">
+              <div>
+                <DrawerTitle className="text-2xl font-semibold">
+                  View Slots — {selectedAmenityForSlots && getDisplayName(selectedAmenityForSlots)}
+                </DrawerTitle>
+                <DrawerDescription className="text-sm mt-1">
+                  Fixed availability and current bookings
+                </DrawerDescription>
+              </div>
+            </div>
+          </DrawerHeader>
 
-    <div className="flex-1 overflow-hidden">
-      <div className="grid grid-cols-1 lg:grid-cols-3 h-full">
-        <div className="lg:border-r bg-background px-6 py-6 overflow-y-auto">
-          <div className="sticky top-0 bg-background z-10 pb-4">
-            <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
-              <CalendarIcon className="h-5 w-5" />
-              Select Date
-            </h3>
+          <div className="flex-1 overflow-hidden">
+            <div className="grid grid-cols-1 lg:grid-cols-3 h-full">
+              <div className="lg:border-r bg-background px-6 py-6 overflow-y-auto">
+                <div className="sticky top-0 bg-background z-10 pb-4">
+                  <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
+                    <CalendarIcon className="h-5 w-5" />
+                    Select Date
+                  </h3>
+                </div>
+                <Calendar
+                  mode="single"
+                  selected={selectedDateFor ? new Date(selectedDateFor) : undefined}
+                  onSelect={handleDateSelect}
+                  disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                  className="rounded-lg border shadow-sm"
+                />
+              </div>
+
+              <div className="lg:col-span-2 overflow-y-auto px-6 py-6">
+                <SlotsContent />
+              </div>
+            </div>
           </div>
-          <Calendar
-            mode="single"
-            selected={
-              selectedDateFor
-                ? new Date(selectedDateFor.split('-').slice(-3).join('-'))
-                : undefined
-            }
-            onSelect={handleDateSelect}
-            disabled={(date) =>
-              date < new Date(new Date().setHours(0, 0, 0, 0))
-            }
-            className="rounded-lg border shadow-sm"
-          />
-        </div>
+        </DrawerContent>
+      </Drawer>
 
-        <div className="lg:col-span-2 overflow-y-auto px-6 py-6">
-          <SlotsContent />
-        </div>
-      </div>
-    </div>
-  </DrawerContent>
-</Drawer>
-
+      {/* Amenity Add/Edit Dialog – unchanged */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -1058,7 +885,6 @@ export default function AmenitiesManagement() {
               <Label>Amenity Image *</Label>
               <div className="border-2 border-dashed rounded-lg p-6 text-center">
                 <input
-                  ref={fileInputRef}
                   type="file"
                   accept="image/*"
                   onChange={handleFileChange}
@@ -1104,42 +930,7 @@ export default function AmenitiesManagement() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={slotDialogOpen} onOpenChange={setSlotDialogOpen}>
-        <DialogContent className='max-w-[60vh]'>
-          <DialogHeader>
-            <DialogTitle>{slotMode === 'add' ? 'Add New Slot' : 'Edit Slot'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Start Time</Label>
-                <Input
-                  type="time"
-                  value={slotStartTime}
-                  onChange={(e) => setSlotStartTime(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>End Time</Label>
-                <Input
-                  type="time"
-                  value={slotEndTime}
-                  onChange={(e) => setSlotEndTime(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSlotDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveSlot}>
-              {slotMode === 'add' ? 'Add' : 'Update'} Slot
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
+      {/* Image Preview Dialog – unchanged */}
       <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
         <DialogContent className="max-w-4xl p-0 bg-transparent border-0 shadow-none">
           <div className="relative">
@@ -1162,6 +953,7 @@ export default function AmenitiesManagement() {
         </DialogContent>
       </Dialog>
 
+      {/* Delete Confirmation – unchanged */}
       <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

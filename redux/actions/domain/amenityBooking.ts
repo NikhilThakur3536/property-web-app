@@ -1,7 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import api from '@/lib/axiosInstance';
 
-
 export interface AmenitySlot {
   id: string;
   status: string;
@@ -40,12 +39,14 @@ export interface BookedAmenitySlotsResponse {
   rows: BookedAmenityBooking[];
 }
 
-export interface AmenitySlotListItem extends AmenitySlot {
+export interface FixedSlotsResponse {
+  count: number;
+  rows: AmenitySlot[];
 }
 
-export interface AmenitySlotListResponse {
-  count?: number;
-  rows: AmenitySlotListItem[];
+export interface AvailableSlotsResponse {
+  date: string;
+  slots: AmenitySlot[];
 }
 
 export interface ApiResponse<T> {
@@ -53,6 +54,85 @@ export interface ApiResponse<T> {
   data?: T;
   message?: string;
 }
+
+export const getAmenityFixedSlots = createAsyncThunk<
+  FixedSlotsResponse,
+  {
+    amenityId: string;
+    limit?: number;
+    offset?: number;
+  },
+  { rejectValue: string }
+>('amenity/fixedSlots', async ({ amenityId, limit = 20, offset = 0 }, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<FixedSlotsResponse>>(
+      '/amenity/fixedSlots',
+      { amenityId, limit, offset }
+    );
+
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to fetch fixed slots');
+    }
+
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
+  }
+});
+
+export const getBookedAmenitySlots = createAsyncThunk<
+  BookedAmenitySlotsResponse,
+  {
+    amenityId: string;
+    date: string;
+  },
+  { rejectValue: string }
+>('amenity/bookedSlots', async ({ amenityId, date }, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<BookedAmenitySlotsResponse>>(
+      '/amenity/slot/booked',
+      { amenityId, date }
+    );
+
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to fetch booked slots');
+    }
+
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
+  }
+});
+
+export const getAvailableAmenitySlots = createAsyncThunk<
+  AvailableSlotsResponse | AmenitySlot[],
+  {
+    amenityId: string;
+    date: string;
+  },
+  { rejectValue: string }
+>('amenity/availableSlots', async ({ amenityId, date }, { rejectWithValue }) => {
+  try {
+    const response = await api.post<ApiResponse<AvailableSlotsResponse | AmenitySlot[]>>(
+      '/amenity/slot/available',
+      { amenityId, date }
+    );
+
+    if (!response.data.success || !response.data.data) {
+      return rejectWithValue(response.data.message || 'Failed to fetch available slots');
+    }
+
+    return response.data.data;
+  } catch (error: any) {
+    return rejectWithValue(
+      error.response?.data?.message || error.message || 'Network error'
+    );
+  }
+});
 
 export const addAmenitySlot = createAsyncThunk<
   AmenitySlot,
@@ -83,15 +163,17 @@ export const addAmenitySlot = createAsyncThunk<
 });
 
 export const listAmenitySlots = createAsyncThunk<
-  AmenitySlotListResponse,
+  FixedSlotsResponse,
   {
     amenityId: string;
-    date: string;
+    date?: string;
+    limit?: number;
+    offset?: number;
   },
   { rejectValue: string }
 >('amenitySlot/list', async (params, { rejectWithValue }) => {
   try {
-    const response = await api.post<ApiResponse<AmenitySlotListResponse>>(
+    const response = await api.post<ApiResponse<FixedSlotsResponse>>(
       '/amenity/slot/list',
       params
     );
@@ -131,58 +213,6 @@ export const removeAmenitySlot = createAsyncThunk<
   }
 });
 
-export const getBookedAmenitySlots = createAsyncThunk<
-  BookedAmenitySlotsResponse,
-  {
-    amenityId: string;
-    date: string; 
-    userId?: string;
-  },
-  { rejectValue: string }
->('amenitySlot/booked', async (params, { rejectWithValue }) => {
-  try {
-    const response = await api.post<ApiResponse<BookedAmenitySlotsResponse>>(
-      '/amenity/slot/booked',
-      params
-    );
-
-    if (!response.data.success || !response.data.data) {
-      return rejectWithValue(response.data.message || 'Failed to fetch booked slots');
-    }
-
-    return response.data.data;
-  } catch (error: any) {
-    return rejectWithValue(
-      error.response?.data?.message || error.message || 'Network error'
-    );
-  }
-});
-
-export const getAvailableAmenitySlots = createAsyncThunk<
-  AmenitySlot[], 
-  {
-    amenityId: string;
-    date: string; 
-  },
-  { rejectValue: string }
->('amenitySlot/available', async (params, { rejectWithValue }) => {
-  try {
-    const response = await api.post<ApiResponse<AmenitySlot[]>>(
-      '/amenity/slot/available',
-      params
-    );
-
-    if (!response.data.success || !response.data.data) {
-      return rejectWithValue(response.data.message || 'Failed to fetch available slots');
-    }
-
-    return response.data.data;
-  } catch (error: any) {
-    return rejectWithValue(
-      error.response?.data?.message || error.message || 'Network error'
-    );
-  }
-});
 export const editAmenitySlot = createAsyncThunk<
   AmenitySlot,
   {

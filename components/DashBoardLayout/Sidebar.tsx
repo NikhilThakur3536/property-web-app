@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { usePathname } from "next/navigation"
-import { BadgeDollarSign,LogOut, Building, ChevronDown, Megaphone, User, Wallet } from "lucide-react"
+import { BadgeDollarSign,LogOut, Building, ChevronDown, Megaphone, User, Wallet, Files } from "lucide-react"
 import Image from "next/image"
 import {
   Sidebar,
@@ -58,6 +58,11 @@ const menuStructure = [
     title: "Advertisement",
     icon: Megaphone,
     url: "/advertisements",
+  },
+  {
+    title: "Document",
+    icon: Files,
+    url: "/document",
   },
   {
     title: "Building Mappings",

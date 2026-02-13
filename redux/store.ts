@@ -40,6 +40,8 @@ import serviceProviderDepartmentReducer from './slices/domain/serviceProviderDep
 import paymentInvoiceReducer from './slices/domain/invoiceSlice'
 import paymentSummaryReducer from './slices/domain/paymetnSummarySlice'
 import tenantPaymentReportReducer from './slices/domain/payemntReportDownload'
+import domainDocumentReducer from './slices/documentsSlice'
+import amenitySlotReducer from './slices/domain/amenityBookingSlice'
 
 export const store = configureStore({
     reducer:{
@@ -83,6 +85,8 @@ export const store = configureStore({
         paymentInvoice:paymentInvoiceReducer,
         paymentSummary:paymentSummaryReducer,
         tenantPaymentReport:tenantPaymentReportReducer,
+        domainDocument:domainDocumentReducer,
+        amenitySlot:amenitySlotReducer
     }
 })
 

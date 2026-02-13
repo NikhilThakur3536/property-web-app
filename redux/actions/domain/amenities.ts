@@ -1,7 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import api from '@/lib/axiosInstance';
 
-
 export interface Name {
   en?: string;
   ar?:string;
@@ -68,7 +67,6 @@ export interface AmenityListResponse {
   rows: Amenity[];
 }
 
-// Reuse Amenity as response type
 export type AmenityResponse = Amenity;
 
 export interface ApiResponse<T> {
@@ -99,11 +97,10 @@ export const listAmenities = createAsyncThunk<
   }
 });
 
-// Add Amenity
 export const addAmenity = createAsyncThunk<
   Amenity,
   {
-    propertyId: string;
+    buildingId: string;           
     name: Name;
     capacity: number;
     price: number;
@@ -114,7 +111,7 @@ export const addAmenity = createAsyncThunk<
 >('amenity/add', async (data, { rejectWithValue }) => {
   try {
     const response = await api.post<ApiResponse<Amenity>>(
-      '/amenity/add',
+      'amenity/add', 
       data
     );
 
@@ -128,7 +125,6 @@ export const addAmenity = createAsyncThunk<
   }
 });
 
-// Edit Amenity
 export const editAmenity = createAsyncThunk<
   Amenity,
   {
@@ -158,7 +154,6 @@ export const editAmenity = createAsyncThunk<
   }
 });
 
-// Remove Amenity
 export const removeAmenity = createAsyncThunk<
   string,
   { amenityId: string },
