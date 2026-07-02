@@ -33,6 +33,19 @@ export interface Property{
         updatedAt: string,
 }
 
+interface Car {
+  carType: string;
+  carColor: string;
+  carPlateNumber: string;
+}
+
+interface Pet {
+  petType: string;
+  microChipNumber: string;
+  petMediaId: string | null;
+  vaccineMediaId: string | null;
+}
+
 export interface MoveInAttributes {
   id: string;
   userId: string;
@@ -45,7 +58,9 @@ export interface MoveInAttributes {
         en:string,
         ar:string,
     }
-  }
+  };
+  cars:Car[];
+  pets:Pet[];
   propertyId: string;
   moveInDate: Date | string;
   noOfAdults: number;
