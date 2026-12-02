@@ -1,0 +1,537 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { CheckCircle, FileText, Plus, RotateCcw, Trash2, XCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  openPaymentReceipt,
+  recordRentPayment,
+  refundRentPayment,
+  verifyRentPayment,
+  type ChargeType,
+  type InvoiceLine,
+  type PaymentMethod,
+  type RentAgreement,
+  type RentCharge,
+  type RentInvoice,
+  type RentPayment,
+} from '@/redux/actions/domain/rent';
+import {
+  ActionDialog,
+  Field,
+  NativeSelect,
+  StatusBadge,
+  TableSkeleton,
+  fmtDate,
+  humanize,
+  invoiceBalance,
+  money,
+  personName,
+  tr,
+  unitName,
+  useLang,
+  useRun,
+} from './shared';
+
+export const AGREEMENT_STATUSES = ['DRAFT', 'ACTIVE', 'ON_HOLD', 'TERMINATED'] as const;
+export const INVOICE_STATUSES = ['UPCOMING', 'DUE', 'OVERDUE', 'PARTIALLY_PAID', 'PAID', 'CANCELLED', 'WAIVED'] as const;
+export const INVOICE_TYPES = ['RECURRING', 'ONE_OFF', 'PRORATED', 'FINAL', 'DAMAGE'] as const;
+export const PAYMENT_STATUSES = ['PENDING', 'PENDING_VERIFICATION', 'COMPLETED', 'FAILED', 'REJECTED', 'REFUNDED'] as const;
+export const OFFLINE_METHODS = ['CASH', 'CHEQUE', 'BANK_TRANSFER', 'OTHER'] as const;
+export const CHARGE_TYPES = ['BASE_RENT', 'PARKING', 'AMENITY', 'SERVICE_CHARGE', 'UTILITY', 'TAX', 'OTHER'] as const;
+export const BILLING_CYCLES = ['MONTHLY', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL'] as const;
+export const OPEN_INVOICE = ['UPCOMING', 'DUE', 'OVERDUE', 'PARTIALLY_PAID'];
+
+/* ---------------- Charges editor ---------------- */
+
+export function emptyCharge(chargeType: ChargeType = 'OTHER'): RentCharge {
+  return { chargeType, name: { en: chargeType === 'BASE_RENT' ? 'Base rent' : '', ar: '' }, calcType: 'FIXED', amount: 0 };
+}
+
+export function ChargesEditor({
+  charges,
+  onChange,
+  showEffectiveFrom,
+}: {
+  charges: RentCharge[];
+  onChange: (c: RentCharge[]) => void;
+  showEffectiveFrom?: boolean;
+}) {
+  const up = (i: number, patch: Partial<RentCharge>) => onChange(charges.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  return (
+    <div className="space-y-3">
+      {charges.map((c, i) => {
+        const pct = c.calcType === 'PERCENT';
+        const locked = !!c.id;
+        return (
+          <div
+            key={c.id ?? `n${i}`}
+            className={`grid grid-cols-2 md:grid-cols-12 gap-2 items-end rounded-lg border p-3 ${c.remove ? 'bg-red-50 opacity-60' : ''}`}
+          >
+            <Field label="Type" className="md:col-span-2">
+              <NativeSelect value={c.chargeType} options={CHARGE_TYPES} disabled={locked} onChange={(v) => up(i, { chargeType: v as ChargeType })} />
+            </Field>
+            <Field label="Name (EN)" className="md:col-span-3">
+              <Input value={c.name?.en ?? ''} disabled={locked} onChange={(e) => up(i, { name: { ...c.name, en: e.target.value } })} />
+            </Field>
+            <Field label="Name (AR)" className="md:col-span-2">
+              <Input dir="rtl" value={c.name?.ar ?? ''} disabled={locked} onChange={(e) => up(i, { name: { ...c.name, ar: e.target.value } })} />
+            </Field>
+            <Field label="Calc" className="md:col-span-1">
+              <NativeSelect
+                value={c.calcType ?? 'FIXED'}
+                options={['FIXED', 'PERCENT']}
+                disabled={locked}
+                onChange={(v) => up(i, v === 'PERCENT' ? { calcType: 'PERCENT', percentBase: c.percentBase ?? 'TAXABLE_SUBTOTAL' } : { calcType: 'FIXED' })}
+              />
+            </Field>
+            <Field label={pct ? 'Percent %' : 'Amount'} className="md:col-span-2">
+              <Input
+                type="number"
+                min={0}
+                step="0.01"
+                disabled={locked}
+                value={(pct ? c.percent : c.amount) ?? ''}
+                onChange={(e) => up(i, pct ? { percent: Number(e.target.value) } : { amount: Number(e.target.value) })}
+              />
+            </Field>
+            <div className="md:col-span-2 flex items-center justify-between gap-2 h-9">
+              {pct ? (
+                <NativeSelect
+                  value={c.percentBase ?? 'TAXABLE_SUBTOTAL'}
+                  options={['TAXABLE_SUBTOTAL', 'SUBTOTAL', 'BASE_RENT']}
+                  disabled={locked}
+                  onChange={(v) => up(i, { percentBase: v as RentCharge['percentBase'] })}
+                />
+              ) : (
+                <label className="flex items-center gap-1.5 text-xs">
+                  <input type="checkbox" checked={!!c.isTaxable} disabled={locked} onChange={(e) => up(i, { isTaxable: e.target.checked })} />
+                  Taxable
+                </label>
+              )}
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                title={locked ? (c.remove ? 'Keep' : 'Remove') : 'Delete'}
+                onClick={() => (locked ? up(i, { remove: !c.remove }) : onChange(charges.filter((_, j) => j !== i)))}
+              >
+                <Trash2 className="h-4 w-4 text-red-600" />
+              </Button>
+            </div>
+            {showEffectiveFrom && !locked && (
+              <Field label="Effective from (optional)" className="col-span-2 md:col-span-4">
+                <Input type="date" value={c.effectiveFrom ?? ''} onChange={(e) => up(i, { effectiveFrom: e.target.value || null })} />
+              </Field>
+            )}
+          </div>
+        );
+      })}
+      <Button type="button" variant="outline" size="sm" onClick={() => onChange([...charges, emptyCharge()])}>
+        <Plus className="h-4 w-4 mr-1" /> Add charge
+      </Button>
+    </div>
+  );
+}
+
+export function chargesForApi(charges: RentCharge[], onlyChanges = false): RentCharge[] {
+  return charges
+    .filter((c) => (onlyChanges ? !c.id || c.remove : true))
+    .map((c) => {
+      if (c.id && c.remove) return { id: c.id, remove: true } as RentCharge;
+      const out: RentCharge = { chargeType: c.chargeType, name: { en: c.name.en, ar: c.name.ar || c.name.en }, calcType: c.calcType ?? 'FIXED' };
+      if (out.calcType === 'PERCENT') {
+        out.percent = Number(c.percent ?? 0);
+        out.percentBase = c.percentBase ?? 'TAXABLE_SUBTOTAL';
+      } else {
+        out.amount = Number(c.amount ?? 0);
+        if (c.isTaxable) out.isTaxable = true;
+      }
+      if (c.effectiveFrom) out.effectiveFrom = c.effectiveFrom;
+      return out;
+    });
+}
+
+/* ---------------- Tables ---------------- */
+
+export function AgreementsTable({ rows, loading }: { rows: RentAgreement[]; loading?: boolean }) {
+  const lang = useLang();
+  return (
+    <div className="rounded-md border overflow-x-auto">
+      <Table>
+        <TableHeader className="bg-gray-100">
+          <TableRow>
+            <TableHead>Agreement</TableHead>
+            <TableHead>Unit</TableHead>
+            <TableHead>Tenant</TableHead>
+            <TableHead>Period</TableHead>
+            <TableHead>Billing</TableHead>
+            <TableHead>Status</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {loading ? (
+            <TableSkeleton cols={6} />
+          ) : rows.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                No agreements found
+              </TableCell>
+            </TableRow>
+          ) : (
+            rows.map((a) => (
+              <TableRow key={a.id}>
+                <TableCell>
+                  <Link href={`/rent/agreements/${a.id}`} className="font-medium text-emerald-700 hover:underline">
+                    {a.agreementNumber || a.id.slice(0, 8)}
+                  </Link>
+                </TableCell>
+                <TableCell>{unitName(a.property, lang, a.propertyId)}</TableCell>
+                <TableCell>{personName(a.tenant, lang)}</TableCell>
+                <TableCell>
+                  {fmtDate(a.startDate)} – {a.endDate ? fmtDate(a.endDate) : 'open'}
+                </TableCell>
+                <TableCell>
+                  {humanize(a.billingCycle)} · day {a.dueDay ?? '—'}
+                </TableCell>
+                <TableCell>
+                  <StatusBadge status={a.status} />
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+export function InvoicesTable({
+  rows,
+  loading,
+  selected,
+  onSelect,
+}: {
+  rows: RentInvoice[];
+  loading?: boolean;
+  selected?: string[];
+  onSelect?: (ids: string[]) => void;
+}) {
+  const lang = useLang();
+  const selectable = !!onSelect;
+  const all = selectable && rows.length > 0 && rows.every((r) => selected?.includes(r.id));
+  return (
+    <div className="rounded-md border overflow-x-auto">
+      <Table>
+        <TableHeader className="bg-gray-100">
+          <TableRow>
+            {selectable && (
+              <TableHead className="w-8">
+                <input type="checkbox" checked={!!all} onChange={(e) => onSelect!(e.target.checked ? rows.map((r) => r.id) : [])} />
+              </TableHead>
+            )}
+            <TableHead>Invoice</TableHead>
+            <TableHead>Unit</TableHead>
+            <TableHead>Tenant</TableHead>
+            <TableHead>Period</TableHead>
+            <TableHead>Due</TableHead>
+            <TableHead className="text-right">Total</TableHead>
+            <TableHead className="text-right">Balance</TableHead>
+            <TableHead>Status</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {loading ? (
+            <TableSkeleton cols={selectable ? 9 : 8} />
+          ) : rows.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                No invoices found
+              </TableCell>
+            </TableRow>
+          ) : (
+            rows.map((inv) => {
+              const cur = inv.currencyCode || 'AED';
+              return (
+                <TableRow key={inv.id}>
+                  {selectable && (
+                    <TableCell>
+                      <input
+                        type="checkbox"
+                        checked={!!selected?.includes(inv.id)}
+                        onChange={(e) =>
+                          onSelect!(e.target.checked ? [...(selected ?? []), inv.id] : (selected ?? []).filter((x) => x !== inv.id))
+                        }
+                      />
+                    </TableCell>
+                  )}
+                  <TableCell>
+                    <Link href={`/rent/invoices/${inv.id}`} className="font-medium text-emerald-700 hover:underline">
+                      {inv.invoiceNumber || inv.id.slice(0, 8)}
+                    </Link>
+                    {inv.invoiceType && inv.invoiceType !== 'RECURRING' && (
+                      <span className="ml-2 text-xs text-muted-foreground">{humanize(inv.invoiceType)}</span>
+                    )}
+                  </TableCell>
+                  <TableCell>{unitName(inv.property ?? inv.agreement?.property, lang, inv.agreement?.propertyId)}</TableCell>
+                  <TableCell>{personName(inv.tenant ?? inv.agreement?.tenant, lang)}</TableCell>
+                  <TableCell>{inv.periodStart ? `${fmtDate(inv.periodStart)} – ${fmtDate(inv.periodEnd)}` : '—'}</TableCell>
+                  <TableCell>{fmtDate(inv.dueDate)}</TableCell>
+                  <TableCell className="text-right">{money(inv.totalAmount, cur)}</TableCell>
+                  <TableCell className="text-right font-semibold">{money(invoiceBalance(inv), cur)}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={inv.status} />
+                  </TableCell>
+                </TableRow>
+              );
+            })
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+export function PaymentsTable({ rows, loading, onChanged }: { rows: RentPayment[]; loading?: boolean; onChanged?: () => void }) {
+  const run = useRun();
+  const [dialog, setDialog] = useState<{ kind: 'reject' | 'refund'; p: RentPayment } | null>(null);
+  return (
+    <>
+      <div className="rounded-md border overflow-x-auto">
+        <Table>
+          <TableHeader className="bg-gray-100">
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Invoice</TableHead>
+              <TableHead>Method</TableHead>
+              <TableHead>Reference</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableSkeleton cols={7} />
+            ) : rows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
+                  No payments found
+                </TableCell>
+              </TableRow>
+            ) : (
+              rows.map((p) => {
+                const status = p.paymentStatus ?? p.status;
+                const invId = p.rentInvoiceId ?? p.rentInvoice?.id ?? p.allocations?.[0]?.rentInvoiceId;
+                return (
+                  <TableRow key={p.id}>
+                    <TableCell>{fmtDate(p.paymentDate ?? p.createdAt)}</TableCell>
+                    <TableCell>
+                      {invId ? (
+                        <Link href={`/rent/invoices/${invId}`} className="text-emerald-700 hover:underline">
+                          {p.rentInvoice?.invoiceNumber || String(invId).slice(0, 8)}
+                        </Link>
+                      ) : (
+                        '—'
+                      )}
+                    </TableCell>
+                    <TableCell>{humanize(p.paymentMethod)}</TableCell>
+                    <TableCell>{p.transactionReference || '—'}</TableCell>
+                    <TableCell className="text-right font-semibold">{money(p.amount, p.currencyCode || 'AED')}</TableCell>
+                    <TableCell>
+                      <StatusBadge status={status} />
+                    </TableCell>
+                    <TableCell className="text-right space-x-1 whitespace-nowrap">
+                      {p.proofMedia?.url && (
+                        <a href={p.proofMedia.url} target="_blank" rel="noreferrer" className="text-xs text-emerald-700 underline mr-2">
+                          Proof
+                        </a>
+                      )}
+                      {status === 'PENDING_VERIFICATION' && (
+                        <>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            title="Approve"
+                            className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
+                            onClick={async () => {
+                              const r = await run(verifyRentPayment({ paymentId: p.id, approve: true }), 'Payment approved');
+                              if (r.ok) onChanged?.();
+                            }}
+                          >
+                            <CheckCircle className="h-4 w-4 text-white" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            title="Reject"
+                            className="bg-red-600/70 hover:bg-red-700 rounded-xl"
+                            onClick={() => setDialog({ kind: 'reject', p })}
+                          >
+                            <XCircle className="h-4 w-4 text-white" />
+                          </Button>
+                        </>
+                      )}
+                      {status === 'COMPLETED' && (
+                        <>
+                          <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'refund', p })}>
+                            <RotateCcw className="h-4 w-4 mr-1" /> Refund
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => openPaymentReceipt(p.id).catch((e) => toast.error(e.message))}
+                          >
+                            <FileText className="h-4 w-4 mr-1" /> Receipt
+                          </Button>
+                        </>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      <ActionDialog
+        open={!!dialog}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title={dialog?.kind === 'reject' ? 'Reject payment proof' : 'Mark payment refunded'}
+        description={
+          dialog?.kind === 'reject'
+            ? 'The tenant is notified and the invoice stays unpaid.'
+            : 'Flags the payment REFUNDED and restores the invoice balance. Issue the card refund itself in the Stripe dashboard.'
+        }
+        destructive
+        reasonLabel="Reason"
+        reasonRequired={dialog?.kind === 'refund'}
+        confirmLabel={dialog?.kind === 'reject' ? 'Reject' : 'Mark refunded'}
+        onConfirm={async (reason) => {
+          if (!dialog) return;
+          const r =
+            dialog.kind === 'reject'
+              ? await run(verifyRentPayment({ paymentId: dialog.p.id, approve: false, reason }), 'Payment rejected')
+              : await run(refundRentPayment({ paymentId: dialog.p.id, reason }), 'Payment marked refunded');
+          if (!r.ok) return false;
+          onChanged?.();
+        }}
+      />
+    </>
+  );
+}
+
+/* ---------------- Record payment ---------------- */
+
+export function RecordPaymentDialog({
+  open,
+  onOpenChange,
+  rentInvoiceId,
+  defaultAmount,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  rentInvoiceId: string;
+  defaultAmount?: number;
+  onDone?: () => void;
+}) {
+  const run = useRun();
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState<PaymentMethod>('BANK_TRANSFER');
+  const [reference, setReference] = useState('');
+  const [date, setDate] = useState('');
+  const [proof, setProof] = useState('');
+  useEffect(() => {
+    if (open) {
+      setAmount(defaultAmount ? String(defaultAmount) : '');
+      setDate(new Date().toISOString().slice(0, 16));
+      setReference('');
+      setProof('');
+    }
+  }, [open, defaultAmount]);
+
+  return (
+    <ActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Record offline payment"
+      description="Cash, cheque or bank transfer. Any excess goes to the next unpaid invoice."
+      confirmLabel="Record payment"
+      reasonLabel="Notes (optional)"
+      onConfirm={async (notes) => {
+        if (!(Number(amount) > 0)) {
+          toast.error('Enter an amount');
+          return false;
+        }
+        const r = await run(
+          recordRentPayment({
+            rentInvoiceId,
+            amount: Number(amount),
+            paymentMethod: method,
+            transactionReference: reference || undefined,
+            paymentDate: date ? new Date(date).toISOString() : undefined,
+            proofMediaId: proof || undefined,
+            notes: notes || undefined,
+          }),
+          'Payment recorded'
+        );
+        if (!r.ok) return false;
+        onDone?.();
+      }}
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Amount">
+          <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field label="Method">
+          <NativeSelect value={method} options={OFFLINE_METHODS} onChange={(v) => setMethod(v as PaymentMethod)} />
+        </Field>
+        <Field label="Reference">
+          <Input value={reference} placeholder="TRX-001" onChange={(e) => setReference(e.target.value)} />
+        </Field>
+        <Field label="Payment date">
+          <Input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field label="Proof media ID (optional)" className="col-span-2">
+          <Input value={proof} onChange={(e) => setProof(e.target.value)} />
+        </Field>
+      </div>
+    </ActionDialog>
+  );
+}
+
+/* ---------------- Invoice lines ---------------- */
+
+export function LineEditor({ lines, onChange }: { lines: InvoiceLine[]; onChange: (l: InvoiceLine[]) => void }) {
+  const up = (i: number, p: Partial<InvoiceLine>) => onChange(lines.map((l, j) => (j === i ? { ...l, ...p } : l)));
+  return (
+    <div className="space-y-2">
+      {lines.map((l, i) => (
+        <div key={i} className="grid grid-cols-12 gap-2 items-end">
+          <Field label="Type" className="col-span-3">
+            <NativeSelect value={l.chargeType ?? 'OTHER'} options={CHARGE_TYPES} onChange={(v) => up(i, { chargeType: v as any })} />
+          </Field>
+          <Field label="Description" className="col-span-5">
+            <Input value={l.name.en} onChange={(e) => up(i, { name: { ...l.name, en: e.target.value } })} />
+          </Field>
+          <Field label="Amount" className="col-span-3">
+            <Input type="number" min={0} step="0.01" value={l.amount || ''} onChange={(e) => up(i, { amount: Number(e.target.value) })} />
+          </Field>
+          <Button type="button" size="icon" variant="ghost" className="col-span-1" onClick={() => onChange(lines.filter((_, j) => j !== i))}>
+            <Trash2 className="h-4 w-4 text-red-600" />
+          </Button>
+        </div>
+      ))}
+      <Button type="button" size="sm" variant="outline" onClick={() => onChange([...lines, { name: { en: '' }, amount: 0, chargeType: 'OTHER' }])}>
+        <Plus className="h-4 w-4 mr-1" /> Add line
+      </Button>
+    </div>
+  );
+}
+
+export { tr };

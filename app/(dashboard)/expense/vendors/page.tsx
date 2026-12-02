@@ -1,0 +1,221 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { Pencil, Plus, Search } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { expenseApi, financeApi, lookups } from '@/lib/finance/api';
+import type { ExpenseCategory, ExpenseVendor } from '@/lib/finance/types';
+import { ActionDialog, DemoNotice, EmptyRow, Field, FinBadge, PageHeader, Panel, TableSkeleton, amt, newId, useQuery } from '@/components/finance/ui';
+import { FilterHead } from '@/components/finance/filters';
+
+export default function VendorsPage() {
+  const { data, setData, loading } = useQuery(() => expenseApi.listVendors());
+  const { data: categories } = useQuery(() => expenseApi.listCategories());
+  const { data: outstanding } = useQuery(() => financeApi.vendorOutstanding());
+  const [search, setSearch] = useState('');
+  const [statuses, setStatuses] = useState<string[]>([]);
+  const [editing, setEditing] = useState<ExpenseVendor | null | undefined>(undefined);
+
+  const rows = useMemo(() => (data ?? []).filter((v) => (!statuses.length || statuses.includes(v.status)) && `${v.name} ${v.contactPerson} ${v.email}`.toLowerCase().includes(search.toLowerCase())), [data, search, statuses]);
+
+  return (
+    <div className="space-y-6 p-6">
+      <PageHeader
+        title="Suppliers"
+        subtitle="Agencies and companies you pay: security, cleaning, maintenance, internet"
+        actions={
+          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setEditing(null)}>
+            <Plus className="h-4 w-4 mr-1" /> New supplier
+          </Button>
+        }
+      />
+      <DemoNotice />
+      <Panel>
+        <div className="space-y-4 pt-2">
+          <div className="relative sm:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input className="pl-9" placeholder="Search suppliers" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <Table>
+            <TableHeader className="bg-gray-100">
+              <TableRow>
+                <TableHead>Supplier</TableHead>
+                <TableHead>Contact</TableHead>
+                <TableHead>Categories</TableHead>
+                <TableHead>Terms</TableHead>
+                <TableHead>TRN</TableHead>
+                <TableHead className="text-right">Owed (AED)</TableHead>
+                <FilterHead label="Status" options={['ACTIVE', 'INACTIVE']} value={statuses} onChange={setStatuses} />
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableSkeleton cols={8} />
+              ) : rows.length === 0 ? (
+                <EmptyRow cols={8} />
+              ) : (
+                rows.map((v) => {
+                  const o = outstanding?.find((x) => x.vendorId === v.id);
+                  return (
+                    <TableRow key={v.id}>
+                      <TableCell className="font-medium">{v.name}</TableCell>
+                      <TableCell>
+                        {v.contactPerson}
+                        <div className="text-xs text-muted-foreground">
+                          {v.email} · {v.phone}
+                        </div>
+                      </TableCell>
+                      <TableCell>{v.categoryIds.map((c) => lookups.categoryName(c)).join(', ')}</TableCell>
+                      <TableCell>{v.paymentTermsDays} days</TableCell>
+                      <TableCell className="font-mono text-xs">{v.taxRegistrationNumber ?? '—'}</TableCell>
+                      <TableCell className={`text-right tabular-nums ${o?.overdue ? 'text-red-600' : ''}`}>{amt(o?.outstanding ?? 0)}</TableCell>
+                      <TableCell>
+                        <FinBadge status={v.status} />
+                      </TableCell>
+                      <TableCell>
+                        <Button size="icon" variant="ghost" onClick={() => setEditing(v)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </Panel>
+      <VendorDialog
+        open={editing !== undefined}
+        onOpenChange={(o) => !o && setEditing(undefined)}
+        initial={editing ?? null}
+        categories={categories ?? []}
+        onSaved={(v) => setData((d) => (d?.some((x) => x.id === v.id) ? d.map((x) => (x.id === v.id ? v : x)) : [v, ...(d ?? [])]))}
+      />
+    </div>
+  );
+}
+
+function VendorDialog({ open, onOpenChange, initial, categories, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; initial: ExpenseVendor | null; categories: ExpenseCategory[]; onSaved: (v: ExpenseVendor) => void }) {
+  const blank = { name: '', contactPerson: '', email: '', phone: '', address: '', taxRegistrationNumber: '', paymentTermsDays: '30', bankName: '', iban: '', accountName: '', swift: '', notes: '', active: true, categoryIds: [] as string[] };
+  const [f, setF] = useState(blank);
+  useEffect(() => {
+    if (!open) return;
+    setF(
+      initial
+        ? {
+            name: initial.name,
+            contactPerson: initial.contactPerson,
+            email: initial.email,
+            phone: initial.phone,
+            address: initial.address ?? '',
+            taxRegistrationNumber: initial.taxRegistrationNumber ?? '',
+            paymentTermsDays: String(initial.paymentTermsDays),
+            bankName: initial.bankDetails?.bankName ?? '',
+            iban: initial.bankDetails?.iban ?? '',
+            accountName: initial.bankDetails?.accountName ?? '',
+            swift: initial.bankDetails?.swift ?? '',
+            notes: initial.notes ?? '',
+            active: initial.status === 'ACTIVE',
+            categoryIds: initial.categoryIds,
+          }
+        : blank
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initial]);
+  const t = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+
+  return (
+    <ActionDialog
+      wide
+      open={open}
+      onOpenChange={onOpenChange}
+      title={initial ? `Edit ${initial.name}` : 'New supplier'}
+      confirmLabel="Save"
+      onConfirm={() => {
+        if (!f.name.trim()) {
+          toast.error('Name is required');
+          return false;
+        }
+        onSaved({
+          id: initial?.id ?? newId('v'),
+          name: f.name.trim(),
+          contactPerson: f.contactPerson,
+          email: f.email,
+          phone: f.phone,
+          address: f.address || undefined,
+          taxRegistrationNumber: f.taxRegistrationNumber || undefined,
+          paymentTermsDays: Number(f.paymentTermsDays || 30),
+          bankDetails: f.iban ? { bankName: f.bankName, iban: f.iban, accountName: f.accountName, swift: f.swift || undefined } : undefined,
+          categoryIds: f.categoryIds,
+          status: f.active ? 'ACTIVE' : 'INACTIVE',
+          notes: f.notes || undefined,
+        });
+        toast.success('Supplier saved');
+      }}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Name">
+          <Input value={f.name} onChange={t('name')} />
+        </Field>
+        <Field label="Contact person">
+          <Input value={f.contactPerson} onChange={t('contactPerson')} />
+        </Field>
+        <Field label="Email">
+          <Input type="email" value={f.email} onChange={t('email')} />
+        </Field>
+        <Field label="Phone">
+          <Input value={f.phone} onChange={t('phone')} />
+        </Field>
+        <Field label="Tax registration no. (TRN)">
+          <Input value={f.taxRegistrationNumber} onChange={t('taxRegistrationNumber')} />
+        </Field>
+        <Field label="Payment terms (days)">
+          <Input type="number" value={f.paymentTermsDays} onChange={t('paymentTermsDays')} />
+        </Field>
+        <Field label="Address" className="sm:col-span-2">
+          <Input value={f.address} onChange={t('address')} />
+        </Field>
+        <Field label="Bank name">
+          <Input value={f.bankName} onChange={t('bankName')} />
+        </Field>
+        <Field label="IBAN">
+          <Input value={f.iban} onChange={t('iban')} />
+        </Field>
+        <Field label="Account name">
+          <Input value={f.accountName} onChange={t('accountName')} />
+        </Field>
+        <Field label="SWIFT">
+          <Input value={f.swift} onChange={t('swift')} />
+        </Field>
+      </div>
+      <Field label="Categories supplied">
+        <div className="flex flex-wrap gap-3">
+          {categories.map((c) => (
+            <Label key={c.id} className="flex items-center gap-2 font-normal">
+              <input
+                type="checkbox"
+                checked={f.categoryIds.includes(c.id)}
+                onChange={(e) => setF({ ...f, categoryIds: e.target.checked ? [...f.categoryIds, c.id] : f.categoryIds.filter((x) => x !== c.id) })}
+              />
+              {c.name}
+            </Label>
+          ))}
+        </div>
+      </Field>
+      <Field label="Notes">
+        <Textarea rows={2} value={f.notes} onChange={t('notes')} />
+      </Field>
+      <Label className="flex items-center gap-2">
+        <Switch checked={f.active} onCheckedChange={(c) => setF({ ...f, active: c })} /> Active
+      </Label>
+    </ActionDialog>
+  );
+}

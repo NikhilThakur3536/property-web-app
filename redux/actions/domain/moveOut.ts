@@ -114,17 +114,19 @@ export const listMoveOuts = createAsyncThunk<
 
 export const updateMoveOut = createAsyncThunk<
   MoveOutAttributes,
-  { moveOutId: string; moveOutStatus: string },
+  { moveOutId: string; moveOutStatus: string; force?: boolean },
   { rejectValue: string }
 >(
   'moveOut/update',
-  async ({ moveOutId, moveOutStatus }, { rejectWithValue }) => {
+  async ({ moveOutId, moveOutStatus, force }, { rejectWithValue }) => {
     try {
       const response = await api.post<ApiResponse<MoveOutAttributes>>(
         '/moveOut/update',  
         {
           moveOutId,
           moveOutStatus,
+          // force overrides INVENTORY.MOVE_OUT_CHECKLIST_PENDING (logged by the backend)
+          ...(force ? { force: true } : {}),
         }
       );
 

@@ -68,6 +68,9 @@ export default function MoveOutsTable() {
   const [selectedMoveOut, setSelectedMoveOut] = useState<any>(null);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [newStatus, setNewStatus] = useState<'APPROVED' | 'REJECTED'>('APPROVED');
+  // Override for INVENTORY.MOVE_OUT_CHECKLIST_PENDING (domain requires a signed move-out checklist)
+  const [force, setForce] = useState(false);
+  const [checklistBlocked, setChecklistBlocked] = useState(false);
 
   const pendingCount = moveOuts.filter(m => m.moveOutStatus === 'PENDING').length;
   const processedCount = moveOuts.filter(m => m.moveOutStatus === 'APPROVED' || m.moveOutStatus === 'REJECTED').length;
@@ -126,8 +129,15 @@ export default function MoveOutsTable() {
       updateMoveOut({
         moveOutId: selectedMoveOut.id,
         moveOutStatus: newStatus,
+        force: newStatus === 'APPROVED' && force,
       })
     );
+
+    if (updateMoveOut.rejected.match(result)) {
+      const msg = String(result.payload || '');
+      if (/MOVE_OUT_CHECKLIST_PENDING|checklist/i.test(msg)) setChecklistBlocked(true);
+      return;
+    }
 
     if (updateMoveOut.fulfilled.match(result)) {
       toast.success(`Move-out request ${newStatus.toLowerCase()} successfully!`);
@@ -144,6 +154,8 @@ export default function MoveOutsTable() {
   const openStatusDialog = (moveOut: any, status: 'APPROVED' | 'REJECTED') => {
     setSelectedMoveOut(moveOut);
     setNewStatus(status);
+    setForce(false);
+    setChecklistBlocked(false);
     setStatusDialogOpen(true);
   };
 
@@ -366,10 +378,29 @@ export default function MoveOutsTable() {
                 : `Are you sure you want to reject ${getTenantName(selectedMoveOut)}'s move-out request? This action cannot be undone.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {newStatus === 'APPROVED' && (
+            <div className="space-y-2 text-sm">
+              <p className="text-muted-foreground">
+                Approving also ends the tenant&apos;s active rent agreement with a prorated final invoice.
+              </p>
+              {checklistBlocked && (
+                <p className="rounded-md bg-amber-50 border border-amber-200 p-2 text-amber-800">
+                  The move-out inventory checklist is not signed yet. Tick the override below to approve anyway.
+                </p>
+              )}
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
+                Approve even if the move-out checklist isn&apos;t signed (override is logged)
+              </label>
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleStatusChange}
+              onClick={(e) => {
+                e.preventDefault();
+                handleStatusChange();
+              }}
               className={newStatus === 'APPROVED' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-destructive'}
               disabled={updating}
             >

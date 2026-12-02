@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react"
 import { usePathname } from "next/navigation"
-import { BadgeDollarSign,LogOut, Building, ChevronDown, Megaphone, User, Wallet, Files } from "lucide-react"
+import { BadgeDollarSign,LogOut, Building, ChevronDown, Megaphone, User, Wallet, Files, Receipt, ClipboardList, Boxes, SlidersHorizontal } from "lucide-react"
+import { HandCoins, FileSignature, Truck, Banknote, Tags, Coins, Building as BuildingIcon, PieChart, BookOpen, Calculator, ListTree, CalendarRange, ShieldCheck, Landmark as LandmarkIcon, BarChart3, Settings2, LayoutDashboard } from "lucide-react"
 import Image from "next/image"
 import {
   Sidebar,
@@ -115,6 +116,62 @@ const menuStructure = [
     ],
   },
   {
+    title: "Rent",
+    icon: Receipt,
+    items: [
+      { title: "Rent Management", icon: Receipt, url: "/rent" },
+      { title: "Rent Settings", icon: SlidersHorizontal, url: "/rent/settings" },
+    ],
+  },
+  {
+    title: "Inventory",
+    icon: ClipboardList,
+    items: [
+      { title: "Checklists", icon: ClipboardList, url: "/inventory" },
+      { title: "Unit Inventory", icon: Boxes, url: "/inventory/units" },
+    ],
+  },
+  {
+    title: "Expense",
+    icon: HandCoins,
+    items: [
+      { title: "Supplier Bills", icon: Receipt, url: "/expense" },
+      { title: "Contracts", icon: FileSignature, url: "/expense/contracts" },
+      { title: "Suppliers", icon: Truck, url: "/expense/vendors" },
+      { title: "Supplier Payments", icon: Banknote, url: "/expense/payments" },
+      { title: "Categories", icon: Tags, url: "/expense/categories" },
+    ],
+  },
+  {
+    title: "Collection",
+    icon: Coins,
+    items: [
+      { title: "Collection Invoices", icon: Receipt, url: "/collection" },
+      { title: "Building Charges", icon: BuildingIcon, url: "/collection/charges" },
+      { title: "Collection Payments", icon: Banknote, url: "/collection/payments" },
+      { title: "Categories", icon: Tags, url: "/collection/categories" },
+    ],
+  },
+  {
+    title: "Finance Reports",
+    icon: PieChart,
+    url: "/finance",
+  },
+  {
+    title: "Accounting",
+    icon: Calculator,
+    items: [
+      { title: "Overview", icon: LayoutDashboard, url: "/accounting" },
+      { title: "Journals", icon: BookOpen, url: "/accounting/journals" },
+      { title: "Chart of Accounts", icon: ListTree, url: "/accounting/chart" },
+      { title: "Periods", icon: CalendarRange, url: "/accounting/periods" },
+      { title: "Deposits", icon: ShieldCheck, url: "/accounting/deposits" },
+      { title: "Landlord Payouts", icon: LandmarkIcon, url: "/accounting/landlord-payouts" },
+      { title: "Reports", icon: BarChart3, url: "/accounting/reports" },
+      { title: "Settings", icon: Settings2, url: "/accounting/settings" },
+    ],
+  },
+  {
     title: "Payments",
     icon: Wallet,
     url: "/payments",
@@ -204,6 +261,53 @@ const buildingManagerStructure = [
       { title: "Service Products", icon: ShoppingBag, url: "/service-products" },
       { title: "Service Bookings", icon: Settings, url: "/service-bookings" },
       { title: "Service Providers", icon: Shield, url: "/service-providers" },
+    ],
+  },
+  {
+    title: "Rent",
+    icon: Receipt,
+    items: [
+      { title: "Rent Management", icon: Receipt, url: "/rent" },
+      { title: "Rent Settings", icon: SlidersHorizontal, url: "/rent/settings" },
+    ],
+  },
+  {
+    title: "Inventory",
+    icon: ClipboardList,
+    items: [
+      { title: "Checklists", icon: ClipboardList, url: "/inventory" },
+      { title: "Unit Inventory", icon: Boxes, url: "/inventory/units" },
+    ],
+  },
+  {
+    title: "Expense",
+    icon: HandCoins,
+    items: [
+      { title: "Supplier Bills", icon: Receipt, url: "/expense" },
+      { title: "Contracts", icon: FileSignature, url: "/expense/contracts" },
+      { title: "Suppliers", icon: Truck, url: "/expense/vendors" },
+      { title: "Supplier Payments", icon: Banknote, url: "/expense/payments" },
+    ],
+  },
+  {
+    title: "Collection",
+    icon: Coins,
+    items: [
+      { title: "Collection Invoices", icon: Receipt, url: "/collection" },
+      { title: "Building Charges", icon: BuildingIcon, url: "/collection/charges" },
+      { title: "Collection Payments", icon: Banknote, url: "/collection/payments" },
+    ],
+  },
+  {
+    title: "Finance Reports",
+    icon: PieChart,
+    url: "/finance",
+  },
+  {
+    title: "Accounting",
+    icon: Calculator,
+    items: [
+      { title: "Reports", icon: BarChart3, url: "/accounting/reports" },
     ],
   },
   {
