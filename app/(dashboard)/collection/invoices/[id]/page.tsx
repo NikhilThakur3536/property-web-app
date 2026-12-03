@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { collectionApi, lookups } from '@/lib/finance/api';
 import type { CollectionInvoice } from '@/lib/finance/types';
-import { ActionDialog, CALC_TYPE_LABEL, DemoNotice, EmptyRow, FinBadge, KV, PageHeader, Panel, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { ActionDialog, CALC_TYPE_LABEL, EmptyRow, FinBadge, KV, PageHeader, Panel, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
 import { OPEN_COLLECTION, RecordCollectionPaymentDialog, applyCollectionPayment } from '@/components/finance/collection-dialogs';
 import { RelatedJournals } from '@/components/finance/journal-view';
 
@@ -67,7 +67,6 @@ export default function CollectionInvoicePage() {
           </>
         }
       />
-      <DemoNotice />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Panel

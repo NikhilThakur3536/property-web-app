@@ -13,7 +13,6 @@ import type { ExpenseBill } from '@/lib/finance/types';
 import {
   ALLOCATION_METHOD_LABEL,
   ActionDialog,
-  DemoNotice,
   EmptyRow,
   FinBadge,
   KV,
@@ -85,7 +84,6 @@ export default function ExpenseBillPage() {
           </>
         }
       />
-      <DemoNotice />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Panel

@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { expenseApi, financeApi, lookups } from '@/lib/finance/api';
 import type { ExpenseCategory, ExpenseVendor } from '@/lib/finance/types';
-import { ActionDialog, DemoNotice, EmptyRow, Field, FinBadge, PageHeader, Panel, TableSkeleton, amt, newId, useQuery } from '@/components/finance/ui';
+import { ActionDialog, EmptyRow, Field, FinBadge, PageHeader, Panel, TableSkeleton, amt, newId, useQuery, usePaged } from '@/components/finance/ui';
 import { FilterHead } from '@/components/finance/filters';
 
 export default function VendorsPage() {
@@ -23,6 +23,7 @@ export default function VendorsPage() {
   const [editing, setEditing] = useState<ExpenseVendor | null | undefined>(undefined);
 
   const rows = useMemo(() => (data ?? []).filter((v) => (!statuses.length || statuses.includes(v.status)) && `${v.name} ${v.contactPerson} ${v.email}`.toLowerCase().includes(search.toLowerCase())), [data, search, statuses]);
+  const { pageRows, pager } = usePaged(rows);
 
   return (
     <div className="space-y-6 p-6">
@@ -35,7 +36,6 @@ export default function VendorsPage() {
           </Button>
         }
       />
-      <DemoNotice />
       <Panel>
         <div className="space-y-4 pt-2">
           <div className="relative sm:w-72">
@@ -61,7 +61,7 @@ export default function VendorsPage() {
               ) : rows.length === 0 ? (
                 <EmptyRow cols={8} />
               ) : (
-                rows.map((v) => {
+                pageRows.map((v) => {
                   const o = outstanding?.find((x) => x.vendorId === v.id);
                   return (
                     <TableRow key={v.id}>
@@ -90,6 +90,7 @@ export default function VendorsPage() {
               )}
             </TableBody>
           </Table>
+          {pager}
         </div>
       </Panel>
       <VendorDialog

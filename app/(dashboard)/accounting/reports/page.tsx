@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { accountingApi, lookups } from '@/lib/finance/api';
-import { BuildingSelect, DemoNotice, EmptyRow, NativeSelect, PageHeader, Panel, RowLink, TableSkeleton, amt, fmtDate, humanize, useQuery } from '@/components/finance/ui';
+import { BuildingSelect, EmptyRow, NativeSelect, PageHeader, Panel, RowLink, TableSkeleton, amt, fmtDate, humanize, useQuery } from '@/components/finance/ui';
 import { Statement } from '@/components/finance/statement';
 
 const exportBtn = (
@@ -22,7 +22,6 @@ export default function AccountingReportsPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader title="Accounting reports" subtitle="Standard finance reports for the whole company or one building" />
-      <DemoNotice />
       <Tabs defaultValue="tb">
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="tb">Trial balance</TabsTrigger>

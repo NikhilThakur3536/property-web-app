@@ -1,13 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { FlaskConical } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
-import { humanize, NativeSelect } from '@/components/rent-inventory/shared';
+import { humanize, NativeSelect, Pager } from '@/components/rent-inventory/shared';
 import { lookups } from '@/lib/finance/api';
 
 export { money, fmtDate, humanize, StatCard, PageHeader, Field, NativeSelect, ActionDialog, Pager, TableSkeleton } from '@/components/rent-inventory/shared';
@@ -30,6 +30,35 @@ export function useQuery<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   }, [load]);
   useEffect(() => reload(), [reload]);
   return { data, setData, loading, reload };
+}
+
+export const PER_PAGE = 15;
+
+/** Client-side pagination for a list table. Render `pager` below the table and map over `pageRows`. */
+export function usePaged<T>(rows: T[], perPage = PER_PAGE) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(rows.length / perPage));
+  const current = Math.min(page, pages);
+  const pageRows = useMemo(() => rows.slice((current - 1) * perPage, current * perPage), [rows, current, perPage]);
+  const pager = <Pager page={current} total={rows.length} perPage={perPage} onChange={setPage} />;
+  return { page: current, setPage, pageRows, pager };
+}
+
+/** Download rows as a CSV file (UTF-8 with BOM so Excel opens Arabic names and AED amounts correctly). */
+export function downloadCsv(filename: string, header: string[], rows: (string | number | null | undefined)[][]) {
+  const cell = (v: string | number | null | undefined) => {
+    const s = v == null ? '' : String(v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 /** Plain number with 2 decimals, for dense money columns where the currency is in the header. */
@@ -84,16 +113,6 @@ export function FinBadge({ status, className }: { status?: string | null; classN
   return <Badge className={cn('border-0 whitespace-nowrap', COLORS[status] || 'bg-gray-100 text-gray-700', className)}>{humanize(status)}</Badge>;
 }
 
-/** Shown on every page while the backend is not ready. */
-export function DemoNotice({ text }: { text?: string }) {
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
-      <FlaskConical className="h-4 w-4 mt-0.5 shrink-0" />
-      <span>{text ?? 'Preview with sample data. Actions only change this screen until the backend APIs are connected.'}</span>
-    </div>
-  );
-}
-
 export function Panel({ title, actions, children, className, contentClassName }: { title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string; contentClassName?: string }) {
   return (
     <Card className={cn('border-0 shadow-sm', className)}>
@@ -104,6 +123,23 @@ export function Panel({ title, actions, children, className, contentClassName }:
         </CardHeader>
       )}
       <CardContent className={cn('overflow-x-auto', contentClassName)}>{children}</CardContent>
+    </Card>
+  );
+}
+
+/** One slim card holding several metrics side by side; use instead of a row of StatCards when space matters. */
+export function StatStrip({ items, loading }: { items: { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: string }[]; loading?: boolean }) {
+  return (
+    <Card className="border-0 shadow-sm py-0 gap-0">
+      <CardContent className="grid grid-cols-2 lg:grid-cols-4 p-0 divide-y lg:divide-y-0 [&>*:nth-child(odd)]:border-r lg:[&>*:not(:last-child)]:border-r">
+        {items.map((it) => (
+          <div key={it.label} className="min-w-0 px-4 py-2.5">
+            <div className="text-xs text-muted-foreground">{it.label}</div>
+            <div className={cn('text-sm sm:text-lg font-semibold leading-tight tabular-nums break-words', it.tone)}>{loading ? <Skeleton className="h-5 w-20 mt-0.5" /> : it.value}</div>
+            {it.hint && <div className="text-[11px] text-muted-foreground">{loading ? '' : it.hint}</div>}
+          </div>
+        ))}
+      </CardContent>
     </Card>
   );
 }

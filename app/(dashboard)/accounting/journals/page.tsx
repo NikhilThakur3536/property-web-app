@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { accountingApi, lookups } from '@/lib/finance/api';
-import { ActionDialog, BuildingSelect, DemoNotice, EmptyRow, FinBadge, NativeSelect, PageHeader, Pager, Panel, RowLink, TableSkeleton, amt, fmtDate, humanize, useQuery } from '@/components/finance/ui';
+import { ActionDialog, BuildingSelect, EmptyRow, FinBadge, NativeSelect, PageHeader, Pager, Panel, RowLink, TableSkeleton, amt, fmtDate, humanize, useQuery } from '@/components/finance/ui';
 import { ManualJournalDialog } from '@/components/finance/journal-form';
 
 const PER_PAGE = 15;
@@ -54,7 +54,6 @@ export default function JournalsPage() {
           </Button>
         }
       />
-      <DemoNotice />
       <Panel>
         <div className="space-y-4 pt-2">
           <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-7">

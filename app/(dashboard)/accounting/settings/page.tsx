@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { accountingApi } from '@/lib/finance/api';
 import type { AccountingSettings } from '@/lib/finance/types';
-import { DemoNotice, Field, NativeSelect, PageHeader, Panel, useQuery } from '@/components/finance/ui';
+import { Field, NativeSelect, PageHeader, Panel, useQuery } from '@/components/finance/ui';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -35,7 +35,6 @@ export default function AccountingSettingsPage() {
           </Button>
         }
       />
-      <DemoNotice />
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="General">
           <div className="space-y-4">

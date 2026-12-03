@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collectionApi, expenseApi, lookups } from '@/lib/finance/api';
 import type { BillingMode, BuildingCharge, CalcType, ChargeOverride, ChargeType, CollectionCategory, ExpenseCategory, ExpenseVendor, PayerType } from '@/lib/finance/types';
-import { ActionDialog, BILLING_MODE_LABEL, CALC_TYPE_LABEL, DemoNotice, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, TableSkeleton, amt, humanize, newId, useQuery } from '@/components/finance/ui';
+import { ActionDialog, BILLING_MODE_LABEL, CALC_TYPE_LABEL, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, TableSkeleton, amt, humanize, newId, useQuery, usePaged } from '@/components/finance/ui';
 
 export default function BuildingChargesPage() {
   const { data, setData, loading } = useQuery(() => collectionApi.listCharges());
@@ -30,6 +30,9 @@ export default function BuildingChargesPage() {
   const units = lookups.unitsOf(buildingId);
   const activeCharges = buildingCharges.filter((c) => c.status === 'ACTIVE' && c.billingMode !== 'THIRD_PARTY' && c.calcType !== 'COST_RECOVERY');
   const bOverrides = (overrides ?? []).filter((o) => buildingCharges.some((c) => c.id === o.buildingChargeId));
+  const { pageRows: chargeRows, pager: chargePager } = usePaged(charges);
+  const { pageRows: unitRows, pager: unitPager } = usePaged(units);
+  const { pageRows: overrideRows, pager: overridePager } = usePaged(bOverrides);
 
   return (
     <div className="space-y-6 p-6">
@@ -42,7 +45,6 @@ export default function BuildingChargesPage() {
           </Button>
         }
       />
-      <DemoNotice />
       <Tabs value={buildingId} onValueChange={setBuildingId}>
         <TabsList>
           {lookups.buildings.map((b) => (
@@ -101,7 +103,7 @@ export default function BuildingChargesPage() {
             ) : charges.length === 0 ? (
               <EmptyRow cols={11} text="No charges set up for this building yet." />
             ) : (
-              charges.map((c) => (
+              chargeRows.map((c) => (
                 <TableRow key={c.id} className={c.status === 'INACTIVE' ? 'opacity-60' : ''}>
                   <TableCell>
                     <span className="font-medium">{c.name}</span>
@@ -144,6 +146,7 @@ export default function BuildingChargesPage() {
             )}
           </TableBody>
         </Table>
+        {chargePager}
       </Panel>
 
       <Panel title="What each unit pays per month (before VAT)">
@@ -162,7 +165,7 @@ export default function BuildingChargesPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {units.map((u) => (
+            {unitRows.map((u) => (
               <TableRow key={u.id}>
                 <TableCell className="font-medium">{u.name}</TableCell>
                 <TableCell className="text-right tabular-nums">{u.area}</TableCell>
@@ -181,6 +184,7 @@ export default function BuildingChargesPage() {
             ))}
           </TableBody>
         </Table>
+        {unitPager}
         <p className="mt-2 text-xs text-muted-foreground">Amounts in amber come from a unit override.</p>
       </Panel>
 
@@ -206,7 +210,7 @@ export default function BuildingChargesPage() {
             {bOverrides.length === 0 ? (
               <EmptyRow cols={5} text="No unit-level exceptions." />
             ) : (
-              bOverrides.map((o) => (
+              overrideRows.map((o) => (
                 <TableRow key={o.id}>
                   <TableCell className="font-medium">{lookups.unitLabel(o.propertyId)}</TableCell>
                   <TableCell>{charges.find((c) => c.id === o.buildingChargeId)?.name}</TableCell>
@@ -222,6 +226,7 @@ export default function BuildingChargesPage() {
             )}
           </TableBody>
         </Table>
+        {overridePager}
       </Panel>
 
       <ChargeDialog

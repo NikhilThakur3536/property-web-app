@@ -202,6 +202,12 @@ function build(
   };
 }
 
+const invoiceCategoryIds = (inv: CollectionInvoice) => {
+  const ids = [...new Set(inv.items.map((i) => i.collectionCategoryId).filter((x): x is string => !!x))];
+  if (inv.lateFeeAmount) ids.push('ccat-late');
+  return ids;
+};
+
 export const COLLECTION_PAYMENTS: CollectionPayment[] = (() => {
   const out: CollectionPayment[] = [];
   let n = 1;
@@ -223,6 +229,8 @@ export const COLLECTION_PAYMENTS: CollectionPayment[] = (() => {
         proofName: method === 'BANK_TRANSFER' ? `transfer-${n}.pdf` : null,
         reference: method === 'STRIPE' ? `pi_3Q${(n * 7919).toString(36)}` : `REF${7700 + n}`,
         allocations: [{ collectionInvoiceId: inv.id, amount: inv.paidAmount }],
+        source: 'COLLECTION',
+        categoryIds: invoiceCategoryIds(inv),
       });
       n++;
     }
@@ -244,14 +252,64 @@ export const COLLECTION_PAYMENTS: CollectionPayment[] = (() => {
       proofName: `proof-${inv.invoiceNumber}.jpg`,
       reference: `UPLOAD-${n}`,
       allocations: [{ collectionInvoiceId: inv.id, amount: inv.balanceAmount }],
+      source: 'COLLECTION',
+      categoryIds: invoiceCategoryIds(inv),
     });
     n++;
   }
   out.push({
     id: `cp${n}`, receiptNumber: `RCPT-${5000 + n}`, payerUserId: 'll4', payerType: 'LANDLORD', buildingId: 'b2', paymentDate: '2026-11-20', amount: 1200,
     method: 'BANK_TRANSFER', paymentStatus: 'REJECTED', recordedByType: 'PAYER', proofName: 'blurry-receipt.jpg', reference: 'UPLOAD-X', allocations: [],
+    source: 'COLLECTION', categoryIds: ['ccat-mnt'], description: 'Proof unreadable',
   });
   return out.sort((a, b) => b.paymentDate.localeCompare(a.paymentDate));
+})();
+
+/**
+ * Payments taken without a collection invoice: utility top-ups, amenity bookings, admin fees,
+ * parking passes and late fees paid at the counter. Posted straight to the category's income account.
+ */
+export const DIRECT_PAYMENTS: CollectionPayment[] = (() => {
+  const rows: [string, string, string, number, CollectionPayment['method'], string, string][] = [
+    // [date, unitId, categoryId, amount, method, description, status]
+    ['2026-09-14', 'b1-u2', 'ccat-utl', 420, 'STRIPE', 'Chiller top-up (Sep)', 'COMPLETED'],
+    ['2026-09-22', 'b2-u1', 'ccat-amen', 250, 'CASH', 'Community hall booking', 'COMPLETED'],
+    ['2026-10-03', 'b3-u2', 'ccat-admin', 525, 'BANK_TRANSFER', 'Contract renewal fee', 'COMPLETED'],
+    ['2026-10-11', 'b1-u5', 'ccat-utl', 610.5, 'STRIPE', 'DEWA recovery (Oct)', 'COMPLETED'],
+    ['2026-10-18', 'b1-u3', 'ccat-park', 300, 'CASH', 'Visitor parking pass (2 months)', 'COMPLETED'],
+    ['2026-10-26', 'b2-u2', 'ccat-late', 100, 'CHEQUE', 'Late fee on September invoice', 'COMPLETED'],
+    ['2026-11-04', 'b3-u6', 'ccat-amen', 180, 'STRIPE', 'Pool party booking', 'COMPLETED'],
+    ['2026-11-09', 'b2-u5', 'ccat-admin', 157.5, 'CASH', 'Access card replacement', 'COMPLETED'],
+    ['2026-11-15', 'b3-u1', 'ccat-utl', 395.25, 'BANK_TRANSFER', 'Chiller top-up (Nov)', 'COMPLETED'],
+    ['2026-11-21', 'b1-u7', 'ccat-admin', 1050, 'BANK_TRANSFER', 'NOC for sublease', 'COMPLETED'],
+    ['2026-11-28', 'b1-u9', 'ccat-late', 150, 'STRIPE', 'Late fee on October invoice', 'COMPLETED'],
+    ['2026-12-01', 'b2-u6', 'ccat-utl', 288, 'BANK_TRANSFER', 'DEWA recovery (Nov)', 'PENDING_VERIFICATION'],
+    ['2026-12-02', 'b3-u8', 'ccat-amen', 220, 'BANK_TRANSFER', 'Gym annual pass', 'PENDING_VERIFICATION'],
+  ];
+  return rows.map(([date, unitId, categoryId, amount, method, description, status], i) => {
+    const u = UNITS.find((x) => x.id === unitId)!;
+    const payer = u.tenantId ?? u.ownerId;
+    const payerType = u.tenantId ? 'TENANT' : 'LANDLORD';
+    return {
+      id: `dp${i + 1}`,
+      receiptNumber: `RCPT-D${String(300 + i + 1)}`,
+      payerUserId: payer,
+      payerType,
+      buildingId: u.buildingId,
+      paymentDate: date,
+      amount,
+      method,
+      paymentStatus: status as CollectionPayment['paymentStatus'],
+      recordedByType: method === 'STRIPE' || status === 'PENDING_VERIFICATION' ? 'PAYER' : i % 2 ? 'DOMAIN' : 'BUILDING_MANAGER',
+      proofName: status === 'PENDING_VERIFICATION' ? `proof-d${i + 1}.jpg` : method === 'BANK_TRANSFER' ? `transfer-d${i + 1}.pdf` : null,
+      reference: method === 'STRIPE' ? `pi_3D${((i + 3) * 6113).toString(36)}` : `REF${8800 + i}`,
+      allocations: [],
+      source: 'DIRECT',
+      categoryIds: [categoryId],
+      propertyId: u.id,
+      description,
+    } satisfies CollectionPayment;
+  });
 })();
 
 export const REMINDER_LOGS: ReminderLog[] = COLLECTION_INVOICES.flatMap((inv) => {

@@ -12,7 +12,6 @@ import type { ExpenseBill } from '@/lib/finance/types';
 import {
   ActionDialog,
   BuildingSelect,
-  DemoNotice,
   EmptyRow,
   FinBadge,
   NativeSelect,
@@ -87,7 +86,6 @@ export default function ExpenseBillsPage() {
           </>
         }
       />
-      <DemoNotice />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Cost (Nov 2026)" value={money(monthCost)} hint="Approved bills, incl. VAT" icon={Wallet} loading={loading} />

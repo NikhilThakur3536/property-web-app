@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { expenseApi, lookups } from '@/lib/finance/api';
 import type { UnitAllocationMethod } from '@/lib/finance/types';
-import { ALLOCATION_METHOD_LABEL, DemoNotice, Field, NativeSelect, PageHeader, Panel, amt, money, newId, useQuery } from '@/components/finance/ui';
+import { ALLOCATION_METHOD_LABEL, Field, NativeSelect, PageHeader, Panel, amt, money, newId, useQuery } from '@/components/finance/ui';
 
 type LineForm = { key: string; buildingId: string; expenseCategoryId: string; description: string; amount: string; taxPercent: string; method: UnitAllocationMethod; isRecoverable: boolean };
 
@@ -89,7 +89,6 @@ export default function NewExpenseBillPage() {
           </Button>
         }
       />
-      <DemoNotice />
 
       <Panel title="Supplier invoice">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

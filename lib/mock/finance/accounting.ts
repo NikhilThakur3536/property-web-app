@@ -4,6 +4,8 @@
  * so trial balance, P&L, balance sheet and statements all agree with each other.
  */
 import type {
+  CollectionInvoice,
+  CollectionPayment,
   Account,
   AccountType,
   AccountingEvent,
@@ -18,9 +20,9 @@ import type {
   PartyType,
   PostingMapping,
 } from '@/lib/finance/types';
-import { BUILDINGS, MONTHS, UNITS, addDays, monthEnd, monthStart, round2 } from './common';
+import { BUILDINGS, DEMO_TODAY, MONTHS, UNITS, addDays, monthEnd, monthStart, round2 } from './common';
 import { EXPENSE_BILLS, EXPENSE_CATEGORIES, EXPENSE_PAYMENTS } from './expense';
-import { BUILDING_CHARGES, COLLECTION_CATEGORIES, COLLECTION_INVOICES, COLLECTION_PAYMENTS } from './collection';
+import { BUILDING_CHARGES, COLLECTION_CATEGORIES, COLLECTION_INVOICES, COLLECTION_PAYMENTS, DIRECT_PAYMENTS } from './collection';
 
 export const ACCOUNTING_SETTINGS: AccountingSettings = {
   isEnabled: true,
@@ -173,6 +175,12 @@ const SECURITY_RATE: Record<string, number> = Object.fromEntries(BUILDING_CHARGE
   });
 }
 
+/** Individual rent receipts (one per tenant per month). The building-level receipt journals below sum these. */
+export const RENT_PAYMENTS: CollectionPayment[] = [];
+/** Rent invoices (one per tenant per month), mirrored into the Collection invoice list under the Rent category. */
+export const RENT_INVOICES: CollectionInvoice[] = [];
+const RENT_METHODS = ['BANK_TRANSFER', 'STRIPE', 'CHEQUE', 'BANK_TRANSFER', 'CASH'] as const;
+
 // A1 / C1 rent invoices, B1 / C3 rent receipts — one journal per building per month
 for (const m of MONTHS) {
   for (const b of BUILDINGS) {
@@ -209,6 +217,89 @@ for (const m of MONTHS) {
     };
     const total = payers.reduce((a, u) => a + amount(u), 0);
     const stripePart = round2(total * 0.3);
+    const rentRef = (u: (typeof units)[number]) => `RENT-${b.code}-${m.replace('-', '')}-${u.name.split('-').pop()}`;
+    const rentInvId = (u: (typeof units)[number]) => `ri-${u.id}-${m}`;
+    for (const u of units) {
+      const s = isAgency(u.id) ? 0 : SECURITY_RATE[b.id] ?? 0;
+      const v = round2(s * 0.05);
+      const total = round2(u.monthlyRent + s + v);
+      const paid = payers.includes(u);
+      const dueDate = addDays(monthStart(m), 14);
+      const status = paid ? 'PAID' : dueDate < DEMO_TODAY ? 'OVERDUE' : 'DUE';
+      RENT_INVOICES.push({
+        id: rentInvId(u),
+        invoiceNumber: rentRef(u),
+        buildingId: b.id,
+        payerType: 'TENANT',
+        payerUserId: u.tenantId!,
+        invoiceType: 'RENT',
+        periodStart: monthStart(m),
+        periodEnd: monthEnd(m),
+        issueDate: monthStart(m),
+        dueDate,
+        subtotal: round2(u.monthlyRent + s),
+        taxAmount: v,
+        discountAmount: 0,
+        lateFeeAmount: 0,
+        totalAmount: total,
+        paidAmount: paid ? total : 0,
+        balanceAmount: paid ? 0 : total,
+        invoiceStatus: status,
+        lastReminderAt: status === 'OVERDUE' ? `${addDays(dueDate, 3)}T06:00:00Z` : null,
+        items: [
+          { id: `${rentInvId(u)}-rent`, buildingChargeId: null, collectionCategoryId: 'ccat-rent', expenseCategoryId: null, propertyId: u.id, name: isAgency(u.id) ? 'Monthly rent (landlord-payee lease)' : 'Monthly rent', calcType: 'FIXED_PER_UNIT', quantity: 1, unitAmount: u.monthlyRent, amount: u.monthlyRent, taxPercent: 0, taxAmount: 0 },
+          ...(s ? [{ id: `${rentInvId(u)}-sec`, buildingChargeId: `${b.id}-sec`, collectionCategoryId: 'ccat-sec', expenseCategoryId: 'cat-sec', propertyId: u.id, name: 'Security (included in rent)', calcType: 'FIXED_PER_UNIT' as const, quantity: 1, unitAmount: s, amount: s, taxPercent: 5, taxAmount: v }] : []),
+        ],
+      });
+    }
+    payers.forEach((u, i) => {
+      const method = RENT_METHODS[(RENT_PAYMENTS.length + i) % RENT_METHODS.length];
+      const s = isAgency(u.id) ? 0 : SECURITY_RATE[b.id] ?? 0;
+      RENT_PAYMENTS.push({
+        id: `rp-${u.id}-${m}`,
+        receiptNumber: `RCPT-R${String(1000 + RENT_PAYMENTS.length + 1)}`,
+        payerUserId: u.tenantId!,
+        payerType: 'TENANT',
+        buildingId: b.id,
+        paymentDate: m === '2026-12' ? date : addDays(date, i % 4),
+        amount: round2(amount(u)),
+        method,
+        paymentStatus: 'COMPLETED',
+        recordedByType: method === 'STRIPE' ? 'PAYER' : i % 2 ? 'DOMAIN' : 'BUILDING_MANAGER',
+        proofName: method === 'BANK_TRANSFER' ? `rent-transfer-${u.name}-${m}.pdf` : null,
+        reference: method === 'STRIPE' ? `pi_3R${((RENT_PAYMENTS.length + 11) * 7907).toString(36)}` : method === 'CHEQUE' ? `CHQ-${200100 + RENT_PAYMENTS.length}` : `REF${9100 + RENT_PAYMENTS.length}`,
+        allocations: [{ collectionInvoiceId: rentInvId(u), amount: round2(amount(u)) }],
+        source: 'RENT',
+        categoryIds: s ? ['ccat-rent', 'ccat-sec'] : ['ccat-rent'],
+        rentInvoiceRef: rentRef(u),
+        propertyId: u.id,
+        description: `Rent ${m}${s ? ' incl. security' : ''}`,
+      });
+    });
+    // Dec: two more tenants per building uploaded transfer proofs (not posted until approved)
+    if (m === '2026-12')
+      units.slice(3, 5).forEach((u, i) =>
+        RENT_PAYMENTS.push({
+          id: `rp-${u.id}-${m}-proof`,
+          receiptNumber: `RCPT-R${String(1000 + RENT_PAYMENTS.length + 1)}`,
+          payerUserId: u.tenantId!,
+          payerType: 'TENANT',
+          buildingId: b.id,
+          paymentDate: i ? '2026-12-02' : '2026-12-01',
+          amount: round2(amount(u)),
+          method: 'BANK_TRANSFER',
+          paymentStatus: 'PENDING_VERIFICATION',
+          recordedByType: 'PAYER',
+          proofName: `rent-proof-${u.name}.jpg`,
+          reference: `UPLOAD-R${RENT_PAYMENTS.length + 1}`,
+          allocations: [{ collectionInvoiceId: rentInvId(u), amount: round2(amount(u)) }],
+          source: 'RENT',
+          categoryIds: isAgency(u.id) ? ['ccat-rent'] : ['ccat-rent', 'ccat-sec'],
+          rentInvoiceRef: rentRef(u),
+          propertyId: u.id,
+          description: `Rent ${m}`,
+        })
+      );
     sys({
       voucherType: 'RECEIPT', transactionDate: date, narration: `Rent receipts · ${b.name} · ${m}`, eventCode: 'PAYMENT_RECEIVED',
       sourceType: 'PAYMENT', sourceId: `rentpay-${b.id}-${m}`, buildingId: b.id,
@@ -296,6 +387,16 @@ for (const p of COLLECTION_PAYMENTS.filter((x) => x.paymentStatus === 'COMPLETED
   sys({
     voucherType: 'RECEIPT', transactionDate: p.paymentDate, narration: `Collection receipt ${p.receiptNumber}`, eventCode: 'PAYMENT_RECEIVED', sourceType: 'PAYMENT', sourceId: p.id, buildingId: p.buildingId,
     lines: [L(dr, p.amount, 0, { b: p.buildingId }), L('TENANT_RECEIVABLE', 0, p.amount, { b: p.buildingId, pt: p.payerType, pid: p.payerUserId })],
+  });
+}
+
+// direct payments (no invoice): straight to the category's income account
+for (const p of DIRECT_PAYMENTS.filter((x) => x.paymentStatus === 'COMPLETED')) {
+  const dr = p.method === 'CASH' ? 'CASH_IN_HAND' : p.method === 'STRIPE' ? 'STRIPE_CLEARING' : 'BANK_ACCOUNT';
+  const cr = COLLECTION_CATEGORIES.find((c) => c.id === p.categoryIds?.[0])?.incomeAccountCode ?? 'OTHER_OPERATING_INCOME';
+  sys({
+    voucherType: 'RECEIPT', transactionDate: p.paymentDate, narration: `${p.description ?? 'Direct payment'} · ${p.receiptNumber}`, eventCode: 'PAYMENT_RECEIVED', sourceType: 'PAYMENT', sourceId: p.id, buildingId: p.buildingId,
+    lines: [L(dr, p.amount, 0, { b: p.buildingId }), L(cr, 0, p.amount, { b: p.buildingId, p: p.propertyId ?? undefined, pt: p.payerType, pid: p.payerUserId })],
   });
 }
 

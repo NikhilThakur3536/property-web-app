@@ -10,11 +10,12 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { expenseApi, lookups } from '@/lib/finance/api';
 import type { ExpenseCategory } from '@/lib/finance/types';
-import { ActionDialog, DemoNotice, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, TableSkeleton, newId, useQuery } from '@/components/finance/ui';
+import { ActionDialog, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, TableSkeleton, newId, useQuery, usePaged } from '@/components/finance/ui';
 
 export default function ExpenseCategoriesPage() {
   const { data, setData, loading } = useQuery(() => expenseApi.listCategories());
   const [editing, setEditing] = useState<ExpenseCategory | null | undefined>(undefined);
+  const { pageRows, pager } = usePaged(data ?? []);
 
   return (
     <div className="space-y-6 p-6">
@@ -27,7 +28,6 @@ export default function ExpenseCategoriesPage() {
           </Button>
         }
       />
-      <DemoNotice />
       <Panel>
         <Table>
           <TableHeader className="bg-gray-100">
@@ -47,7 +47,7 @@ export default function ExpenseCategoriesPage() {
             ) : !data?.length ? (
               <EmptyRow cols={7} />
             ) : (
-              data.map((c) => (
+              pageRows.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="font-mono text-xs">
                     <span className="inline-flex items-center gap-1">
@@ -74,6 +74,7 @@ export default function ExpenseCategoriesPage() {
             )}
           </TableBody>
         </Table>
+        {pager}
       </Panel>
       <CategoryDialog
         open={editing !== undefined}

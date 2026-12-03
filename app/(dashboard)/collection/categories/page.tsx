@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { accountingApi, collectionApi, expenseApi, lookups } from '@/lib/finance/api';
 import type { CollectionCategory, CollectionCategoryGroup } from '@/lib/finance/types';
-import { ActionDialog, GROUP_LABEL, DemoNotice, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, TableSkeleton, amt, newId, useQuery } from '@/components/finance/ui';
+import { ActionDialog, GROUP_LABEL, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, TableSkeleton, amt, newId, useQuery, usePaged } from '@/components/finance/ui';
 
 export default function CollectionCategoriesPage() {
   const { data, setData, loading } = useQuery(() => collectionApi.listCategories());
@@ -20,6 +20,7 @@ export default function CollectionCategoriesPage() {
   const [editing, setEditing] = useState<CollectionCategory | null | undefined>(undefined);
 
   const rows = useMemo(() => (data ?? []).filter((c) => !group || c.group === group), [data, group]);
+  const { pageRows, pager } = usePaged(rows);
   const chargeCount = (id: string) => (charges ?? []).filter((c) => c.collectionCategoryId === id && c.status === 'ACTIVE').length;
   const use = (id: string) => usage?.find((u) => u.categoryId === id);
 
@@ -34,7 +35,6 @@ export default function CollectionCategoriesPage() {
           </Button>
         }
       />
-      <DemoNotice />
       <Panel
         actions={
           <NativeSelect value={group} onChange={setGroup} options={Object.entries(GROUP_LABEL).map(([value, label]) => ({ value, label }))} placeholder="All groups" className="w-44" />
@@ -61,7 +61,7 @@ export default function CollectionCategoriesPage() {
             ) : !rows.length ? (
               <EmptyRow cols={10} />
             ) : (
-              rows.map((c) => {
+              pageRows.map((c) => {
                 const u = use(c.id);
                 return (
                   <TableRow key={c.id}>
@@ -98,6 +98,7 @@ export default function CollectionCategoriesPage() {
             )}
           </TableBody>
         </Table>
+        {pager}
         <p className="mt-2 text-xs text-muted-foreground">Rent is billed from rent agreements, so it has no building charges here. It is listed so reports can group all income by category.</p>
       </Panel>
       <CategoryDialog

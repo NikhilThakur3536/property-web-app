@@ -216,7 +216,7 @@ export interface ChargeOverride {
 }
 
 export type CollectionInvoiceStatus = 'UPCOMING' | 'DUE' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED' | 'WAIVED';
-export type CollectionInvoiceType = 'RECURRING' | 'ONE_OFF' | 'COST_RECOVERY';
+export type CollectionInvoiceType = 'RECURRING' | 'ONE_OFF' | 'COST_RECOVERY' | 'RENT';
 
 export interface CollectionInvoiceItem {
   id: string;
@@ -273,6 +273,14 @@ export interface CollectionPayment {
   proofName: string | null;
   reference?: string;
   allocations: { collectionInvoiceId: string; amount: number }[];
+  /** RENT = rent invoice receipt, COLLECTION = collection invoice receipt, DIRECT = paid without an invoice (fees, bookings, top-ups) */
+  source?: 'RENT' | 'COLLECTION' | 'DIRECT';
+  /** collection categories this payment covers (from the invoice lines, or set directly) */
+  categoryIds?: string[];
+  /** rent invoice reference when source is RENT */
+  rentInvoiceRef?: string | null;
+  propertyId?: string | null;
+  description?: string | null;
 }
 
 export interface ReminderLog {

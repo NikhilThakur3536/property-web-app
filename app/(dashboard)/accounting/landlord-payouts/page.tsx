@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { accountingApi, lookups } from '@/lib/finance/api';
 import type { PaymentMethod } from '@/lib/finance/types';
-import { ActionDialog, DemoNotice, EmptyRow, Field, NativeSelect, PageHeader, Panel, StatCard, TableSkeleton, amt, fmtDate, humanize, money, newId, useQuery } from '@/components/finance/ui';
+import { ActionDialog, EmptyRow, Field, NativeSelect, PageHeader, Panel, StatCard, TableSkeleton, amt, fmtDate, humanize, money, newId, useQuery, usePaged } from '@/components/finance/ui';
 
 export default function LandlordPayoutsPage() {
   const { data: balances, setData: setBalances, loading } = useQuery(() => accountingApi.landlordBalances());
@@ -16,6 +16,8 @@ export default function LandlordPayoutsPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [f, setF] = useState({ amount: '', date: lookups.today, method: 'BANK_TRANSFER', reference: '' });
 
+  const { pageRows: balanceRows, pager: balancePager } = usePaged(balances ?? []);
+  const { pageRows: payoutRows, pager: payoutPager } = usePaged(payouts ?? []);
   const owed = (balances ?? []).reduce((a, b) => a + b.payable, 0);
   const paid = (payouts ?? []).reduce((a, p) => a + p.amount, 0);
   const openFor = (id: string) => {
@@ -35,7 +37,6 @@ export default function LandlordPayoutsPage() {
           </Button>
         }
       />
-      <DemoNotice />
       <div className="grid gap-4 sm:grid-cols-2">
         <StatCard label="Owed to landlords" value={money(owed)} hint="Landlord Payable balance" icon={HandCoins} tone="bg-orange-100 text-orange-700" loading={loading} />
         <StatCard label="Paid out this year" value={money(paid)} icon={Banknote} tone="bg-emerald-100 text-emerald-700" loading={pl} />
@@ -55,7 +56,7 @@ export default function LandlordPayoutsPage() {
             {loading ? (
               <TableSkeleton cols={5} />
             ) : (
-              (balances ?? []).map((b) => (
+              balanceRows.map((b) => (
                 <TableRow key={b.landlordId}>
                   <TableCell className="font-medium">{lookups.personName(b.landlordId)}</TableCell>
                   <TableCell className="text-right tabular-nums">{amt(b.collected)}</TableCell>
@@ -71,6 +72,7 @@ export default function LandlordPayoutsPage() {
             )}
           </TableBody>
         </Table>
+        {balancePager}
         <p className="mt-2 text-xs text-muted-foreground">Only landlords with landlord-payee leases (or deposits they hold) have a balance here.</p>
       </Panel>
       <Panel title="Payouts">
@@ -92,7 +94,7 @@ export default function LandlordPayoutsPage() {
             ) : !payouts?.length ? (
               <EmptyRow cols={7} />
             ) : (
-              payouts.map((p) => (
+              payoutRows.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell className="font-medium">{p.payoutNumber}</TableCell>
                   <TableCell>{fmtDate(p.payoutDate)}</TableCell>
@@ -106,6 +108,7 @@ export default function LandlordPayoutsPage() {
             )}
           </TableBody>
         </Table>
+        {payoutPager}
       </Panel>
 
       <ActionDialog

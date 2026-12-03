@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { accountingApi, lookups } from '@/lib/finance/api';
 import type { DepositTxn, DepositTxnType } from '@/lib/finance/types';
-import { ActionDialog, BuildingSelect, DemoNotice, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, StatCard, TableSkeleton, amt, fmtDate, humanize, money, newId, useQuery } from '@/components/finance/ui';
+import { ActionDialog, BuildingSelect, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, StatCard, TableSkeleton, amt, fmtDate, humanize, money, newId, useQuery, usePaged } from '@/components/finance/ui';
 
 type Reg = Awaited<ReturnType<typeof accountingApi.depositRegister>>[number];
 
@@ -28,6 +28,7 @@ export default function DepositsPage() {
   const [hist, setHist] = useState<Reg | null>(null);
 
   const rows = useMemo(() => (data ?? []).filter((r) => (!f.buildingId || r.buildingId === f.buildingId) && (!f.status || r.depositStatus === f.status) && (!f.heldBy || r.heldBy === f.heldBy)), [data, f]);
+  const { pageRows, pager } = usePaged(rows);
   const held = (data ?? []).filter((r) => r.heldBy === 'DOMAIN').reduce((a, r) => a + r.held, 0);
   const heldLandlord = (data ?? []).filter((r) => r.heldBy === 'LANDLORD').reduce((a, r) => a + r.held, 0);
   const movedNov = (txns ?? []).filter((t) => t.txnDate.startsWith('2026-1') && t.txnType !== 'COLLECT').reduce((a, t) => a + t.amount, 0);
@@ -35,7 +36,6 @@ export default function DepositsPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader title="Security deposits" subtitle="Deposits held per agreement, and every collection, deduction, refund and forfeit" />
-      <DemoNotice />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Held by domain" value={money(held)} hint="Security Deposit Liability" icon={ShieldCheck} loading={loading} />
         <StatCard label="Held by landlords" value={money(heldLandlord)} hint="Tracked in Landlord Payable" icon={Landmark} tone="bg-orange-100 text-orange-700" loading={loading} />
@@ -69,7 +69,7 @@ export default function DepositsPage() {
               ) : rows.length === 0 ? (
                 <EmptyRow cols={10} />
               ) : (
-                rows.map((r) => (
+                pageRows.map((r) => (
                   <TableRow key={r.agreementRef}>
                     <TableCell className="font-medium">
                       {r.agreementRef}
@@ -105,6 +105,7 @@ export default function DepositsPage() {
               )}
             </TableBody>
           </Table>
+          {pager}
         </div>
       </Panel>
 

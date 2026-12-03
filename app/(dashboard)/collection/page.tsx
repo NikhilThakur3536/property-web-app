@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Banknote, Bell, FilePlus2, Percent, Search, Wallet, Zap } from 'lucide-react';
+import { Banknote, Bell, Download, FilePlus2, Search, Settings2, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,17 +11,16 @@ import { collectionApi, lookups } from '@/lib/finance/api';
 import {
   ActionDialog,
   BuildingSelect,
-  DemoNotice,
   EmptyRow,
   FinBadge,
   NativeSelect,
-  PageHeader,
   Pager,
   Panel,
   RowLink,
-  StatCard,
+  StatStrip,
   TableSkeleton,
   amt,
+  downloadCsv,
   fmtDate,
   humanize,
   money,
@@ -67,50 +66,90 @@ export default function CollectionPage() {
   const billed = nov.reduce((a, i) => a + i.totalAmount, 0);
   const collected = nov.reduce((a, i) => a + i.paidAmount, 0);
   const overdue = invoices.filter((i) => i.invoiceStatus === 'OVERDUE');
+  const exportRows = () => {
+    const list = selected.length ? rows.filter((i) => selected.includes(i.id)) : rows;
+    if (!list.length) return toast.error('No invoices to export');
+    downloadCsv(
+      `collection-invoices-${lookups.today}.csv`,
+      ['Invoice', 'Type', 'Categories', 'Payer', 'Payer type', 'Building', 'Units', 'Period start', 'Period end', 'Issued', 'Due', 'Subtotal', 'VAT', 'Late fee', 'Total', 'Paid', 'Balance', 'Status'],
+      list.map((i) => [
+        i.invoiceNumber,
+        humanize(i.invoiceType),
+        [...new Set(i.items.map((x) => lookups.collectionCategoryName(x.collectionCategoryId)))].join('; '),
+        lookups.personName(i.payerUserId),
+        humanize(i.payerType),
+        lookups.buildingName(i.buildingId),
+        [...new Set(i.items.map((x) => lookups.unitLabel(x.propertyId)))].join('; '),
+        i.periodStart,
+        i.periodEnd,
+        i.issueDate,
+        i.dueDate,
+        i.subtotal.toFixed(2),
+        i.taxAmount.toFixed(2),
+        i.lateFeeAmount.toFixed(2),
+        i.totalAmount.toFixed(2),
+        i.paidAmount.toFixed(2),
+        i.balanceAmount.toFixed(2),
+        humanize(i.invoiceStatus),
+      ])
+    );
+    toast.success(`Exported ${list.length} invoice(s)`);
+  };
   const openSelected = invoices.filter((i) => selected.includes(i.id) && OPEN_COLLECTION.includes(i.invoiceStatus));
 
   return (
-    <div className="space-y-6 p-6">
-      <PageHeader
-        title="Collection invoices"
-        subtitle="Separate invoices to tenants and landlords for building charges (maintenance, tax, parking, cost recovery)"
-        actions={
-          <>
-            <Button variant="outline" asChild>
-              <Link href="/collection/charges">Building charges</Link>
-            </Button>
-            <Button variant="outline" onClick={() => setDialog('oneoff')}>
-              <FilePlus2 className="h-4 w-4 mr-1" /> One-off invoice
-            </Button>
-            <Button variant="outline" onClick={() => setDialog('pay')}>
-              <Banknote className="h-4 w-4 mr-1" /> Record payment
-            </Button>
-            <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDialog('generate')}>
-              <Zap className="h-4 w-4 mr-1" /> Generate
-            </Button>
-          </>
-        }
-      />
-      <DemoNotice />
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Billed (Nov 2026)" value={money(billed)} icon={Wallet} loading={loading} />
-        <StatCard label="Collected (Nov 2026)" value={money(collected)} icon={Banknote} tone="bg-emerald-100 text-emerald-700" loading={loading} />
-        <StatCard label="Collection rate" value={billed ? `${Math.round((collected / billed) * 100)}%` : '—'} hint={`Outstanding ${money(billed - collected)}`} icon={Percent} tone="bg-purple-100 text-purple-700" loading={loading} />
-        <StatCard label="Overdue" value={overdue.length} hint={money(overdue.reduce((a, i) => a + i.balanceAmount, 0))} icon={AlertTriangle} tone="bg-red-100 text-red-700" loading={loading} />
+    <div className="space-y-4 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold leading-tight">Collection invoices</h1>
+          <p className="text-xs text-muted-foreground">Rent, building charges, cost recovery and one-off fees</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="ghost" asChild title="Building charges">
+            <Link href="/collection/charges">
+              <Settings2 className="h-4 w-4 sm:mr-1" />
+              <span className="hidden sm:inline">Charges</span>
+            </Link>
+          </Button>
+          <Button size="sm" variant="outline" onClick={exportRows} disabled={loading} title={selected.length ? `Export ${selected.length} selected` : 'Export invoices matching the filters (CSV)'}>
+            <Download className="h-4 w-4 sm:mr-1" />
+            <span className="hidden sm:inline">{selected.length ? `Export (${selected.length})` : 'Export'}</span>
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setDialog('oneoff')} title="One-off invoice">
+            <FilePlus2 className="h-4 w-4 sm:mr-1" />
+            <span className="hidden sm:inline">One-off</span>
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setDialog('pay')} title="Record payment">
+            <Banknote className="h-4 w-4 sm:mr-1" />
+            <span className="hidden sm:inline">Record payment</span>
+          </Button>
+          <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDialog('generate')}>
+            <Zap className="h-4 w-4 mr-1" /> Generate
+          </Button>
+        </div>
       </div>
 
-      <Panel>
-        <div className="space-y-4 pt-2">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="relative sm:col-span-1">
+      <StatStrip
+        loading={loading}
+        items={[
+          { label: 'Billed · Nov 2026', value: money(billed) },
+          { label: 'Collected · Nov 2026', value: money(collected), tone: 'text-emerald-700' },
+          { label: 'Collection rate', value: billed ? `${Math.round((collected / billed) * 100)}%` : '—', hint: `Outstanding ${money(billed - collected)}` },
+          { label: 'Overdue invoices', value: overdue.length, hint: money(overdue.reduce((a, i) => a + i.balanceAmount, 0)), tone: overdue.length ? 'text-red-600' : undefined },
+        ]}
+      />
+
+      <Panel className="py-4" contentClassName="px-4">
+        <div className="space-y-3">
+          <div className="grid gap-2 grid-cols-2 lg:grid-cols-4 [&_select]:h-9 [&_input]:h-9">
+            <div className="relative col-span-2 lg:col-span-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input className="pl-9" placeholder="Invoice, payer or unit" value={f.search} onChange={(e) => set('search')(e.target.value)} />
             </div>
             <NativeSelect value={f.status} onChange={set('status')} options={STATUSES} placeholder="All statuses" />
-            <NativeSelect value={f.category} onChange={set('category')} options={(cats ?? []).filter((c) => !c.billedElsewhere).map((c) => ({ value: c.id, label: c.name }))} placeholder="All categories" />
+            <NativeSelect value={f.category} onChange={set('category')} options={(cats ?? []).map((c) => ({ value: c.id, label: c.name }))} placeholder="All categories" />
             <NativeSelect value={f.payerType} onChange={set('payerType')} options={['TENANT', 'LANDLORD']} placeholder="Tenants & landlords" />
-            <NativeSelect value={f.invoiceType} onChange={set('invoiceType')} options={['RECURRING', 'ONE_OFF', 'COST_RECOVERY']} placeholder="All types" />
+            <NativeSelect value={f.invoiceType} onChange={set('invoiceType')} options={['RENT', 'RECURRING', 'ONE_OFF', 'COST_RECOVERY']} placeholder="All types" />
             <BuildingSelect value={f.buildingId} onChange={(v) => setF((p) => ({ ...p, buildingId: v, unitId: '' }))} className="sm:w-full" />
             <NativeSelect
               value={f.unitId}

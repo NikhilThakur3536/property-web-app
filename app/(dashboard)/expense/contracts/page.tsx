@@ -5,7 +5,7 @@ import { FileSignature, Plus, Repeat, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { expenseApi, lookups } from '@/lib/finance/api';
-import { BuildingSelect, DemoNotice, EmptyRow, FinBadge, NativeSelect, PageHeader, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { BuildingSelect, EmptyRow, FinBadge, NativeSelect, PageHeader, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, money, useQuery, usePaged } from '@/components/finance/ui';
 import { ALL_DATES, DateRangeFilter, FilterHead, type DateRange } from '@/components/finance/filters';
 import { ContractDialog } from '@/components/finance/contract-form';
 
@@ -23,6 +23,7 @@ export default function ExpenseContractsPage() {
     () => contracts.filter((c) => (!statuses.length || statuses.includes(c.contractStatus)) && (dates.preset === 'ALL' || ((!dates.to || c.startDate <= dates.to) && (!dates.from || !c.endDate || c.endDate >= dates.from))) && (!f.vendorId || c.vendorId === f.vendorId) && (!f.buildingId || c.buildings.some((b) => b.buildingId === f.buildingId))),
     [contracts, f, statuses, dates]
   );
+  const { pageRows, pager } = usePaged(rows);
   const active = contracts.filter((c) => c.contractStatus === 'ACTIVE');
   const monthly = active.reduce((a, c) => a + c.amountPerCycle / ({ MONTHLY: 1, QUARTERLY: 3, HALF_YEARLY: 6, YEARLY: 12 }[c.billingCycle] ?? 1), 0);
 
@@ -37,7 +38,6 @@ export default function ExpenseContractsPage() {
           </Button>
         }
       />
-      <DemoNotice />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Active contracts" value={active.length} icon={FileSignature} loading={loading} />
         <StatCard label="Committed cost / month" value={money(monthly)} hint="Before VAT" icon={Wallet} tone="bg-emerald-100 text-emerald-700" loading={loading} />
@@ -69,7 +69,7 @@ export default function ExpenseContractsPage() {
               ) : rows.length === 0 ? (
                 <EmptyRow cols={8} />
               ) : (
-                rows.map((c) => (
+                pageRows.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell>
                       <RowLink href={`/expense/contracts/${c.id}`}>{c.contractNumber}</RowLink>
@@ -91,6 +91,7 @@ export default function ExpenseContractsPage() {
               )}
             </TableBody>
           </Table>
+          {pager}
         </div>
       </Panel>
       <ContractDialog open={open} onOpenChange={setOpen} vendors={vendors ?? []} categories={categories ?? []} onSaved={(c) => setData((d) => [c, ...(d ?? [])])} />

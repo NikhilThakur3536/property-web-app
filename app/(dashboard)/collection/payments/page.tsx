@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { collectionApi, lookups } from '@/lib/finance/api';
 import type { CollectionPayment } from '@/lib/finance/types';
-import { ActionDialog, BuildingSelect, DemoNotice, EmptyRow, FinBadge, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { ActionDialog, BuildingSelect, EmptyRow, FinBadge, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
 import { RecordCollectionPaymentDialog, applyCollectionPayment } from '@/components/finance/collection-dialogs';
 
 const PER_PAGE = 10;
@@ -15,13 +15,14 @@ const PER_PAGE = 10;
 export default function CollectionPaymentsPage() {
   const { data, setData, loading } = useQuery(() => collectionApi.listPayments());
   const { data: invoices, setData: setInvoices } = useQuery(() => collectionApi.listInvoices());
-  const [f, setF] = useState({ status: '', method: '', buildingId: '' });
+  const { data: categories } = useQuery(() => collectionApi.listCategories());
+  const [f, setF] = useState({ status: '', method: '', buildingId: '', categoryId: '' });
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState<{ p: CollectionPayment; approve: boolean } | null>(null);
 
   const rows = useMemo(
-    () => (data ?? []).filter((p) => (!f.status || p.paymentStatus === f.status) && (!f.method || p.method === f.method) && (!f.buildingId || p.buildingId === f.buildingId)),
+    () => (data ?? []).filter((p) => (!f.status || p.paymentStatus === f.status) && (!f.method || p.method === f.method) && (!f.buildingId || p.buildingId === f.buildingId) && (!f.categoryId || (p.categoryIds ?? []).includes(f.categoryId))),
     [data, f]
   );
   const pending = (data ?? []).filter((p) => p.paymentStatus === 'PENDING_VERIFICATION');
@@ -32,14 +33,13 @@ export default function CollectionPaymentsPage() {
     <div className="space-y-6 p-6">
       <PageHeader
         title="Collection payments"
-        subtitle="Online payments, uploaded proofs and payments recorded by admins"
+        subtitle="Every payment received — rent, service charges, utilities, parking, amenities and fees — online, by uploaded proof or recorded by admins"
         actions={
           <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setOpen(true)}>
             <Plus className="h-4 w-4 mr-1" /> Record payment
           </Button>
         }
       />
-      <DemoNotice />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Waiting for verification" value={pending.length} hint={money(pending.reduce((a, p) => a + p.amount, 0))} icon={Clock} tone="bg-amber-100 text-amber-700" loading={loading} />
         <StatCard label="Received in Nov 2026" value={money(nov.reduce((a, p) => a + p.amount, 0))} hint={`${nov.length} payment(s)`} icon={Receipt} tone="bg-emerald-100 text-emerald-700" loading={loading} />
@@ -50,6 +50,7 @@ export default function CollectionPaymentsPage() {
           <div className="flex flex-col sm:flex-row gap-3">
             <NativeSelect value={f.status} onChange={(v) => { setF({ ...f, status: v }); setPage(1); }} options={['PENDING_VERIFICATION', 'COMPLETED', 'REJECTED', 'REFUNDED']} placeholder="All statuses" className="sm:w-56" />
             <NativeSelect value={f.method} onChange={(v) => { setF({ ...f, method: v }); setPage(1); }} options={['STRIPE', 'BANK_TRANSFER', 'CHEQUE', 'CASH']} placeholder="All methods" className="sm:w-44" />
+            <NativeSelect value={f.categoryId} onChange={(v) => { setF({ ...f, categoryId: v }); setPage(1); }} options={(categories ?? []).map((c) => ({ value: c.id, label: c.name }))} placeholder="All categories" className="sm:w-48" />
             <BuildingSelect value={f.buildingId} onChange={(v) => { setF({ ...f, buildingId: v }); setPage(1); }} />
           </div>
           <Table>
@@ -59,6 +60,7 @@ export default function CollectionPaymentsPage() {
                 <TableHead>Date</TableHead>
                 <TableHead>Payer</TableHead>
                 <TableHead>Building</TableHead>
+                <TableHead>Category</TableHead>
                 <TableHead>Method</TableHead>
                 <TableHead>Invoices</TableHead>
                 <TableHead className="text-right">Amount (AED)</TableHead>
@@ -68,9 +70,9 @@ export default function CollectionPaymentsPage() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableSkeleton cols={9} />
+                <TableSkeleton cols={10} />
               ) : rows.length === 0 ? (
-                <EmptyRow cols={9} />
+                <EmptyRow cols={10} />
               ) : (
                 rows.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((p) => (
                   <TableRow key={p.id}>
@@ -83,14 +85,33 @@ export default function CollectionPaymentsPage() {
                       {lookups.personName(p.payerUserId)}
                       <div className="text-xs text-muted-foreground">{p.payerType.toLowerCase()}</div>
                     </TableCell>
-                    <TableCell>{lookups.buildingName(p.buildingId)}</TableCell>
+                    <TableCell>
+                      {lookups.buildingName(p.buildingId)}
+                      {p.propertyId && <div className="text-xs text-muted-foreground">{lookups.unitLabel(p.propertyId)}</div>}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {(p.categoryIds ?? []).map((c) => (
+                          <span key={c} className="inline-flex whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                            {lookups.collectionCategoryName(c)}
+                          </span>
+                        ))}
+                      </div>
+                      {p.description && <div className="mt-0.5 text-xs text-muted-foreground">{p.description}</div>}
+                    </TableCell>
                     <TableCell>
                       {humanize(p.method)}
                       <div className="text-xs text-muted-foreground">by {p.recordedByType.toLowerCase().replace('_', ' ')}</div>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col">
-                        {p.allocations.length ? p.allocations.map((a) => <RowLink key={a.collectionInvoiceId} href={`/collection/invoices/${a.collectionInvoiceId}`}>{invNo(a.collectionInvoiceId)}</RowLink>) : <span className="text-muted-foreground">—</span>}
+                        {p.allocations.length ? (
+                          p.allocations.map((a) => <RowLink key={a.collectionInvoiceId} href={`/collection/invoices/${a.collectionInvoiceId}`}>{invNo(a.collectionInvoiceId)}</RowLink>)
+                        ) : p.rentInvoiceRef ? (
+                          <span className="font-medium">{p.rentInvoiceRef}</span>
+                        ) : (
+                          <span className="text-muted-foreground">{p.source === 'DIRECT' ? 'No invoice' : '—'}</span>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{amt(p.amount)}</TableCell>

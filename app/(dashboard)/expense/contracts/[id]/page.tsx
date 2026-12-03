@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { expenseApi, lookups } from '@/lib/finance/api';
-import { ALLOCATION_METHOD_LABEL, ActionDialog, DemoNotice, EmptyRow, FinBadge, KV, PageHeader, Panel, RowLink, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { ALLOCATION_METHOD_LABEL, ActionDialog, EmptyRow, FinBadge, KV, PageHeader, Panel, RowLink, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
 import { ContractDialog } from '@/components/finance/contract-form';
 
 export default function ContractDetailPage() {
@@ -59,7 +59,6 @@ export default function ContractDetailPage() {
           </>
         }
       />
-      <DemoNotice />
       <div className="grid gap-6 lg:grid-cols-3">
         <Panel
           title={

@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { accountingApi, lookups } from '@/lib/finance/api';
-import { DemoNotice, EmptyRow, FinBadge, KV, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, useQuery } from '@/components/finance/ui';
+import { EmptyRow, FinBadge, KV, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, useQuery } from '@/components/finance/ui';
 
 const PER_PAGE = 8;
 
@@ -45,7 +45,6 @@ export default function AccountingOverviewPage() {
           </>
         }
       />
-      <DemoNotice />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Journals posted (Nov)" value={postedThisMonth} icon={BookOpen} loading={jl} />

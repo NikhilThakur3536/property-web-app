@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { accountingApi, lookups } from '@/lib/finance/api';
 import type { AccountingPeriod, FiscalYear } from '@/lib/finance/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ActionDialog, DemoNotice, FinBadge, PageHeader, Panel, fmtDate, money, useQuery } from '@/components/finance/ui';
+import { ActionDialog, FinBadge, PageHeader, Panel, fmtDate, money, useQuery } from '@/components/finance/ui';
 
 type Pending = { kind: 'close' | 'reopen'; year: FiscalYear; period: AccountingPeriod } | { kind: 'closeYear' | 'reopenYear'; year: FiscalYear } | { kind: 'newYear' } | null;
 
@@ -31,7 +31,6 @@ export default function PeriodsPage() {
           </Button>
         }
       />
-      <DemoNotice />
       {loading && <Skeleton className="h-64 w-full" />}
       {(years ?? []).map((y) => {
         const closedCount = y.periods.filter((p) => p.isClosed).length;

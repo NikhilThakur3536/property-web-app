@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { accountingApi, lookups } from '@/lib/finance/api';
 import type { Account, AccountType, PostingMapping } from '@/lib/finance/types';
-import { ActionDialog, DemoNotice, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, TableSkeleton, amt, humanize, useQuery } from '@/components/finance/ui';
+import { ActionDialog, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, TableSkeleton, amt, humanize, useQuery, usePaged } from '@/components/finance/ui';
 
 const TYPES: AccountType[] = ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE'];
 
@@ -17,7 +17,6 @@ export default function ChartOfAccountsPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader title="Chart of accounts" subtitle="Standard real estate chart, posting roles and building cost centers" />
-      <DemoNotice />
       <Tabs defaultValue="accounts">
         <TabsList>
           <TabsTrigger value="accounts">Accounts</TabsTrigger>
@@ -165,6 +164,7 @@ function Mappings() {
   const [editing, setEditing] = useState<PostingMapping | null>(null);
   const [acc, setAcc] = useState('');
   const auto = (data ?? []).filter((m) => m.autoCreated).length;
+  const { pageRows, pager } = usePaged(data ?? []);
   return (
     <Panel>
       <p className="mb-3 text-sm text-muted-foreground">
@@ -186,7 +186,7 @@ function Mappings() {
           ) : !data?.length ? (
             <EmptyRow cols={5} />
           ) : (
-            data.map((m) => (
+            pageRows.map((m) => (
               <TableRow key={`${m.roleKey}-${m.buildingId}`}>
                 <TableCell className="font-mono text-xs">{m.roleKey}</TableCell>
                 <TableCell>{lookups.accountName(m.accountCode)}</TableCell>
@@ -209,6 +209,7 @@ function Mappings() {
           )}
         </TableBody>
       </Table>
+      {pager}
       <ActionDialog
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
@@ -235,6 +236,7 @@ function Mappings() {
 
 function CostCenters() {
   const { data, loading } = useQuery(() => accountingApi.listCostCenters());
+  const { pageRows, pager } = usePaged(data ?? []);
   return (
     <Panel>
       <p className="mb-3 text-sm text-muted-foreground">Every building is a cost center, created automatically when the building is added. All income and costs are tracked against it.</p>
@@ -251,7 +253,7 @@ function CostCenters() {
           {loading ? (
             <TableSkeleton cols={4} />
           ) : (
-            (data ?? []).map((c) => (
+            pageRows.map((c) => (
               <TableRow key={c.id}>
                 <TableCell className="font-mono text-xs">{c.code}</TableCell>
                 <TableCell className="font-medium">{c.name}</TableCell>
@@ -264,6 +266,7 @@ function CostCenters() {
           )}
         </TableBody>
       </Table>
+      {pager}
     </Panel>
   );
 }

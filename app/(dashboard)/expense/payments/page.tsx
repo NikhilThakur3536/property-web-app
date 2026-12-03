@@ -5,7 +5,7 @@ import { Banknote, HandCoins, Landmark, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { expenseApi, financeApi, lookups } from '@/lib/finance/api';
-import { DemoNotice, EmptyRow, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { EmptyRow, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
 import { ALL_DATES, DateRangeFilter, FilterHead, inDateRange, type DateRange } from '@/components/finance/filters';
 import { RecordSupplierPaymentDialog, applyPaymentToBills } from '@/components/finance/expense-dialogs';
 
@@ -45,7 +45,6 @@ export default function SupplierPaymentsPage() {
           </Button>
         }
       />
-      <DemoNotice />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Paid in Nov 2026" value={money(monthPaid)} icon={Banknote} tone="bg-emerald-100 text-emerald-700" loading={loading} />
         <StatCard label="Still owed" value={money(owed)} icon={Landmark} loading={!outstanding} />

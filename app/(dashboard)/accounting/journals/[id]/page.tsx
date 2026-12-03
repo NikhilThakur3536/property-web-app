@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { accountingApi, lookups } from '@/lib/finance/api';
-import { ActionDialog, DemoNotice, FinBadge, KV, PageHeader, Panel, RowLink, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { ActionDialog, FinBadge, KV, PageHeader, Panel, RowLink, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
 import { JournalLinesTable } from '@/components/finance/journal-view';
 
 const SOURCE_LINK: Record<string, (id: string) => string> = {
@@ -56,7 +56,6 @@ export default function JournalDetailPage() {
           </>
         }
       />
-      <DemoNotice />
       {!manual && (
         <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-4 py-2 text-sm text-slate-700">
           <Lock className="h-4 w-4" /> Created automatically by {humanize(j.sourceType)}. To change it, change the source document; the journal is reversed and re-posted for you.

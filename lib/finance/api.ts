@@ -65,9 +65,11 @@ export const collectionApi = {
   listCharges: () => respond(col.BUILDING_CHARGES),
   listOverrides: () => respond(col.CHARGE_OVERRIDES),
   chargeAmountForUnit: col.chargeAmountForUnit,
-  listInvoices: () => respond(col.COLLECTION_INVOICES),
-  getInvoice: (id: string) => respond(col.COLLECTION_INVOICES.find((i) => i.id === id) ?? null),
-  listPayments: () => respond(col.COLLECTION_PAYMENTS),
+  /** collection invoices plus rent invoices, so every income category can be followed in one list */
+  listInvoices: () => respond([...col.COLLECTION_INVOICES, ...acc.RENT_INVOICES].sort((a, b) => b.issueDate.localeCompare(a.issueDate) || b.invoiceNumber.localeCompare(a.invoiceNumber))),
+  getInvoice: (id: string) => respond([...col.COLLECTION_INVOICES, ...acc.RENT_INVOICES].find((i) => i.id === id) ?? null),
+  /** every incoming payment: rent receipts, collection invoice receipts and direct (no-invoice) payments */
+  listPayments: () => respond([...col.COLLECTION_PAYMENTS, ...acc.RENT_PAYMENTS, ...col.DIRECT_PAYMENTS].sort((a, b) => b.paymentDate.localeCompare(a.paymentDate) || b.receiptNumber.localeCompare(a.receiptNumber))),
   listReminders: (invoiceId: string) => respond(col.REMINDER_LOGS.filter((r) => r.collectionInvoiceId === invoiceId)),
 };
 

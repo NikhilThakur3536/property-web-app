@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { financeApi, lookups } from '@/lib/finance/api';
 import { Statement } from '@/components/finance/statement';
-import { BuildingSelect, DemoNotice, EmptyRow, PageHeader, Panel, TableSkeleton, amt, fmtDate, money, pct, useQuery } from '@/components/finance/ui';
+import { BuildingSelect, EmptyRow, PageHeader, Panel, TableSkeleton, amt, fmtDate, money, pct, useQuery } from '@/components/finance/ui';
 
 const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((a, r) => a + f(r), 0);
 const exportBtn = (
@@ -22,7 +22,6 @@ export default function FinanceReportsPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader title="Finance reports" subtitle="Building cost, collections and profit per building" />
-      <DemoNotice />
       <Tabs defaultValue="expense">
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="expense">Building expense</TabsTrigger>
