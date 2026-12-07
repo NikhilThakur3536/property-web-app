@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { accountingApi, lookups } from '@/lib/finance/api';
 import type { JournalLine } from '@/lib/finance/types';
 import { EmptyRow, FinBadge, Panel, RowLink, amt, fmtDate, useQuery } from './ui';
+import { usePermissions } from './permissions';
 
 export function JournalLinesTable({ lines }: { lines: JournalLine[] }) {
   const dr = lines.reduce((a, l) => a + l.debit, 0);
@@ -68,8 +69,15 @@ export function JournalLinesTable({ lines }: { lines: JournalLine[] }) {
 }
 
 /** "Accounting" card on a source document: the journals it created. */
-export function RelatedJournals({ sourceId, emptyText }: { sourceId: string; emptyText?: string }) {
-  const { data, loading } = useQuery(() => accountingApi.listJournals(), []);
+/** Journals posted for a bill / invoice / payment. Hidden for roles without journal access. */
+export function RelatedJournals(props: { sourceId: string; search?: string; emptyText?: string }) {
+  const { can } = usePermissions();
+  return can('JOURNAL') ? <RelatedJournalsInner {...props} /> : null;
+}
+
+function RelatedJournalsInner({ sourceId, search, emptyText }: { sourceId: string; search?: string; emptyText?: string }) {
+  // accounting may not be enabled yet: show "nothing posted" instead of an error
+  const { data, loading } = useQuery(() => accountingApi.listJournals(search ? { search } : {}).catch(() => []), [search]);
   const js = (data ?? []).filter((j) => j.sourceId === sourceId);
   return (
     <Panel

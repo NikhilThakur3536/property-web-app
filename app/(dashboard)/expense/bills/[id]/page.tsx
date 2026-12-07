@@ -2,14 +2,13 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft, Ban, CheckCircle2, HandCoins, Paperclip, Upload } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { expenseApi, lookups } from '@/lib/finance/api';
-import type { ExpenseBill } from '@/lib/finance/types';
+import { expenseApi, lookups, uploadMedia } from '@/lib/finance/api';
+import { usePermissions } from '@/components/finance/permissions';
 import {
   ALLOCATION_METHOD_LABEL,
   ActionDialog,
@@ -21,6 +20,7 @@ import {
   Panel,
   amt,
   fmtDate,
+  attempt,
   money,
   useQuery,
 } from '@/components/finance/ui';
@@ -33,13 +33,32 @@ export default function ExpenseBillPage() {
   const { id } = useParams<{ id: string }>();
   const { data: bill, setData: setBill, loading } = useQuery(() => expenseApi.getBill(id), [id]);
   const { data: vendors } = useQuery(() => expenseApi.listVendors());
-  const { data: payments, setData: setPayments } = useQuery(() => expenseApi.listPayments());
+  const { data: payments, setData: setPayments } = useQuery(() => expenseApi.listPayments({ expenseBillId: id }), [id]);
+  // the saved unit split once approved; before that a preview of what approval will write
+  const approved = !!bill && !['DRAFT', 'CANCELLED'].includes(bill.billStatus);
+  const { data: saved } = useQuery(() => (approved ? expenseApi.billAllocations(id) : Promise.resolve([])), [id, approved]);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [lineId, setLineId] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { can } = usePermissions();
 
   const line = bill?.lines.find((l) => l.id === (lineId || bill.lines[0]?.id));
-  const allocations = useMemo(() => (line ? expenseApi.allocateLine(line) : []), [line]);
-  const billPayments = (payments ?? []).filter((p) => p.allocations.some((a) => a.expenseBillId === id));
+  const allocations = !line ? [] : approved ? (saved ?? []).filter((a) => a.lineId === line.id) : expenseApi.allocateLine(line);
+  const billPayments = (payments ?? []).filter((p) => !p.allocations.length || p.allocations.some((a) => a.expenseBillId === id));
+
+  const attach = async (file: File | undefined) => {
+    if (!file || !bill) return;
+    setUploading(true);
+    const ok = await attempt(async () => {
+      const media = await uploadMedia(file);
+      await expenseApi.attachToBill(bill.id, media.id);
+      setBill((b) => (b ? { ...b, attachmentMediaId: media.id, attachmentName: file.name } : b));
+    }, 'Invoice attached');
+    setUploading(false);
+    if (fileRef.current) fileRef.current.value = '';
+    return ok;
+  };
 
   if (!bill) {
     return <div className="p-6">{loading ? <Skeleton className="h-64 w-full" /> : <p className="text-muted-foreground">Bill not found.</p>}</div>;
@@ -47,7 +66,6 @@ export default function ExpenseBillPage() {
 
   const vendor = vendors?.find((v) => v.id === bill.vendorId);
   const payable = ['APPROVED', 'PARTIALLY_PAID'].includes(bill.billStatus);
-  const update = (p: Partial<ExpenseBill>) => setBill((b) => (b ? { ...b, ...p } : b));
 
   return (
     <div className="space-y-6 p-6">
@@ -63,20 +81,27 @@ export default function ExpenseBillPage() {
             </Button>
             {bill.billStatus === 'DRAFT' && (
               <>
-                <Button variant="outline" onClick={() => toast.info('Upload will call expense/bill/upload-attachment')}>
-                  <Upload className="h-4 w-4 mr-1" /> Attach invoice
-                </Button>
-                <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDialog('approve')}>
-                  <CheckCircle2 className="h-4 w-4 mr-1" /> Approve
-                </Button>
+                {can('EXPENSE_BILL', 'UPDATE') && (
+                  <>
+                    <input ref={fileRef} type="file" accept=".pdf,image/*" className="hidden" onChange={(e) => attach(e.target.files?.[0])} />
+                    <Button variant="outline" disabled={uploading} onClick={() => fileRef.current?.click()}>
+                      <Upload className="h-4 w-4 mr-1" /> {uploading ? 'Uploading…' : 'Attach invoice'}
+                    </Button>
+                  </>
+                )}
+                {can('EXPENSE_BILL', 'APPROVE') && (
+                  <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDialog('approve')}>
+                    <CheckCircle2 className="h-4 w-4 mr-1" /> Approve
+                  </Button>
+                )}
               </>
             )}
-            {payable && (
+            {payable && can('EXPENSE_PAYMENT', 'CREATE') && (
               <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDialog('pay')}>
                 <HandCoins className="h-4 w-4 mr-1" /> Record payment
               </Button>
             )}
-            {(bill.billStatus === 'DRAFT' || (bill.billStatus === 'APPROVED' && bill.paidAmount === 0)) && (
+            {(bill.billStatus === 'DRAFT' || (bill.billStatus === 'APPROVED' && bill.paidAmount === 0)) && can('EXPENSE_BILL', 'UPDATE') && (
               <Button variant="destructive" onClick={() => setDialog('cancel')}>
                 <Ban className="h-4 w-4 mr-1" /> Cancel
               </Button>
@@ -103,10 +128,10 @@ export default function ExpenseBillPage() {
               ['Approved', bill.approvedAt ? fmtDate(bill.approvedAt, true) : '—'],
               [
                 'Attachment',
-                bill.attachmentName ? (
+                bill.attachmentMediaId ? (
                   <span className="inline-flex items-center gap-1">
                     <Paperclip className="h-3 w-3" />
-                    {bill.attachmentName}
+                    {bill.attachmentName ?? 'Invoice attached'}
                   </span>
                 ) : (
                   '—'
@@ -253,7 +278,7 @@ export default function ExpenseBillPage() {
         </Table>
       </Panel>
 
-      <RelatedJournals sourceId={bill.id} emptyText="Nothing posted yet. Approving the bill posts the expense per building and the amount owed to the supplier." />
+      <RelatedJournals sourceId={bill.id} search={bill.billNumber} emptyText="Nothing posted yet. Approving the bill posts the expense per building and the amount owed to the supplier." />
 
       <ActionDialog
         open={dialog === 'approve'}
@@ -261,9 +286,10 @@ export default function ExpenseBillPage() {
         title="Approve bill"
         description="Saves the unit cost split shown above and posts: expense per building (debit), VAT input (debit), owed to supplier (credit)."
         confirmLabel="Approve"
-        onConfirm={() => {
-          update({ billStatus: 'APPROVED', approvedAt: new Date().toISOString(), vendorInvoiceNumber: bill.vendorInvoiceNumber ?? 'ENTERED-ON-APPROVAL' });
-          toast.success('Bill approved');
+        onConfirm={async () => {
+          const b = await attempt(() => expenseApi.approveBill(bill.id), 'Bill approved');
+          if (!b) return false;
+          setBill(b);
         }}
       />
       <ActionDialog
@@ -275,9 +301,10 @@ export default function ExpenseBillPage() {
         reasonLabel="Reason"
         reasonRequired
         confirmLabel="Cancel bill"
-        onConfirm={(reason) => {
-          update({ billStatus: 'CANCELLED', cancelReason: reason });
-          toast.success('Bill cancelled');
+        onConfirm={async (reason) => {
+          const b = await attempt(() => expenseApi.cancelBill(bill.id, reason), 'Bill cancelled');
+          if (!b) return false;
+          setBill(b);
         }}
       />
       <RecordSupplierPaymentDialog

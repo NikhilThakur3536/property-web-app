@@ -53,6 +53,7 @@ export default function AgreementDetailPage() {
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [firstInvoice, setFirstInvoice] = useState(true);
+  const [withBuildingCharges, setWithBuildingCharges] = useState(true);
   const [endDate, setEndDate] = useState(today());
   const [periodStart, setPeriodStart] = useState(today());
   const [dueDate, setDueDate] = useState(today());
@@ -220,11 +221,15 @@ export default function AgreementDetailPage() {
         title="Activate agreement"
         description="Starts billing on the configured cycle. The tenant is notified."
         confirmLabel="Activate"
-        onConfirm={() => act(activateRentAgreement({ rentAgreementId: a.id, generateFirstInvoice: firstInvoice }), 'Agreement activated')}
+        onConfirm={() => act(activateRentAgreement({ rentAgreementId: a.id, generateFirstInvoice: firstInvoice, includeBuildingCharges: withBuildingCharges }), 'Agreement activated')}
       >
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={firstInvoice} onChange={(e) => setFirstInvoice(e.target.checked)} />
           Generate the first invoice now
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={withBuildingCharges} onChange={(e) => setWithBuildingCharges(e.target.checked)} />
+          Bring in the building&apos;s charges included in rent first
         </label>
       </ActionDialog>
 

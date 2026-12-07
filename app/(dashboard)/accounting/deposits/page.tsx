@@ -6,11 +6,11 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { accountingApi, lookups } from '@/lib/finance/api';
+import { sampleApi, sampleLookups } from '@/lib/finance/api';
 import type { DepositTxn, DepositTxnType } from '@/lib/finance/types';
-import { ActionDialog, BuildingSelect, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, StatCard, TableSkeleton, amt, fmtDate, humanize, money, newId, useQuery, usePaged } from '@/components/finance/ui';
+import { ActionDialog, BuildingSelect, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, StatCard, TableSkeleton, amt, fmtDate, humanize, money, newId, useQuery, usePaged, SampleNotice } from '@/components/finance/ui';
 
-type Reg = Awaited<ReturnType<typeof accountingApi.depositRegister>>[number];
+type Reg = Awaited<ReturnType<typeof sampleApi.depositRegister>>[number];
 
 const ACTIONS: { value: DepositTxnType; label: string; hint: string }[] = [
   { value: 'COLLECT', label: 'Collect', hint: 'Money received from the tenant. Held as owed back to them.' },
@@ -21,8 +21,8 @@ const ACTIONS: { value: DepositTxnType; label: string; hint: string }[] = [
 ];
 
 export default function DepositsPage() {
-  const { data, setData, loading } = useQuery(() => accountingApi.depositRegister());
-  const { data: txns, setData: setTxns } = useQuery(() => accountingApi.listDepositTxns());
+  const { data, setData, loading } = useQuery(() => sampleApi.depositRegister());
+  const { data: txns, setData: setTxns } = useQuery(() => sampleApi.listDepositTxns());
   const [f, setF] = useState({ buildingId: '', status: '', heldBy: '' });
   const [act, setAct] = useState<Reg | null>(null);
   const [hist, setHist] = useState<Reg | null>(null);
@@ -36,6 +36,7 @@ export default function DepositsPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader title="Security deposits" subtitle="Deposits held per agreement, and every collection, deduction, refund and forfeit" />
+      <SampleNotice what="Security deposits" />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Held by domain" value={money(held)} hint="Security Deposit Liability" icon={ShieldCheck} loading={loading} />
         <StatCard label="Held by landlords" value={money(heldLandlord)} hint="Tracked in Landlord Payable" icon={Landmark} tone="bg-orange-100 text-orange-700" loading={loading} />
@@ -44,7 +45,7 @@ export default function DepositsPage() {
       <Panel title="Deposit register">
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row gap-3">
-            <BuildingSelect value={f.buildingId} onChange={(v) => setF({ ...f, buildingId: v })} />
+            <BuildingSelect buildings={sampleLookups.buildings} value={f.buildingId} onChange={(v) => setF({ ...f, buildingId: v })} />
             <NativeSelect value={f.status} onChange={(v) => setF({ ...f, status: v })} options={['HELD', 'PARTIALLY_HELD', 'SETTLED', 'FORFEITED']} placeholder="All statuses" className="sm:w-44" />
             <NativeSelect value={f.heldBy} onChange={(v) => setF({ ...f, heldBy: v })} options={[{ value: 'DOMAIN', label: 'Held by domain' }, { value: 'LANDLORD', label: 'Held by landlord' }]} placeholder="Anyone" className="sm:w-44" />
           </div>
@@ -75,10 +76,10 @@ export default function DepositsPage() {
                       {r.agreementRef}
                       <div className="text-xs text-muted-foreground">{humanize(r.agreementStatus)}</div>
                     </TableCell>
-                    <TableCell>{lookups.personName(r.tenantId)}</TableCell>
+                    <TableCell>{sampleLookups.personName(r.tenantId)}</TableCell>
                     <TableCell>
-                      {lookups.unitLabel(r.propertyId)}
-                      <div className="text-xs text-muted-foreground">{lookups.buildingName(r.buildingId)}</div>
+                      {sampleLookups.unitLabel(r.propertyId)}
+                      <div className="text-xs text-muted-foreground">{sampleLookups.buildingName(r.buildingId)}</div>
                     </TableCell>
                     <TableCell>
                       <FinBadge status={r.heldBy} />
@@ -162,7 +163,7 @@ export default function DepositsPage() {
 function DepositActionDialog({ reg, onClose, onSaved }: { reg: Reg | null; onClose: () => void; onSaved: (t: DepositTxn) => void }) {
   const [type, setType] = useState<DepositTxnType>('REFUND');
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(lookups.today);
+  const [date, setDate] = useState(sampleLookups.today);
   const [method, setMethod] = useState('BANK_TRANSFER');
   const action = ACTIONS.find((a) => a.value === type)!;
   const max = type === 'COLLECT' ? Infinity : reg?.held ?? 0;
@@ -171,7 +172,7 @@ function DepositActionDialog({ reg, onClose, onSaved }: { reg: Reg | null; onClo
       open={!!reg}
       onOpenChange={(o) => !o && onClose()}
       title={`Deposit · ${reg?.agreementRef ?? ''}`}
-      description={`${lookups.personName(reg?.tenantId)} · held now ${money(reg?.held ?? 0)}`}
+      description={`${sampleLookups.personName(reg?.tenantId)} · held now ${money(reg?.held ?? 0)}`}
       reasonLabel="Notes"
       confirmLabel="Record"
       onConfirm={(notes) => {

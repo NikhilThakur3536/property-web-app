@@ -4,20 +4,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { lookups } from '@/lib/finance/api';
+import { expenseApi, lookups } from '@/lib/finance/api';
 import type { ExpenseBill, ExpensePayment, ExpenseVendor, PaymentMethod } from '@/lib/finance/types';
-import { ActionDialog, EmptyRow, Field, NativeSelect, amt, fmtDate, money, newId } from './ui';
+import { ActionDialog, EmptyRow, Field, NativeSelect, amt, attempt, fmtDate, money } from './ui';
 
 const METHODS: PaymentMethod[] = ['BANK_TRANSFER', 'CHEQUE', 'CASH', 'CARD', 'OTHER'];
-const PAID_FROM = [
-  { value: 'BANK_ACCOUNT', label: 'Bank Account - ENBD Operating' },
-  { value: 'BANK_ADCB_DEPOSITS', label: 'Bank Account - ADCB Deposits' },
-  { value: 'CASH_IN_HAND', label: 'Cash in Hand' },
-];
 
 /**
  * Record a payment to a supplier and allocate it across that supplier's open bills
- * (expense/payment/record). Oldest bills are filled first; amounts can be edited.
+ * (expense/payment/record). Oldest bills are filled first; amounts can be edited. The bank or cash
+ * account it is paid from comes from the accounting posting mappings.
  */
 export function RecordSupplierPaymentDialog({
   open,
@@ -37,7 +33,7 @@ export function RecordSupplierPaymentDialog({
   onSaved: (p: ExpensePayment) => void;
 }) {
   const [vendorId, setVendorId] = useState(fixedVendorId ?? '');
-  const [form, setForm] = useState({ amount: '', paymentDate: lookups.today, paymentMethod: 'BANK_TRANSFER', paidFrom: 'BANK_ACCOUNT', reference: '', chequeNumber: '', notes: '' });
+  const [form, setForm] = useState({ amount: '', paymentDate: lookups.today, paymentMethod: 'BANK_TRANSFER', reference: '', chequeNumber: '', chequeDate: '', notes: '' });
   const [alloc, setAlloc] = useState<Record<string, string>>({});
 
   const openBills = useMemo(
@@ -51,7 +47,7 @@ export function RecordSupplierPaymentDialog({
   useEffect(() => {
     if (!open) return;
     setVendorId(fixedVendorId ?? '');
-    setForm((f) => ({ ...f, amount: '', reference: '', chequeNumber: '', notes: '' }));
+    setForm((f) => ({ ...f, amount: '', reference: '', chequeNumber: '', chequeDate: '', notes: '' }));
     setAlloc({});
   }, [open, fixedVendorId]);
 
@@ -79,7 +75,7 @@ export function RecordSupplierPaymentDialog({
       title="Record supplier payment"
       description="Clears the amount owed to the supplier and reduces the bank or cash account you paid from."
       confirmLabel="Record payment"
-      onConfirm={() => {
+      onConfirm={async () => {
         if (!vendorId || amount <= 0) {
           toast.error('Choose a supplier and enter an amount');
           return false;
@@ -88,22 +84,30 @@ export function RecordSupplierPaymentDialog({
           toast.error(`Allocated ${amt(allocated)} must equal the payment ${amt(amount)}`);
           return false;
         }
-        onSaved({
-          id: newId('ep'),
-          paymentNumber: `EXPPAY-${String(Math.floor(Math.random() * 90000) + 10000)}`,
-          vendorId,
-          paymentDate: form.paymentDate,
-          amount,
-          paymentMethod: form.paymentMethod as PaymentMethod,
-          transactionReference: form.reference || undefined,
-          chequeNumber: form.chequeNumber || undefined,
-          paidFromAccountCode: form.paidFrom,
-          notes: form.notes || undefined,
-          allocations: Object.entries(alloc)
-            .filter(([, v]) => Number(v) > 0)
-            .map(([expenseBillId, v]) => ({ expenseBillId, amount: Number(v) })),
-        });
-        toast.success('Payment recorded');
+        const allocations = Object.entries(alloc)
+          .filter(([, v]) => Number(v) > 0)
+          .map(([expenseBillId, v]) => ({ expenseBillId, amount: Number(v) }));
+        if (!allocations.length) {
+          toast.error('Allocate the payment to at least one approved bill');
+          return false;
+        }
+        const saved = await attempt(
+          () =>
+            expenseApi.recordPayment({
+              vendorId,
+              paymentDate: form.paymentDate,
+              amount,
+              paymentMethod: form.paymentMethod,
+              transactionReference: form.reference || undefined,
+              chequeNumber: form.chequeNumber || undefined,
+              chequeDate: form.chequeDate || null,
+              notes: form.notes || undefined,
+              allocations,
+            }),
+          'Payment recorded'
+        );
+        if (!saved) return false;
+        onSaved(saved.allocations.length ? saved : { ...saved, allocations });
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -119,13 +123,15 @@ export function RecordSupplierPaymentDialog({
         <Field label="Method">
           <NativeSelect value={form.paymentMethod} onChange={set('paymentMethod')} options={METHODS} />
         </Field>
-        <Field label="Paid from account">
-          <NativeSelect value={form.paidFrom} onChange={set('paidFrom')} options={PAID_FROM} />
-        </Field>
         {form.paymentMethod === 'CHEQUE' ? (
-          <Field label="Cheque number">
-            <Input value={form.chequeNumber} onChange={(e) => set('chequeNumber')(e.target.value)} />
-          </Field>
+          <>
+            <Field label="Cheque number">
+              <Input value={form.chequeNumber} onChange={(e) => set('chequeNumber')(e.target.value)} />
+            </Field>
+            <Field label="Cheque date">
+              <Input type="date" value={form.chequeDate} onChange={(e) => set('chequeDate')(e.target.value)} />
+            </Field>
+          </>
         ) : (
           <Field label="Transaction reference">
             <Input value={form.reference} onChange={(e) => set('reference')(e.target.value)} />
@@ -162,6 +168,9 @@ export function RecordSupplierPaymentDialog({
           </TableBody>
         </Table>
       </div>
+      <Field label="Notes">
+        <Input value={form.notes} onChange={(e) => set('notes')(e.target.value)} />
+      </Field>
       <p className={`text-sm ${Math.abs(allocated - amount) > 0.009 ? 'text-red-600' : 'text-muted-foreground'}`}>
         Allocated {money(allocated)} of {money(amount)}
       </p>

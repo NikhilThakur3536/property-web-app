@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ export default function NewAgreementPage() {
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
   const run = useRun();
+  const [withBuildingCharges, setWithBuildingCharges] = useState(true);
   const settings = useSelector((s: RootState) => s.rent.settings);
 
   useEffect(() => {
@@ -34,11 +35,18 @@ export default function NewAgreementPage() {
           </Button>
         }
       />
+      <label className="flex items-start gap-2 rounded-lg border bg-white p-3 text-sm">
+        <input type="checkbox" className="mt-0.5" checked={withBuildingCharges} onChange={(e) => setWithBuildingCharges(e.target.checked)} />
+        <span>
+          <span className="font-medium">Add the building&apos;s charges included in rent</span>
+          <span className="block text-muted-foreground">Charges set to &quot;Included in rent&quot; in Collection → Building charges are added as extra lines, for example security or maintenance.</span>
+        </span>
+      </label>
       <AgreementForm
         settings={settings}
         submitLabel="Create draft"
         onSubmit={async (body) => {
-          const r = await run<RentAgreement>(addRentAgreement(body), 'Agreement created');
+          const r = await run<RentAgreement>(addRentAgreement({ ...body, includeBuildingCharges: withBuildingCharges }), 'Agreement created');
           if (r.ok) router.push(r.data?.id ? `/rent/agreements/${r.data.id}` : '/rent');
           return r.ok;
         }}

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { usePermissions } from '@/components/finance/permissions';
 import { expenseApi, lookups } from '@/lib/finance/api';
 import type { ExpenseBill } from '@/lib/finance/types';
 import {
@@ -40,6 +41,7 @@ export default function ExpenseBillsPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
   const [approveOpen, setApproveOpen] = useState(false);
+  const { can } = usePermissions();
   const bills = data ?? [];
 
   const rows = useMemo(
@@ -61,8 +63,9 @@ export default function ExpenseBillsPage() {
   };
 
   const month = lookups.today.slice(0, 7);
-  const lastMonth = '2026-11';
-  const monthCost = bills.filter((b) => b.billStatus !== 'CANCELLED' && b.billStatus !== 'DRAFT' && (b.periodStart ?? b.billDate).startsWith(lastMonth)).reduce((a, b) => a + b.totalAmount, 0);
+  const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+  const year = month.slice(0, 4);
+  const monthCost = bills.filter((b) => b.billStatus !== 'CANCELLED' && b.billStatus !== 'DRAFT' && (b.periodStart ?? b.billDate).startsWith(month)).reduce((a, b) => a + b.totalAmount, 0);
   const outstanding = bills.filter((b) => ['APPROVED', 'PARTIALLY_PAID'].includes(b.billStatus)).reduce((a, b) => a + b.balanceAmount, 0);
   const drafts = bills.filter((b) => b.billStatus === 'DRAFT');
   const overdue = bills.filter((b) => ['APPROVED', 'PARTIALLY_PAID'].includes(b.billStatus) && b.dueDate < lookups.today);
@@ -78,20 +81,22 @@ export default function ExpenseBillsPage() {
             <Button variant="outline" asChild>
               <Link href="/expense/payments">Supplier payments</Link>
             </Button>
-            <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
-              <Link href="/expense/bills/new">
-                <Plus className="h-4 w-4 mr-1" /> New bill
-              </Link>
-            </Button>
+            {can('EXPENSE_BILL', 'CREATE') && (
+              <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
+                <Link href="/expense/bills/new">
+                  <Plus className="h-4 w-4 mr-1" /> New bill
+                </Link>
+              </Button>
+            )}
           </>
         }
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Cost (Nov 2026)" value={money(monthCost)} hint="Approved bills, incl. VAT" icon={Wallet} loading={loading} />
+        <StatCard label={`Cost (${monthLabel})`} value={money(monthCost)} hint="Approved bills, incl. VAT" icon={Wallet} loading={loading} />
         <StatCard label="Owed to suppliers" value={money(outstanding)} hint={`${overdue.length} bill(s) overdue`} icon={AlertTriangle} tone="bg-red-100 text-red-700" loading={loading} />
-        <StatCard label="Draft bills" value={drafts.length} hint={`Auto-drafted for ${month}`} icon={FileClock} tone="bg-amber-100 text-amber-700" loading={loading} />
-        <StatCard label="Paid this year" value={money(bills.reduce((a, b) => a + b.paidAmount, 0))} icon={CheckCheck} tone="bg-emerald-100 text-emerald-700" loading={loading} />
+        <StatCard label="Draft bills" value={drafts.length} hint="Waiting for approval" icon={FileClock} tone="bg-amber-100 text-amber-700" loading={loading} />
+        <StatCard label="Paid this year" value={money(bills.filter((b) => b.billDate.startsWith(year)).reduce((a, b) => a + b.paidAmount, 0))} icon={CheckCheck} tone="bg-emerald-100 text-emerald-700" loading={loading} />
       </div>
 
       <Panel title="Supplier bills">
@@ -118,7 +123,7 @@ export default function ExpenseBillsPage() {
               <span>
                 {selected.length} selected, {selectedDrafts.length} draft
               </span>
-              <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" disabled={!selectedDrafts.length} onClick={() => setApproveOpen(true)}>
+              <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" disabled={!selectedDrafts.length || !can('EXPENSE_BILL', 'APPROVE')} onClick={() => setApproveOpen(true)}>
                 Approve drafts
               </Button>
             </div>
@@ -171,11 +176,16 @@ export default function ExpenseBillsPage() {
         title={`Approve ${selectedDrafts.length} draft bill(s)`}
         description="Approval writes the unit cost split and posts the bill to the books (expense against each building, amount owed to the supplier)."
         confirmLabel="Approve"
-        onConfirm={() => {
+        onConfirm={async () => {
           const ids = selectedDrafts.map((b) => b.id);
-          setData((d) => (d ?? []).map((b) => (ids.includes(b.id) ? { ...b, billStatus: 'APPROVED', approvedAt: new Date().toISOString() } : b)));
+          const done = await Promise.allSettled(ids.map((id) => expenseApi.approveBill(id)));
+          const approved = done.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+          const failed = done.flatMap((r) => (r.status === 'rejected' ? [String((r.reason as Error)?.message ?? r.reason)] : []));
+          setData((d) => (d ?? []).map((b) => approved.find((a) => a.id === b.id) ?? b));
           setSelected([]);
-          toast.success(`${ids.length} bill(s) approved`);
+          if (approved.length) toast.success(`${approved.length} bill(s) approved`);
+          if (failed.length) toast.error(`${failed.length} bill(s) not approved: ${failed[0]}`);
+          if (!approved.length) return false;
         }}
       />
     </div>

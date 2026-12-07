@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { expenseApi, lookups } from '@/lib/finance/api';
 import type { AllocationType, BillingCycle, ContractBuilding, ExpenseCategory, ExpenseContract, ExpenseVendor, UnitAllocationMethod } from '@/lib/finance/types';
-import { ALLOCATION_METHOD_LABEL, ActionDialog, Field, NativeSelect, amt, money, newId } from './ui';
+import { ALLOCATION_METHOD_LABEL, ActionDialog, Field, NativeSelect, amt, attempt, money } from './ui';
 
 const CYCLES: BillingCycle[] = ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY'];
 
@@ -84,7 +84,7 @@ export function ContractDialog({
       title={initial ? `Edit ${initial.contractNumber}` : 'New supplier contract'}
       description="A recurring agreement with a supplier. A draft bill is prepared each cycle, split across the buildings below."
       confirmLabel={initial ? 'Save changes' : 'Create contract'}
-      onConfirm={() => {
+      onConfirm={async () => {
         if (!f.vendorId || !f.expenseCategoryId || !f.title || total <= 0) {
           toast.error('Supplier, category, title and amount are required');
           return false;
@@ -93,24 +93,33 @@ export function ContractDialog({
           toast.error(`Building split adds up to ${money(splitSum)}, not ${money(total)}`);
           return false;
         }
-        onSaved({
-          id: initial?.id ?? newId('c'),
-          contractNumber: initial?.contractNumber ?? `CON-2026-${String(Math.floor(Math.random() * 900) + 100).padStart(4, '0')}`,
-          contractStatus: initial?.contractStatus ?? 'DRAFT',
-          vendorId: f.vendorId,
-          expenseCategoryId: f.expenseCategoryId,
-          title: f.title,
-          startDate: f.startDate,
-          endDate: f.endDate || null,
-          billingCycle: f.billingCycle as BillingCycle,
-          amountPerCycle: total,
-          taxPercent: Number(f.taxPercent || 0),
-          isTaxInclusive: f.isTaxInclusive,
-          autoDraftBills: f.autoDraftBills,
-          notes: f.notes || undefined,
-          buildings,
-        });
-        toast.success(initial ? 'Contract updated' : 'Contract created as draft');
+        // once active only the title, notes, end date and auto-drafting can change
+        const locked = initial && initial.contractStatus !== 'DRAFT';
+        const saved = await attempt(
+          () =>
+            expenseApi.saveContract(
+              locked
+                ? ({ id: initial.id, title: f.title, endDate: f.endDate || null, autoDraftBills: f.autoDraftBills, notes: f.notes || null })
+                : {
+                    id: initial?.id,
+                    vendorId: f.vendorId,
+                    expenseCategoryId: f.expenseCategoryId,
+                    title: f.title,
+                    startDate: f.startDate,
+                    endDate: f.endDate || null,
+                    billingCycle: f.billingCycle,
+                    amountPerCycle: total,
+                    taxPercent: Number(f.taxPercent || 0),
+                    isTaxInclusive: f.isTaxInclusive,
+                    autoDraftBills: f.autoDraftBills,
+                    notes: f.notes || null,
+                    buildings,
+                  }
+            ),
+          initial ? 'Contract updated' : 'Contract created as draft'
+        );
+        if (!saved) return false;
+        onSaved(saved);
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">

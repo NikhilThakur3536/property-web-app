@@ -170,16 +170,19 @@ export const connectPropertyToTenant = createAsyncThunk<
 });
 
 export const disconnectPropertyFromTenant = createAsyncThunk<
-  string,
+  { message: string; rentAgreementActive: boolean },
   { userId: string; propertyId: string },
   { rejectValue: string }
 >('tenant/disconnectProperty', async ({ userId, propertyId }, { rejectWithValue }) => {
   try {
-    const response = await api.post<{ message: string }>(
+    const response = await api.post<{ message: string; warning?: string; rentAgreementActive?: boolean; data?: { warning?: string; rentAgreementActive?: boolean } }>(
       '/tenant/property/disconnect',
       { userId, propertyId }
     );
-    return response.data.message;
+    const d = response.data;
+    // the unit still has an ACTIVE / ON_HOLD rent agreement (the disconnect happens anyway)
+    const rentAgreementActive = !!(d.rentAgreementActive || d.data?.rentAgreementActive || d.warning === 'RENT_AGREEMENT_ACTIVE' || d.data?.warning === 'RENT_AGREEMENT_ACTIVE');
+    return { message: d.message, rentAgreementActive };
   } catch (error: any) {
     return rejectWithValue(error.response?.data?.message || error.message || 'Network error');
   }

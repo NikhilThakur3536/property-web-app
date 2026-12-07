@@ -10,9 +10,10 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { expenseApi, lookups } from '@/lib/finance/api';
+import { expenseApi, lookups, uploadMedia } from '@/lib/finance/api';
+import { usePermissions } from '@/components/finance/permissions';
 import type { UnitAllocationMethod } from '@/lib/finance/types';
-import { ALLOCATION_METHOD_LABEL, Field, NativeSelect, PageHeader, Panel, amt, money, newId, useQuery } from '@/components/finance/ui';
+import { ALLOCATION_METHOD_LABEL, Field, NativeSelect, PageHeader, Panel, amt, attempt, money, newId, useQuery } from '@/components/finance/ui';
 
 type LineForm = { key: string; buildingId: string; expenseCategoryId: string; description: string; amount: string; taxPercent: string; method: UnitAllocationMethod; isRecoverable: boolean };
 
@@ -31,6 +32,8 @@ export default function NewExpenseBillPage() {
   const [h, setH] = useState({ vendorId: '', contractId: '', vendorInvoiceNumber: '', billDate: lookups.today, dueDate: addDays(lookups.today, 30), periodStart: '', periodEnd: '', notes: '' });
   const [lines, setLines] = useState<LineForm[]>([blankLine()]);
   const [file, setFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+  const { can } = usePermissions();
 
   const vendor = vendors?.find((v) => v.id === h.vendorId);
   const vendorContracts = (contracts ?? []).filter((c) => c.vendorId === h.vendorId && c.contractStatus === 'ACTIVE');
@@ -39,7 +42,7 @@ export default function NewExpenseBillPage() {
   const pickVendor = (vendorId: string) => {
     const v = vendors?.find((x) => x.id === vendorId);
     setH((x) => ({ ...x, vendorId, contractId: '', dueDate: addDays(x.billDate, v?.paymentTermsDays ?? 30) }));
-    setLines([blankLine(v?.categoryIds[0] ?? '')]);
+    setLines([blankLine(v?.categoryIds?.[0] ?? '')]);
   };
 
   const pickContract = (contractId: string) => {
@@ -69,11 +72,39 @@ export default function NewExpenseBillPage() {
   const subtotal = calc.reduce((a, c) => a + c.amount, 0);
   const tax = calc.reduce((a, c) => a + c.tax, 0);
 
-  const save = (approve: boolean) => {
+  const save = async (approve: boolean) => {
     if (!h.vendorId) return toast.error('Choose a supplier');
     if (lines.some((l) => !l.buildingId || !l.expenseCategoryId || !(Number(l.amount) > 0))) return toast.error('Each line needs a building, category and amount');
-    toast.success(approve ? 'Bill saved and approved' : 'Draft bill saved');
-    router.push('/expense');
+    setSaving(true);
+    const bill = await attempt(async () => {
+      const media = file ? await uploadMedia(file) : null;
+      return expenseApi.createBill({
+        vendorId: h.vendorId,
+        expenseContractId: h.contractId || null,
+        vendorInvoiceNumber: h.vendorInvoiceNumber || null,
+        billDate: h.billDate,
+        dueDate: h.dueDate || undefined,
+        periodStart: h.periodStart || null,
+        periodEnd: h.periodEnd || null,
+        attachmentMediaId: media?.id ?? null,
+        notes: h.notes || null,
+        lines: lines.map((l) => ({
+          expenseCategoryId: l.expenseCategoryId,
+          buildingId: l.buildingId,
+          description: l.description || undefined,
+          amount: Number(l.amount),
+          taxPercent: Number(l.taxPercent || 0),
+          unitAllocationMethod: l.method,
+          isRecoverable: l.isRecoverable,
+        })),
+      });
+    });
+    if (!bill) return setSaving(false);
+    if (approve) {
+      const ok = await attempt(() => expenseApi.approveBill(bill.id), 'Bill saved and approved');
+      if (!ok) toast.message('The bill was saved as a draft; approve it from the bill page.');
+    } else toast.success('Draft bill saved');
+    router.push(`/expense/bills/${bill.id}`);
   };
 
   return (
@@ -192,12 +223,14 @@ export default function NewExpenseBillPage() {
       </Panel>
 
       <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={() => save(false)}>
+        <Button variant="outline" disabled={saving} onClick={() => save(false)}>
           Save draft
         </Button>
-        <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => save(true)}>
-          Save & approve
-        </Button>
+        {can('EXPENSE_BILL', 'APPROVE') && (
+          <Button className="bg-emerald-600 hover:bg-emerald-700" disabled={saving} onClick={() => save(true)}>
+            Save & approve
+          </Button>
+        )}
       </div>
     </div>
   );

@@ -256,6 +256,7 @@ export default function PaymentsTable() {
       case 'AMENITY': return 'bg-blue-100 text-blue-800 hover:bg-blue-200';
       case 'MAINTENANCE': return 'bg-orange-100 text-orange-800 hover:bg-orange-200';
       case 'RENT': return 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200';
+      case 'COLLECTION': return 'bg-teal-100 text-teal-800 hover:bg-teal-200';
       default: return 'bg-gray-100 text-gray-800 hover:bg-gray-200';
     }
   };
@@ -265,6 +266,9 @@ export default function PaymentsTable() {
       case 'COMPLETED': return 'bg-green-100 text-green-800';
       case 'PENDING': return 'bg-yellow-100 text-yellow-800';
       case 'FAILED': return 'bg-red-100 text-red-800';
+      case 'PENDING_VERIFICATION': return 'bg-amber-100 text-amber-800';
+      case 'REJECTED': return 'bg-red-100 text-red-800';
+      case 'REFUNDED': return 'bg-slate-200 text-slate-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
@@ -275,6 +279,7 @@ export default function PaymentsTable() {
       AMENITY: 'Amenity Booking',
       MAINTENANCE: 'Maintenance',
       RENT: 'Rent Payment',
+      COLLECTION: 'Building Charges',
     };
     return labels[type] || type;
   };
@@ -422,6 +427,7 @@ export default function PaymentsTable() {
                   <SelectItem value="AMENITY">Amenity Booking</SelectItem>
                   <SelectItem value="MAINTENANCE">Maintenance</SelectItem>
                   <SelectItem value="RENT">Rent Payment</SelectItem>
+                  <SelectItem value="COLLECTION">Building Charges</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -434,6 +440,9 @@ export default function PaymentsTable() {
                   <SelectItem value="COMPLETED">Completed</SelectItem>
                   <SelectItem value="PENDING">Pending</SelectItem>
                   <SelectItem value="FAILED">Failed</SelectItem>
+                  <SelectItem value="PENDING_VERIFICATION">Proof to review</SelectItem>
+                  <SelectItem value="REJECTED">Rejected</SelectItem>
+                  <SelectItem value="REFUNDED">Refunded</SelectItem>
                 </SelectContent>
               </Select>
               <Dialog>

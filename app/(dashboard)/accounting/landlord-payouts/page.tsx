@@ -6,15 +6,15 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { accountingApi, lookups } from '@/lib/finance/api';
+import { sampleApi, sampleLookups } from '@/lib/finance/api';
 import type { PaymentMethod } from '@/lib/finance/types';
-import { ActionDialog, EmptyRow, Field, NativeSelect, PageHeader, Panel, StatCard, TableSkeleton, amt, fmtDate, humanize, money, newId, useQuery, usePaged } from '@/components/finance/ui';
+import { ActionDialog, EmptyRow, Field, NativeSelect, PageHeader, Panel, StatCard, TableSkeleton, amt, fmtDate, humanize, money, newId, useQuery, usePaged, SampleNotice } from '@/components/finance/ui';
 
 export default function LandlordPayoutsPage() {
-  const { data: balances, setData: setBalances, loading } = useQuery(() => accountingApi.landlordBalances());
-  const { data: payouts, setData: setPayouts, loading: pl } = useQuery(() => accountingApi.listLandlordPayouts());
+  const { data: balances, setData: setBalances, loading } = useQuery(() => sampleApi.landlordBalances());
+  const { data: payouts, setData: setPayouts, loading: pl } = useQuery(() => sampleApi.listLandlordPayouts());
   const [open, setOpen] = useState<string | null>(null);
-  const [f, setF] = useState({ amount: '', date: lookups.today, method: 'BANK_TRANSFER', reference: '' });
+  const [f, setF] = useState({ amount: '', date: sampleLookups.today, method: 'BANK_TRANSFER', reference: '' });
 
   const { pageRows: balanceRows, pager: balancePager } = usePaged(balances ?? []);
   const { pageRows: payoutRows, pager: payoutPager } = usePaged(payouts ?? []);
@@ -22,7 +22,7 @@ export default function LandlordPayoutsPage() {
   const paid = (payouts ?? []).reduce((a, p) => a + p.amount, 0);
   const openFor = (id: string) => {
     const b = balances?.find((x) => x.landlordId === id);
-    setF({ amount: String(b?.payable ?? ''), date: lookups.today, method: 'BANK_TRANSFER', reference: '' });
+    setF({ amount: String(b?.payable ?? ''), date: sampleLookups.today, method: 'BANK_TRANSFER', reference: '' });
     setOpen(id);
   };
 
@@ -32,11 +32,12 @@ export default function LandlordPayoutsPage() {
         title="Landlord payouts"
         subtitle="Rent collected on landlord-payee leases is owed to the landlord, not income. A payout clears it."
         actions={
-          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => openFor(balances?.find((b) => b.payable > 0)?.landlordId ?? lookups.landlords[0].id)}>
+          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => openFor(balances?.find((b) => b.payable > 0)?.landlordId ?? sampleLookups.landlords[0].id)}>
             <Plus className="h-4 w-4 mr-1" /> Record payout
           </Button>
         }
       />
+      <SampleNotice what="Landlord payouts" />
       <div className="grid gap-4 sm:grid-cols-2">
         <StatCard label="Owed to landlords" value={money(owed)} hint="Landlord Payable balance" icon={HandCoins} tone="bg-orange-100 text-orange-700" loading={loading} />
         <StatCard label="Paid out this year" value={money(paid)} icon={Banknote} tone="bg-emerald-100 text-emerald-700" loading={pl} />
@@ -58,7 +59,7 @@ export default function LandlordPayoutsPage() {
             ) : (
               balanceRows.map((b) => (
                 <TableRow key={b.landlordId}>
-                  <TableCell className="font-medium">{lookups.personName(b.landlordId)}</TableCell>
+                  <TableCell className="font-medium">{sampleLookups.personName(b.landlordId)}</TableCell>
                   <TableCell className="text-right tabular-nums">{amt(b.collected)}</TableCell>
                   <TableCell className="text-right tabular-nums">{amt(b.paidOut)}</TableCell>
                   <TableCell className={`text-right tabular-nums font-semibold ${b.payable > 0 ? 'text-orange-700' : ''}`}>{amt(b.payable)}</TableCell>
@@ -98,7 +99,7 @@ export default function LandlordPayoutsPage() {
                 <TableRow key={p.id}>
                   <TableCell className="font-medium">{p.payoutNumber}</TableCell>
                   <TableCell>{fmtDate(p.payoutDate)}</TableCell>
-                  <TableCell>{lookups.personName(p.landlordId)}</TableCell>
+                  <TableCell>{sampleLookups.personName(p.landlordId)}</TableCell>
                   <TableCell>{humanize(p.method)}</TableCell>
                   <TableCell>{p.reference ?? '—'}</TableCell>
                   <TableCell className="text-muted-foreground">{p.notes ?? ''}</TableCell>
@@ -130,7 +131,7 @@ export default function LandlordPayoutsPage() {
         }}
       >
         <Field label="Landlord">
-          <NativeSelect value={open ?? ''} onChange={(v) => openFor(v)} options={lookups.landlords.map((l) => ({ value: l.id, label: l.name }))} />
+          <NativeSelect value={open ?? ''} onChange={(v) => openFor(v)} options={sampleLookups.landlords.map((l) => ({ value: l.id, label: l.name }))} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Amount (AED)">

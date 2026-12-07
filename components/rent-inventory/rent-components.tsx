@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { accountingApi } from '@/lib/finance/api';
 import {
   openPaymentReceipt,
   recordRentPayment,
@@ -42,6 +43,25 @@ export const INVOICE_STATUSES = ['UPCOMING', 'DUE', 'OVERDUE', 'PARTIALLY_PAID',
 export const INVOICE_TYPES = ['RECURRING', 'ONE_OFF', 'PRORATED', 'FINAL', 'DAMAGE'] as const;
 export const PAYMENT_STATUSES = ['PENDING', 'PENDING_VERIFICATION', 'COMPLETED', 'FAILED', 'REJECTED', 'REFUNDED'] as const;
 export const OFFLINE_METHODS = ['CASH', 'CHEQUE', 'BANK_TRANSFER', 'OTHER'] as const;
+
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** Active cash and bank accounts, for "received into". Empty when accounting is off or not visible. */
+function useCashAccounts(open: boolean) {
+  const [list, setList] = useState<{ value: string; label: string }[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    accountingApi
+      .listAccounts()
+      .then((a) => live && setList(a.filter((x) => x.isCashOrBank && x.isActive && x.isPostingAllowed).map((x) => ({ value: x.id, label: `${x.name} (${x.code})` }))))
+      .catch(() => live && setList([]));
+    return () => {
+      live = false;
+    };
+  }, [open]);
+  return list;
+}
 export const CHARGE_TYPES = ['BASE_RENT', 'PARKING', 'AMENITY', 'SERVICE_CHARGE', 'UTILITY', 'TAX', 'OTHER'] as const;
 export const BILLING_CYCLES = ['MONTHLY', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL'] as const;
 export const OPEN_INVOICE = ['UPCOMING', 'DUE', 'OVERDUE', 'PARTIALLY_PAID'];
@@ -299,6 +319,7 @@ export function InvoicesTable({
 export function PaymentsTable({ rows, loading, onChanged }: { rows: RentPayment[]; loading?: boolean; onChanged?: () => void }) {
   const run = useRun();
   const [dialog, setDialog] = useState<{ kind: 'reject' | 'refund'; p: RentPayment } | null>(null);
+  const [refundDate, setRefundDate] = useState(todayIso());
   return (
     <>
       <div className="rounded-md border overflow-x-auto">
@@ -378,7 +399,7 @@ export function PaymentsTable({ rows, loading, onChanged }: { rows: RentPayment[
                       )}
                       {status === 'COMPLETED' && (
                         <>
-                          <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'refund', p })}>
+                          <Button size="sm" variant="ghost" onClick={() => (setRefundDate(todayIso()), setDialog({ kind: 'refund', p }))}>
                             <RotateCcw className="h-4 w-4 mr-1" /> Refund
                           </Button>
                           <Button
@@ -416,11 +437,17 @@ export function PaymentsTable({ rows, loading, onChanged }: { rows: RentPayment[
           const r =
             dialog.kind === 'reject'
               ? await run(verifyRentPayment({ paymentId: dialog.p.id, approve: false, reason }), 'Payment rejected')
-              : await run(refundRentPayment({ paymentId: dialog.p.id, reason }), 'Payment marked refunded');
+              : await run(refundRentPayment({ paymentId: dialog.p.id, reason, refundDate: refundDate || undefined }), 'Payment marked refunded');
           if (!r.ok) return false;
           onChanged?.();
         }}
-      />
+      >
+        {dialog?.kind === 'refund' && (
+          <Field label="Refund date" hint="Dates the refund journal. Not before the payment date or in the future.">
+            <Input type="date" value={refundDate} max={todayIso()} min={String(dialog.p.paymentDate ?? '').slice(0, 10) || undefined} onChange={(e) => setRefundDate(e.target.value)} />
+          </Field>
+        )}
+      </ActionDialog>
     </>
   );
 }
@@ -446,12 +473,17 @@ export function RecordPaymentDialog({
   const [reference, setReference] = useState('');
   const [date, setDate] = useState('');
   const [proof, setProof] = useState('');
+  const [collectedBy, setCollectedBy] = useState<'DOMAIN' | 'LANDLORD'>('DOMAIN');
+  const [depositAccountId, setDepositAccountId] = useState('');
+  const cashAccounts = useCashAccounts(open);
   useEffect(() => {
     if (open) {
       setAmount(defaultAmount ? String(defaultAmount) : '');
       setDate(new Date().toISOString().slice(0, 16));
       setReference('');
       setProof('');
+      setCollectedBy('DOMAIN');
+      setDepositAccountId('');
     }
   }, [open, defaultAmount]);
 
@@ -477,6 +509,8 @@ export function RecordPaymentDialog({
             paymentDate: date ? new Date(date).toISOString() : undefined,
             proofMediaId: proof || undefined,
             notes: notes || undefined,
+            collectedBy,
+            depositAccountId: collectedBy === 'DOMAIN' && depositAccountId ? depositAccountId : undefined,
           }),
           'Payment recorded'
         );
@@ -497,6 +531,23 @@ export function RecordPaymentDialog({
         <Field label="Payment date">
           <Input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
+        <Field label="Collected by" hint={collectedBy === 'LANDLORD' ? 'Only for agency invoices of one landlord. Lowers what we owe the landlord.' : undefined}>
+          <NativeSelect
+            value={collectedBy}
+            onChange={(v) => setCollectedBy(v as 'DOMAIN' | 'LANDLORD')}
+            options={[
+              { value: 'DOMAIN', label: 'Our office' },
+              { value: 'LANDLORD', label: 'The landlord directly' },
+            ]}
+          />
+        </Field>
+        {collectedBy === 'DOMAIN' && cashAccounts.length > 0 ? (
+          <Field label="Received into">
+            <NativeSelect value={depositAccountId} onChange={setDepositAccountId} options={cashAccounts} placeholder="Default for the method" />
+          </Field>
+        ) : (
+          <div />
+        )}
         <Field label="Proof media ID (optional)" className="col-span-2">
           <Input value={proof} onChange={(e) => setProof(e.target.value)} />
         </Field>

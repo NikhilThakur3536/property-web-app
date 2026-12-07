@@ -3,39 +3,44 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { ArrowLeft, Ban, Bell, FileText, HandCoins, Sparkles } from 'lucide-react';
+import { ArrowLeft, Ban, Bell, HandCoins, Percent, RefreshCw, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
+import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { collectionApi, lookups } from '@/lib/finance/api';
-import type { CollectionInvoice } from '@/lib/finance/types';
-import { ActionDialog, CALC_TYPE_LABEL, EmptyRow, FinBadge, KV, PageHeader, Panel, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
-import { OPEN_COLLECTION, RecordCollectionPaymentDialog, applyCollectionPayment } from '@/components/finance/collection-dialogs';
+import { usePermissions } from '@/components/finance/permissions';
+import { ActionDialog, CALC_TYPE_LABEL, EmptyRow, FinBadge, Field, KV, PageHeader, Panel, amt, attempt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { OPEN_COLLECTION, RecordCollectionPaymentDialog } from '@/components/finance/collection-dialogs';
 import { RelatedJournals } from '@/components/finance/journal-view';
 
-type D = 'pay' | 'remind' | 'waive' | 'cancel' | null;
+type D = 'pay' | 'remind' | 'waive' | 'cancel' | 'discount' | 'regenerate' | null;
 
 export default function CollectionInvoicePage() {
   const { id } = useParams<{ id: string }>();
   const { data: inv, setData: setInv, loading } = useQuery(() => collectionApi.getInvoice(id), [id]);
-  const { data: payments, setData: setPayments } = useQuery(() => collectionApi.listPayments());
-  const { data: log, setData: setLog } = useQuery(() => collectionApi.listReminders(id), [id]);
+  const { data: payments, reload: reloadPayments } = useQuery(() => collectionApi.listPayments({ collectionInvoiceId: id }, { includeRent: false }), [id]);
+  const { data: log, reload: reloadLog } = useQuery(() => collectionApi.listReminders(id), [id]);
   const [dialog, setDialog] = useState<D>(null);
+  const [discount, setDiscount] = useState('');
+  const { can } = usePermissions();
 
   if (!inv) return <div className="p-6">{loading ? <Skeleton className="h-64 w-full" /> : <p className="text-muted-foreground">Invoice not found.</p>}</div>;
 
-  const payer = lookups.personById(inv.payerUserId);
+  const person = lookups.personById(inv.payerUserId);
+  const payer = { name: inv.payerName || person?.name || '—', email: person?.email, phone: person?.phone };
   const isOpen = OPEN_COLLECTION.includes(inv.invoiceStatus);
-  const invPayments = (payments ?? []).filter((p) => p.allocations.some((a) => a.collectionInvoiceId === id));
-  const update = (p: Partial<CollectionInvoice>) => setInv((x) => (x ? { ...x, ...p } : x));
+  const invPayments = payments ?? [];
+  const canEdit = can('COLLECTION_INVOICE', 'UPDATE');
+  const canClose = can('COLLECTION_INVOICE', 'CLOSE');
   const byUnit = [...new Set(inv.items.map((i) => i.propertyId))];
 
   return (
     <div className="space-y-6 p-6">
       <PageHeader
         title={`Invoice ${inv.invoiceNumber}`}
-        subtitle={`${lookups.buildingName(inv.buildingId)} · ${payer?.name ?? '—'} (${inv.payerType.toLowerCase()})`}
+        subtitle={`${lookups.buildingName(inv.buildingId)} · ${payer.name} (${inv.payerType.toLowerCase()})`}
         actions={
           <>
             <Button variant="outline" asChild>
@@ -43,21 +48,40 @@ export default function CollectionInvoicePage() {
                 <ArrowLeft className="h-4 w-4 mr-1" /> Back
               </Link>
             </Button>
-            <Button variant="outline" onClick={() => toast.info('Opens collection/invoice/:id/pdf')}>
-              <FileText className="h-4 w-4 mr-1" /> PDF
-            </Button>
             {isOpen && (
               <>
-                <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDialog('pay')}>
-                  <HandCoins className="h-4 w-4 mr-1" /> Record payment
-                </Button>
-                <Button variant="outline" onClick={() => setDialog('remind')}>
-                  <Bell className="h-4 w-4 mr-1" /> Remind
-                </Button>
-                <Button variant="outline" onClick={() => setDialog('waive')}>
-                  <Sparkles className="h-4 w-4 mr-1" /> Waive
-                </Button>
-                {inv.paidAmount === 0 && (
+                {can('COLLECTION_PAYMENT', 'CREATE') && (
+                  <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDialog('pay')}>
+                    <HandCoins className="h-4 w-4 mr-1" /> Record payment
+                  </Button>
+                )}
+                {canEdit && (
+                  <>
+                    <Button variant="outline" onClick={() => setDialog('remind')}>
+                      <Bell className="h-4 w-4 mr-1" /> Remind
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setDiscount(String(inv.discountAmount || ''));
+                        setDialog('discount');
+                      }}
+                    >
+                      <Percent className="h-4 w-4 mr-1" /> Discount
+                    </Button>
+                    {inv.paidAmount === 0 && inv.invoiceType !== 'COST_RECOVERY' && (
+                      <Button variant="outline" onClick={() => setDialog('regenerate')} title="Rebuild the lines from the current charges and occupancy">
+                        <RefreshCw className="h-4 w-4 mr-1" /> Rebuild
+                      </Button>
+                    )}
+                  </>
+                )}
+                {canClose && (
+                  <Button variant="outline" onClick={() => setDialog('waive')}>
+                    <Sparkles className="h-4 w-4 mr-1" /> Waive
+                  </Button>
+                )}
+                {canClose && inv.paidAmount === 0 && (
                   <Button variant="destructive" onClick={() => setDialog('cancel')}>
                     <Ban className="h-4 w-4 mr-1" /> Cancel
                   </Button>
@@ -93,6 +117,7 @@ export default function CollectionInvoicePage() {
             rows={[
               ['Subtotal', money(inv.subtotal)],
               ['VAT', money(inv.taxAmount)],
+              ['Discount', inv.discountAmount ? `− ${money(inv.discountAmount)}` : '—'],
               ['Late fee', money(inv.lateFeeAmount)],
               ['Total', money(inv.totalAmount)],
               ['Paid', money(inv.paidAmount)],
@@ -103,10 +128,10 @@ export default function CollectionInvoicePage() {
         <Panel title="Payer">
           <KV
             rows={[
-              ['Name', payer?.name ?? '—'],
+              ['Name', payer.name],
               ['Role', <FinBadge key="r" status={inv.payerType} />],
-              ['Email', payer?.email ?? '—'],
-              ['Phone', payer?.phone ?? '—'],
+              ['Email', payer.email || '—'],
+              ['Phone', payer.phone || '—'],
               ['Units on invoice', byUnit.length],
             ]}
           />
@@ -181,7 +206,7 @@ export default function CollectionInvoicePage() {
                     <TableCell>
                       <FinBadge status={p.paymentStatus} />
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{amt(p.allocations.find((a) => a.collectionInvoiceId === id)?.amount)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{amt(p.allocations.find((a) => a.collectionInvoiceId === id)?.amount ?? p.amount)}</TableCell>
                   </TableRow>
                 ))
               )}
@@ -225,50 +250,89 @@ export default function CollectionInvoicePage() {
         onOpenChange={(o) => !o && setDialog(null)}
         invoices={[inv]}
         fixedInvoice={inv}
-        onSaved={(p) => {
-          setInv((x) => (x ? applyCollectionPayment([x], p)[0] : x));
-          setPayments((ps) => [p, ...(ps ?? [])]);
+        onSaved={async () => {
+          reloadPayments();
+          setInv(await collectionApi.getInvoice(id).catch(() => inv));
         }}
       />
       <ActionDialog
         open={dialog === 'remind'}
         onOpenChange={(o) => !o && setDialog(null)}
         title="Send reminder"
-        description={`Emails ${payer?.email ?? 'the payer'} the invoice PDF with the balance of ${money(inv.balanceAmount)}.`}
+        description={`Emails ${payer.email || 'the payer'} the invoice with the balance of ${money(inv.balanceAmount)}.`}
         reasonLabel="Message (optional)"
         confirmLabel="Send"
-        onConfirm={() => {
-          const now = new Date().toISOString();
-          update({ lastReminderAt: now });
-          setLog((l) => [{ id: `m-${now}`, collectionInvoiceId: inv.id, reminderType: 'MANUAL', channel: 'EMAIL', recipient: payer?.email ?? '', deliveryStatus: 'SENT', sentAt: now }, ...(l ?? [])]);
-          toast.success('Reminder sent');
+        onConfirm={async (message) => {
+          const ok = await attempt(() => collectionApi.sendReminders([inv.id], message || undefined), 'Reminder sent');
+          if (ok === false) return false;
+          setInv({ ...inv, lastReminderAt: new Date().toISOString() });
+          reloadLog();
         }}
       />
       <ActionDialog
         open={dialog === 'waive'}
         onOpenChange={(o) => !o && setDialog(null)}
         title="Waive balance"
-        description={`Forgives ${money(inv.balanceAmount)}. The books record it as a waiver against income.`}
+        description={`Forgives ${money(inv.balanceAmount)}. The books record it as a waiver against income.${inv.invoiceType === 'COST_RECOVERY' ? ' The recharged supplier costs stay billed: cancel instead if they should be billed again.' : ''}`}
         reasonLabel="Reason"
         reasonRequired
         confirmLabel="Waive"
-        onConfirm={() => {
-          update({ invoiceStatus: 'WAIVED', balanceAmount: 0 });
-          toast.success('Invoice waived');
+        onConfirm={async (reason) => {
+          if (reason.length < 3) return (toast.error('Give a reason (at least 3 characters)'), false);
+          const n = await attempt(() => collectionApi.waiveInvoice(inv.id, reason), 'Invoice waived');
+          if (!n) return false;
+          setInv({ ...n, payerName: inv.payerName });
         }}
       />
       <ActionDialog
         open={dialog === 'cancel'}
         onOpenChange={(o) => !o && setDialog(null)}
         title="Cancel invoice"
-        description="Use when the invoice was issued in error. Its journal is reversed on the cancel date."
+        description={
+          inv.invoiceType === 'COST_RECOVERY'
+            ? 'Use when the invoice was issued in error. Its journal is reversed and the supplier costs it recharged are released, so the next generate run can bill them again.'
+            : 'Use when the invoice was issued in error. Its journal is reversed on the cancel date.'
+        }
         destructive
         reasonLabel="Reason"
         reasonRequired
         confirmLabel="Cancel invoice"
-        onConfirm={() => {
-          update({ invoiceStatus: 'CANCELLED', balanceAmount: 0 });
-          toast.success('Invoice cancelled');
+        onConfirm={async (reason) => {
+          if (reason.length < 3) return (toast.error('Give a reason (at least 3 characters)'), false);
+          const n = await attempt(() => collectionApi.cancelInvoice(inv.id, reason), 'Invoice cancelled');
+          if (!n) return false;
+          setInv({ ...n, payerName: inv.payerName });
+        }}
+      />
+      <ActionDialog
+        open={dialog === 'discount'}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title="Invoice discount"
+        description={`Sets the discount on this invoice (total before discount ${money(inv.subtotal + inv.taxAmount + inv.lateFeeAmount)}). Totals and balance follow.`}
+        reasonLabel="Note (optional)"
+        confirmLabel="Save discount"
+        onConfirm={async (note) => {
+          const d = Number(discount || 0);
+          if (!(d >= 0)) return (toast.error('Enter a valid amount'), false);
+          const n = await attempt(() => collectionApi.adjustInvoice(inv.id, d, note || undefined), 'Discount saved');
+          if (!n) return false;
+          setInv({ ...n, payerName: inv.payerName });
+        }}
+      >
+        <Field label="Discount (AED)">
+          <Input type="number" min={0} step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+        </Field>
+      </ActionDialog>
+      <ActionDialog
+        open={dialog === 'regenerate'}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title="Rebuild invoice lines"
+        description="Recalculates the lines from the building's current charges, unit overrides and occupancy. Only possible while nothing has been paid."
+        confirmLabel="Rebuild"
+        onConfirm={async () => {
+          const n = await attempt(() => collectionApi.regenerateInvoice(inv.id), 'Invoice rebuilt');
+          if (!n) return false;
+          setInv({ ...n, payerName: inv.payerName });
         }}
       />
     </div>

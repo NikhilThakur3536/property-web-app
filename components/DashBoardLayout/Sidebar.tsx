@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react"
 import { usePathname } from "next/navigation"
+import { usePermissions } from "@/components/finance/permissions"
 import { BadgeDollarSign,LogOut, Building, ChevronDown, Megaphone, User, Wallet, Files, Receipt, ClipboardList, Boxes, SlidersHorizontal } from "lucide-react"
-import { HandCoins, FileSignature, Truck, Banknote, Tags, Coins, Building as BuildingIcon, PieChart, BookOpen, Calculator, ListTree, CalendarRange, ShieldCheck, Landmark as LandmarkIcon, BarChart3, Settings2, LayoutDashboard } from "lucide-react"
+import { KeyRound, HandCoins, FileSignature, Truck, Banknote, Tags, Coins, Building as BuildingIcon, PieChart, BookOpen, Calculator, ListTree, CalendarRange, ShieldCheck, Landmark as LandmarkIcon, BarChart3, Settings2, LayoutDashboard, Scale, Grid3x3 } from "lucide-react"
 import Image from "next/image"
 import {
   Sidebar,
@@ -43,6 +44,24 @@ import {
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 
+
+const ACCOUNTING_ITEMS = [
+  { title: "Overview", icon: LayoutDashboard, url: "/accounting", module: "JOURNAL" },
+  { title: "Journals", icon: BookOpen, url: "/accounting/journals", module: "JOURNAL" },
+  { title: "Chart of Accounts", icon: ListTree, url: "/accounting/chart", module: "CHART_OF_ACCOUNTS" },
+  { title: "Periods", icon: CalendarRange, url: "/accounting/periods", module: "FISCAL_YEAR" },
+  { title: "Deposits", icon: ShieldCheck, url: "/accounting/deposits", module: "JOURNAL" },
+  { title: "Landlord Payouts", icon: LandmarkIcon, url: "/accounting/landlord-payouts", module: "JOURNAL" },
+  { title: "Opening Balances", icon: Scale, url: "/accounting/opening", module: "JOURNAL" },
+  { title: "Reports", icon: BarChart3, url: "/accounting/reports", module: "ACCOUNTING_REPORT" },
+  { title: "Settings", icon: Settings2, url: "/accounting/settings", module: "ACCOUNTING_SETTINGS" },
+]
+
+const ACCESS_GROUP = {
+  title: "Access",
+  icon: ShieldCheck,
+  items: [{ title: "Roles & Permissions", icon: KeyRound, url: "/roles", module: "ROLE" }],
+}
 
 const menuStructure = [
   {
@@ -119,56 +138,50 @@ const menuStructure = [
     title: "Rent",
     icon: Receipt,
     items: [
-      { title: "Rent Management", icon: Receipt, url: "/rent" },
-      { title: "Rent Settings", icon: SlidersHorizontal, url: "/rent/settings" },
+      { title: "Rent Management", icon: Receipt, url: "/rent", module: "RENT_INVOICE" },
+      { title: "Rent Settings", icon: SlidersHorizontal, url: "/rent/settings", module: "RENT_SETTINGS" },
     ],
   },
   {
     title: "Inventory",
     icon: ClipboardList,
     items: [
-      { title: "Checklists", icon: ClipboardList, url: "/inventory" },
-      { title: "Unit Inventory", icon: Boxes, url: "/inventory/units" },
+      { title: "Checklists", icon: ClipboardList, url: "/inventory", module: "INVENTORY" },
+      { title: "Unit Inventory", icon: Boxes, url: "/inventory/units", module: "INVENTORY" },
     ],
   },
   {
     title: "Expense",
     icon: HandCoins,
     items: [
-      { title: "Supplier Bills", icon: Receipt, url: "/expense" },
-      { title: "Contracts", icon: FileSignature, url: "/expense/contracts" },
-      { title: "Suppliers", icon: Truck, url: "/expense/vendors" },
-      { title: "Supplier Payments", icon: Banknote, url: "/expense/payments" },
-      { title: "Categories", icon: Tags, url: "/expense/categories" },
+      { title: "Supplier Bills", icon: Receipt, url: "/expense", module: "EXPENSE_BILL" },
+      { title: "Contracts", icon: FileSignature, url: "/expense/contracts", module: "EXPENSE_CONTRACT" },
+      { title: "Suppliers", icon: Truck, url: "/expense/vendors", module: "EXPENSE_VENDOR" },
+      { title: "Supplier Payments", icon: Banknote, url: "/expense/payments", module: "EXPENSE_PAYMENT" },
+      { title: "Unit Costs", icon: Grid3x3, url: "/expense/unit-costs", module: "EXPENSE_BILL" },
+      { title: "Categories", icon: Tags, url: "/expense/categories", module: "EXPENSE_CATEGORY" },
     ],
   },
   {
     title: "Collection",
     icon: Coins,
     items: [
-      { title: "Collection Invoices", icon: Receipt, url: "/collection" },
-      { title: "Building Charges", icon: BuildingIcon, url: "/collection/charges" },
-      { title: "Collection Payments", icon: Banknote, url: "/collection/payments" },
-      { title: "Categories", icon: Tags, url: "/collection/categories" },
+      { title: "Collection Invoices", icon: Receipt, url: "/collection", module: "COLLECTION_INVOICE" },
+      { title: "Building Charges", icon: BuildingIcon, url: "/collection/charges", module: "COLLECTION_CHARGE" },
+      { title: "Collection Payments", icon: Banknote, url: "/collection/payments", module: "COLLECTION_PAYMENT" },
     ],
   },
   {
     title: "Finance Reports",
     icon: PieChart,
     url: "/finance",
+    module: ["FINANCE_REPORT", "EXPENSE_BILL"],
   },
   {
     title: "Accounting",
     icon: Calculator,
     items: [
-      { title: "Overview", icon: LayoutDashboard, url: "/accounting" },
-      { title: "Journals", icon: BookOpen, url: "/accounting/journals" },
-      { title: "Chart of Accounts", icon: ListTree, url: "/accounting/chart" },
-      { title: "Periods", icon: CalendarRange, url: "/accounting/periods" },
-      { title: "Deposits", icon: ShieldCheck, url: "/accounting/deposits" },
-      { title: "Landlord Payouts", icon: LandmarkIcon, url: "/accounting/landlord-payouts" },
-      { title: "Reports", icon: BarChart3, url: "/accounting/reports" },
-      { title: "Settings", icon: Settings2, url: "/accounting/settings" },
+      ...ACCOUNTING_ITEMS,
     ],
   },
   {
@@ -205,6 +218,7 @@ const menuStructure = [
       { title: "User Activity", icon: User2, url: "/useractivity" },
     ],
   },
+  ACCESS_GROUP,
 ]
 
 
@@ -267,47 +281,50 @@ const buildingManagerStructure = [
     title: "Rent",
     icon: Receipt,
     items: [
-      { title: "Rent Management", icon: Receipt, url: "/rent" },
-      { title: "Rent Settings", icon: SlidersHorizontal, url: "/rent/settings" },
+      { title: "Rent Management", icon: Receipt, url: "/rent", module: "RENT_INVOICE" },
+      { title: "Rent Settings", icon: SlidersHorizontal, url: "/rent/settings", module: "RENT_SETTINGS" },
     ],
   },
   {
     title: "Inventory",
     icon: ClipboardList,
     items: [
-      { title: "Checklists", icon: ClipboardList, url: "/inventory" },
-      { title: "Unit Inventory", icon: Boxes, url: "/inventory/units" },
+      { title: "Checklists", icon: ClipboardList, url: "/inventory", module: "INVENTORY" },
+      { title: "Unit Inventory", icon: Boxes, url: "/inventory/units", module: "INVENTORY" },
     ],
   },
   {
     title: "Expense",
     icon: HandCoins,
     items: [
-      { title: "Supplier Bills", icon: Receipt, url: "/expense" },
-      { title: "Contracts", icon: FileSignature, url: "/expense/contracts" },
-      { title: "Suppliers", icon: Truck, url: "/expense/vendors" },
-      { title: "Supplier Payments", icon: Banknote, url: "/expense/payments" },
+      { title: "Supplier Bills", icon: Receipt, url: "/expense", module: "EXPENSE_BILL" },
+      { title: "Contracts", icon: FileSignature, url: "/expense/contracts", module: "EXPENSE_CONTRACT" },
+      { title: "Suppliers", icon: Truck, url: "/expense/vendors", module: "EXPENSE_VENDOR" },
+      { title: "Supplier Payments", icon: Banknote, url: "/expense/payments", module: "EXPENSE_PAYMENT" },
+      { title: "Unit Costs", icon: Grid3x3, url: "/expense/unit-costs", module: "EXPENSE_BILL" },
+      { title: "Categories", icon: Tags, url: "/expense/categories", module: "EXPENSE_CATEGORY" },
     ],
   },
   {
     title: "Collection",
     icon: Coins,
     items: [
-      { title: "Collection Invoices", icon: Receipt, url: "/collection" },
-      { title: "Building Charges", icon: BuildingIcon, url: "/collection/charges" },
-      { title: "Collection Payments", icon: Banknote, url: "/collection/payments" },
+      { title: "Collection Invoices", icon: Receipt, url: "/collection", module: "COLLECTION_INVOICE" },
+      { title: "Building Charges", icon: BuildingIcon, url: "/collection/charges", module: "COLLECTION_CHARGE" },
+      { title: "Collection Payments", icon: Banknote, url: "/collection/payments", module: "COLLECTION_PAYMENT" },
     ],
   },
   {
     title: "Finance Reports",
     icon: PieChart,
     url: "/finance",
+    module: ["FINANCE_REPORT", "EXPENSE_BILL"],
   },
   {
     title: "Accounting",
     icon: Calculator,
     items: [
-      { title: "Reports", icon: BarChart3, url: "/accounting/reports" },
+      ...ACCOUNTING_ITEMS,
     ],
   },
   {
@@ -339,6 +356,7 @@ const buildingManagerStructure = [
       { title: "User Activity", icon: User2, url: "/useractivity" },
     ],
   },
+  ACCESS_GROUP,
 ]
 
 export function AppSidebar() {
@@ -374,13 +392,19 @@ export function AppSidebar() {
     return () => window.removeEventListener("storage", handleStorageChange)
   }, [])
 
-  const activeMenu = userRole === "buildingManager" ? buildingManagerStructure : menuStructure
+  const { can } = usePermissions()
+  const baseMenu: any[] = userRole === "buildingManager" ? buildingManagerStructure : menuStructure
+  // Hide finance / access entries the signed-in staff role cannot read (the domain owner sees everything).
+  const activeMenu = baseMenu
+    .filter((item) => !item.module || [].concat(item.module).some((m: string) => can(m)))
+    .map((item) => (item.items ? { ...item, items: item.items.filter((sub: any) => !sub.module || can(sub.module)) } : item))
+    .filter((item) => !item.items || item.items.length > 0)
 
   const getInitialOpenMenus = () => {
     const open: Record<string, boolean> = {}
     activeMenu.forEach((item) => {
       if (item.items) {
-        const hasActiveSubItem = item.items.some((sub) => sub.url === pathname)
+        const hasActiveSubItem = item.items.some((sub: any) => sub.url === pathname)
         if (hasActiveSubItem) {
           open[item.title] = true
         }
@@ -463,7 +487,7 @@ export function AppSidebar() {
                             ${openMenus[item.title] ? "max-h-96 opacity-100" : "max-h-0 opacity-0"}
                           `}
                         >
-                          {item.items?.map((subItem) => {
+                          {item.items?.map((subItem: any) => {
                             const subActive = isActive(subItem.url)
                             return (
                               <SidebarMenuSubItem key={subItem.title}>

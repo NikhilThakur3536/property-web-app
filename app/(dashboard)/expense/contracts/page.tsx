@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { FileSignature, Plus, Repeat, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { usePermissions } from '@/components/finance/permissions';
 import { expenseApi, lookups } from '@/lib/finance/api';
 import { BuildingSelect, EmptyRow, FinBadge, NativeSelect, PageHeader, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, money, useQuery, usePaged } from '@/components/finance/ui';
 import { ALL_DATES, DateRangeFilter, FilterHead, type DateRange } from '@/components/finance/filters';
@@ -17,6 +18,7 @@ export default function ExpenseContractsPage() {
   const [statuses, setStatuses] = useState<string[]>([]);
   const [dates, setDates] = useState<DateRange>(ALL_DATES);
   const [open, setOpen] = useState(false);
+  const { can } = usePermissions();
   const contracts = data ?? [];
 
   const rows = useMemo(
@@ -33,9 +35,11 @@ export default function ExpenseContractsPage() {
         title="Supplier contracts"
         subtitle="Recurring supplier costs and how they split across buildings"
         actions={
-          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" /> New contract
-          </Button>
+          can('EXPENSE_CONTRACT', 'CREATE') && (
+            <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" /> New contract
+            </Button>
+          )
         }
       />
       <div className="grid gap-4 sm:grid-cols-3">

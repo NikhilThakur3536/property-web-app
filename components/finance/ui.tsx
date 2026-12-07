@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { FlaskConical } from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -23,6 +25,7 @@ export function useQuery<T>(fn: () => Promise<T>, deps: unknown[] = []) {
     setLoading(true);
     load()
       .then((d) => live && setData(d))
+      .catch((e) => live && toast.error(e?.message || 'Could not load data'))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
@@ -30,6 +33,31 @@ export function useQuery<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   }, [load]);
   useEffect(() => reload(), [reload]);
   return { data, setData, loading, reload };
+}
+
+/**
+ * Runs a write against the API: shows the success toast, or the backend's error message.
+ * Returns false on failure so ActionDialog stays open.
+ */
+export async function attempt<T>(fn: () => Promise<T>, success?: string): Promise<T | false> {
+  try {
+    const r = await fn();
+    if (success) toast.success(success);
+    return r;
+  } catch (e: any) {
+    toast.error(e?.message || 'Something went wrong');
+    return false;
+  }
+}
+
+/** Small label for screens whose backend is not built yet. */
+export function SampleNotice({ what = 'This screen' }: { what?: string }) {
+  return (
+    <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
+      <FlaskConical className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+      <span>{what} shows sample data. It will switch to live figures when its backend API is released.</span>
+    </div>
+  );
 }
 
 export const PER_PAGE = 15;
@@ -175,8 +203,21 @@ export function RowLink({ href, children }: { href: string; children: React.Reac
   );
 }
 
-export function BuildingSelect({ value, onChange, className, placeholder = 'All buildings' }: { value: string; onChange: (v: string) => void; className?: string; placeholder?: string }) {
-  return <NativeSelect value={value} onChange={onChange} options={lookups.buildings.map((b) => ({ value: b.id, label: b.name }))} placeholder={placeholder} className={cn('sm:w-52', className)} />;
+export function BuildingSelect({
+  value,
+  onChange,
+  className,
+  placeholder = 'All buildings',
+  buildings,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  className?: string;
+  placeholder?: string;
+  /** defaults to the live buildings; sample-data screens pass their own */
+  buildings?: { id: string; name: string }[];
+}) {
+  return <NativeSelect value={value} onChange={onChange} options={(buildings ?? lookups.buildings).map((b) => ({ value: b.id, label: b.name }))} placeholder={placeholder} className={cn('sm:w-52', className)} />;
 }
 
 export const ALLOCATION_METHOD_LABEL: Record<string, string> = {

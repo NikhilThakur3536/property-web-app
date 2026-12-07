@@ -404,7 +404,8 @@ export default function TenantsTable() {
     try {
       const res = await dispatch(disconnectPropertyFromTenant({ userId: tenantId, propertyId }));
       if (disconnectPropertyFromTenant.fulfilled.match(res)) {
-        toast.success('Disconnected');
+        if (res.payload.rentAgreementActive) toast.warning('Disconnected. This unit still has an active rent agreement: end or terminate it in Rent so billing stops.');
+        else toast.success('Disconnected');
         fetchTenants(page, searchTerm);
       } else {
         toast.error('Failed');

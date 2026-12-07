@@ -1,61 +1,54 @@
 'use client';
 
 import { useState } from 'react';
-import { Lock, LockOpen, Plus } from 'lucide-react';
-import { toast } from 'sonner';
+import { CalendarMinus, CalendarPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { accountingApi, lookups } from '@/lib/finance/api';
-import type { AccountingPeriod, FiscalYear } from '@/lib/finance/types';
-import { Skeleton } from '@/components/ui/skeleton';
-import { ActionDialog, FinBadge, PageHeader, Panel, fmtDate, money, useQuery } from '@/components/finance/ui';
-
-type Pending = { kind: 'close' | 'reopen'; year: FiscalYear; period: AccountingPeriod } | { kind: 'closeYear' | 'reopenYear'; year: FiscalYear } | { kind: 'newYear' } | null;
+import { ActionDialog, FinBadge, PageHeader, Panel, attempt, fmtDate, useQuery } from '@/components/finance/ui';
+import { usePermissions } from '@/components/finance/permissions';
 
 export default function PeriodsPage() {
-  const { data: years, setData, loading } = useQuery(() => accountingApi.listFiscalYears());
-  const { data: pl } = useQuery(() => accountingApi.profitLoss('2026-01-01', '2026-12-31'));
-  const [pending, setPending] = useState<Pending>(null);
-
-  const setPeriod = (yearId: string, periodId: string, isClosed: boolean) =>
-    setData((ys) => (ys ?? []).map((y) => (y.id !== yearId ? y : { ...y, periods: y.periods.map((p) => (p.id === periodId ? { ...p, isClosed, closedAt: isClosed ? new Date().toISOString() : null } : p)) })));
+  const { data: years, loading, reload } = useQuery(() => accountingApi.listFiscalYears());
+  const { can, domainWide } = usePermissions();
+  const [creating, setCreating] = useState<'NEXT' | 'PREVIOUS' | null>(null);
+  const sorted = [...(years ?? [])].sort((a, b) => b.startDate.localeCompare(a.startDate));
+  const canCreate = can('FISCAL_YEAR', 'CREATE') && domainWide;
 
   return (
     <div className="space-y-6 p-6">
       <PageHeader
         title="Fiscal years & periods"
-        subtitle="Close months once they are reconciled. Late entries for a closed month post to the first open month."
+        subtitle="Each fiscal year has 12 monthly periods. Years are also created automatically when the first entry falls in them."
         actions={
-          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setPending({ kind: 'newYear' })}>
-            <Plus className="h-4 w-4 mr-1" /> New fiscal year
-          </Button>
+          canCreate && (
+            <>
+              <Button variant="outline" disabled={!sorted.length} onClick={() => setCreating('PREVIOUS')} title="Add the year before the earliest one, e.g. to load history">
+                <CalendarMinus className="h-4 w-4 mr-1" /> Previous year
+              </Button>
+              <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setCreating('NEXT')}>
+                <CalendarPlus className="h-4 w-4 mr-1" /> Next year
+              </Button>
+            </>
+          )
         }
       />
-      {loading && <Skeleton className="h-64 w-full" />}
-      {(years ?? []).map((y) => {
+      {loading && !years && <Skeleton className="h-64 w-full" />}
+      {!loading && !sorted.length && <p className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">No fiscal years yet. Turn on accounting in Settings, or create the first year.</p>}
+      {sorted.map((y) => {
         const closedCount = y.periods.filter((p) => p.isClosed).length;
         return (
           <Panel
             key={y.id}
             title={
-              <span className="flex items-center gap-3">
+              <span className="flex flex-wrap items-center gap-3">
                 {y.name}
                 <FinBadge status={y.isClosed ? 'CLOSED' : 'OPEN'} />
                 <span className="text-sm font-normal text-muted-foreground">
-                  {fmtDate(y.startDate)} – {fmtDate(y.endDate)} · {closedCount}/12 months closed
+                  {fmtDate(y.startDate)} – {fmtDate(y.endDate)} · {closedCount}/{y.periods.length} months closed
                 </span>
               </span>
-            }
-            actions={
-              y.isClosed ? (
-                <Button size="sm" variant="outline" onClick={() => setPending({ kind: 'reopenYear', year: y })}>
-                  <LockOpen className="h-4 w-4 mr-1" /> Reopen year
-                </Button>
-              ) : (
-                <Button size="sm" variant="outline" disabled={y.endDate > lookups.today} title={y.endDate > lookups.today ? 'Available after the year ends' : undefined} onClick={() => setPending({ kind: 'closeYear', year: y })}>
-                  <Lock className="h-4 w-4 mr-1" /> Year-end close
-                </Button>
-              )
             }
           >
             <Table>
@@ -66,13 +59,10 @@ export default function PeriodsPage() {
                   <TableHead>Dates</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Closed on</TableHead>
-                  <TableHead />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {y.periods.map((p, i) => {
-                  const prevOpen = i > 0 && !y.periods[i - 1].isClosed;
-                  const nextClosed = i < 11 && y.periods[i + 1].isClosed;
+                {y.periods.map((p) => {
                   const current = p.startDate <= lookups.today && p.endDate >= lookups.today;
                   return (
                     <TableRow key={p.id} className={current ? 'bg-emerald-50/60' : ''}>
@@ -88,17 +78,6 @@ export default function PeriodsPage() {
                         <FinBadge status={p.isClosed ? 'CLOSED' : 'OPEN'} />
                       </TableCell>
                       <TableCell>{p.closedAt ? fmtDate(p.closedAt) : '—'}</TableCell>
-                      <TableCell className="text-right">
-                        {y.isClosed ? null : p.isClosed ? (
-                          <Button size="sm" variant="ghost" disabled={nextClosed} title={nextClosed ? 'Reopen later months first' : undefined} onClick={() => setPending({ kind: 'reopen', year: y, period: p })}>
-                            <LockOpen className="h-4 w-4 mr-1" /> Reopen
-                          </Button>
-                        ) : (
-                          <Button size="sm" variant="ghost" disabled={prevOpen || p.endDate >= lookups.today} title={prevOpen ? 'Close earlier months first' : undefined} onClick={() => setPending({ kind: 'close', year: y, period: p })}>
-                            <Lock className="h-4 w-4 mr-1" /> Close
-                          </Button>
-                        )}
-                      </TableCell>
                     </TableRow>
                   );
                 })}
@@ -107,48 +86,23 @@ export default function PeriodsPage() {
           </Panel>
         );
       })}
+      <p className="text-xs text-muted-foreground">Month and year-end closing will appear here once the backend supports it.</p>
 
       <ActionDialog
-        open={!!pending && (pending.kind === 'close' || pending.kind === 'reopen')}
-        onOpenChange={(o) => !o && setPending(null)}
-        title={pending && 'period' in pending ? `${pending.kind === 'close' ? 'Close' : 'Reopen'} ${pending.period.name}` : ''}
-        description={pending?.kind === 'close' ? 'No entries can be dated in this month after closing. Late entries roll forward to the next open month.' : 'Entries can be posted to this month again. The reopen is logged.'}
-        reasonLabel={pending?.kind === 'reopen' ? 'Reason' : undefined}
-        reasonRequired={pending?.kind === 'reopen'}
-        confirmLabel={pending?.kind === 'close' ? 'Close period' : 'Reopen'}
-        onConfirm={() => {
-          if (!pending || !('period' in pending)) return;
-          setPeriod(pending.year.id, pending.period.id, pending.kind === 'close');
-          toast.success(pending.kind === 'close' ? 'Period closed' : 'Period reopened');
-        }}
-      />
-      <ActionDialog
-        open={pending?.kind === 'closeYear' || pending?.kind === 'reopenYear'}
-        onOpenChange={(o) => !o && setPending(null)}
-        title={pending && 'year' in pending ? `${pending.kind === 'closeYear' ? 'Year-end close' : 'Reopen'} ${pending.year.name}` : ''}
+        open={!!creating}
+        onOpenChange={(o) => !o && setCreating(null)}
+        title={creating === 'PREVIOUS' ? 'Add previous fiscal year' : 'Add next fiscal year'}
         description={
-          pending?.kind === 'closeYear'
-            ? `Posts a closing entry that moves the year's result (${money(pl?.net ?? 0)}) from income and expense accounts into Retained Earnings, then carries balances into next year as opening balances.`
-            : 'Reverses the closing entry and reopens the year. Logged with your name.'
+          creating === 'PREVIOUS'
+            ? 'Creates the year before the earliest one, with 12 monthly periods.'
+            : 'Creates the year after the latest one (or the current year if there is none), with 12 monthly periods.'
         }
-        reasonLabel={pending?.kind === 'reopenYear' ? 'Reason' : undefined}
-        reasonRequired={pending?.kind === 'reopenYear'}
-        confirmLabel={pending?.kind === 'closeYear' ? 'Close year' : 'Reopen year'}
-        onConfirm={() => {
-          if (!pending || !('year' in pending)) return;
-          const close = pending.kind === 'closeYear';
-          setData((ys) => (ys ?? []).map((y) => (y.id === pending.year.id ? { ...y, isClosed: close } : y)));
-          toast.success(close ? 'Year closed' : 'Year reopened');
-        }}
-      />
-      <ActionDialog
-        open={pending?.kind === 'newYear'}
-        onOpenChange={(o) => !o && setPending(null)}
-        title="Create fiscal year"
-        description="Years are also created automatically when the first entry falls in them. This creates FY 2028 with 12 monthly periods."
         confirmLabel="Create"
-        onConfirm={() => {
-          toast.success('FY 2028 created');
+        onConfirm={async () => {
+          if (!creating) return;
+          const ok = await attempt(() => accountingApi.createFiscalYear(creating), 'Fiscal year created');
+          if (ok === false) return false;
+          reload();
         }}
       />
     </div>

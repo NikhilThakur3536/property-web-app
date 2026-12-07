@@ -78,8 +78,9 @@ export interface ExpenseVendor {
   address?: string;
   taxRegistrationNumber?: string;
   paymentTermsDays: number;
-  bankDetails?: { bankName: string; iban: string; accountName: string; swift?: string };
-  categoryIds: string[];
+  bankDetails?: { bankName?: string; iban?: string; accountName?: string; swift?: string } | null;
+  /** not stored by the backend; kept optional for sample data */
+  categoryIds?: string[];
   status: 'ACTIVE' | 'INACTIVE';
   notes?: string;
 }
@@ -143,7 +144,10 @@ export interface ExpenseBill {
   paidAmount: number;
   balanceAmount: number;
   billStatus: BillStatus;
-  attachmentName: string | null;
+  attachmentMediaId?: string | null;
+  /** sample data only */
+  attachmentName?: string | null;
+  vendorName?: string;
   approvedAt: string | null;
   cancelReason?: string;
   notes?: string;
@@ -169,7 +173,10 @@ export interface ExpensePayment {
   paymentMethod: PaymentMethod;
   transactionReference?: string;
   chequeNumber?: string;
-  paidFromAccountCode: string;
+  /** sample data only */
+  paidFromAccountCode?: string;
+  proofMediaId?: string | null;
+  chequeDate?: string | null;
   notes?: string;
   allocations: { expenseBillId: string; amount: number }[];
 }
@@ -202,6 +209,7 @@ export interface BuildingCharge {
   effectiveFrom: string;
   effectiveTo: string | null;
   status: 'ACTIVE' | 'INACTIVE';
+  notes?: string;
 }
 
 export interface ChargeOverride {
@@ -254,10 +262,17 @@ export interface CollectionInvoice {
   invoiceStatus: CollectionInvoiceStatus;
   lastReminderAt: string | null;
   items: CollectionInvoiceItem[];
+  /** payer / unit names embedded by the API (list rows have no items) */
+  payerName?: string;
+  unitLabels?: string[];
+  cancelReason?: string | null;
+  notes?: string | null;
+  /** RENT rows come from the rent module; link there instead of the collection invoice page */
+  href?: string;
 }
 
-export type IncomingPaymentStatus = 'PENDING_VERIFICATION' | 'COMPLETED' | 'REJECTED' | 'REFUNDED';
-export type IncomingMethod = 'STRIPE' | 'BANK_TRANSFER' | 'CHEQUE' | 'CASH';
+export type IncomingPaymentStatus = 'PENDING' | 'PENDING_VERIFICATION' | 'COMPLETED' | 'FAILED' | 'REJECTED' | 'REFUNDED';
+export type IncomingMethod = 'STRIPE' | 'BANK_TRANSFER' | 'CHEQUE' | 'CASH' | 'OTHER' | 'CARD';
 
 export interface CollectionPayment {
   id: string;
@@ -269,8 +284,11 @@ export interface CollectionPayment {
   amount: number;
   method: IncomingMethod;
   paymentStatus: IncomingPaymentStatus;
-  recordedByType: 'DOMAIN' | 'BUILDING_MANAGER' | 'PAYER';
+  recordedByType: string;
   proofName: string | null;
+  proofMediaId?: string | null;
+  notes?: string | null;
+  payerName?: string;
   reference?: string;
   allocations: { collectionInvoiceId: string; amount: number }[];
   /** RENT = rent invoice receipt, COLLECTION = collection invoice receipt, DIRECT = paid without an invoice (fees, bookings, top-ups) */
@@ -299,6 +317,11 @@ export type AccountType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENS
 
 export interface Account {
   id: string;
+  /** account group from the backend chart (account category) */
+  categoryId?: string;
+  parentId?: string | null;
+  level?: number;
+  description?: string | null;
   code: string;
   name: string;
   type: AccountType;
@@ -311,6 +334,15 @@ export interface Account {
 }
 
 export interface PostingMapping {
+  id?: string;
+  name?: string;
+  categoryType?: string;
+  requiresCashOrBank?: boolean;
+  overrideCount?: number;
+  /** role can have a per-building account */
+  buildingOverride?: boolean;
+  /** family roles (one account per supplier / tenant ...) are mapped per party, not here */
+  subjectType?: string | null;
   roleKey: string;
   accountCode: string;
   buildingId: string | null;
@@ -349,6 +381,9 @@ export type JournalStatus = 'DRAFT' | 'POSTED' | 'REVERSED';
 export interface JournalLine {
   lineNo: number;
   accountCode: string;
+  accountId?: string;
+  costCenterId?: string | null;
+  partyName?: string | null;
   debit: number;
   credit: number;
   buildingId: string | null;
@@ -360,6 +395,8 @@ export interface JournalLine {
 
 export interface JournalEntry {
   id: string;
+  version?: number;
+  createdAt?: string | null;
   voucherNo: string;
   voucherType: string;
   transactionDate: string;
@@ -433,9 +470,13 @@ export interface LandlordPayout {
 
 export interface AccountingSettings {
   isEnabled: boolean;
+  enabledAt?: string | null;
+  requireSeparatePoster?: boolean | null;
+  frozen?: string[];
   goLiveDate: string;
   fiscalYearStartMonth: number;
   baseCurrencyCode: string;
   revenueRecognition: 'ON_INVOICE' | 'OVER_PERIOD';
-  retainedEarningsAccountCode: string;
+  retainedEarningsAccountCode?: string;
+  retainedEarningsAccountId?: string | null;
 }

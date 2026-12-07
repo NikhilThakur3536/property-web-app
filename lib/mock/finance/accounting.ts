@@ -355,7 +355,7 @@ for (const p of EXPENSE_PAYMENTS) {
   sys({
     voucherType: 'PAYMENT', transactionDate: p.paymentDate, narration: `Supplier payment ${p.paymentNumber}`, eventCode: 'EXPENSE_PAYMENT_MADE', sourceType: 'EXPENSE_PAYMENT', sourceId: p.id,
     referenceNo: p.transactionReference, buildingId: null,
-    lines: [L('VENDOR_PAYABLE', p.amount, 0, { pt: 'VENDOR', pid: p.vendorId }), L(p.paidFromAccountCode, 0, p.amount)],
+    lines: [L('VENDOR_PAYABLE', p.amount, 0, { pt: 'VENDOR', pid: p.vendorId }), L(p.paidFromAccountCode ?? 'BANK_ACCOUNT', 0, p.amount)],
   });
 }
 

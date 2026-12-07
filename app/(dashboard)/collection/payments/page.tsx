@@ -1,56 +1,74 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Check, Clock, Eye, Plus, Receipt, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { Check, Clock, Paperclip, Plus, Receipt, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { collectionApi, lookups } from '@/lib/finance/api';
+import { RENT_CATEGORY_ID, collectionApi, lookups } from '@/lib/finance/api';
+import { usePermissions } from '@/components/finance/permissions';
 import type { CollectionPayment } from '@/lib/finance/types';
-import { ActionDialog, BuildingSelect, EmptyRow, FinBadge, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
-import { RecordCollectionPaymentDialog, applyCollectionPayment } from '@/components/finance/collection-dialogs';
+import { ActionDialog, BuildingSelect, EmptyRow, FinBadge, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, attempt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { RecordCollectionPaymentDialog } from '@/components/finance/collection-dialogs';
 
 const PER_PAGE = 10;
 
 export default function CollectionPaymentsPage() {
-  const { data, setData, loading } = useQuery(() => collectionApi.listPayments());
-  const { data: invoices, setData: setInvoices } = useQuery(() => collectionApi.listInvoices());
-  const { data: categories } = useQuery(() => collectionApi.listCategories());
+  const { can, domainWide } = usePermissions();
+  const withRent = can('RENT_PAYMENT');
+  const { data, loading, reload } = useQuery(() => collectionApi.listPayments({}, { includeRent: withRent }));
+  const { data: invoices, reload: reloadInvoices } = useQuery(() => collectionApi.listInvoices({}, { includeRent: can('RENT_INVOICE') }));
   const [f, setF] = useState({ status: '', method: '', buildingId: '', categoryId: '' });
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState<{ p: CollectionPayment; approve: boolean } | null>(null);
+  const [refunding, setRefunding] = useState<CollectionPayment | null>(null);
+  const refresh = () => {
+    reload();
+    reloadInvoices();
+  };
+  // collection payments do not carry their charge categories, so the filter is Rent vs building charges
+  const SOURCES = [
+    { value: RENT_CATEGORY_ID, label: 'Rent' },
+    { value: 'COLLECTION', label: 'Building charges' },
+  ];
 
   const rows = useMemo(
-    () => (data ?? []).filter((p) => (!f.status || p.paymentStatus === f.status) && (!f.method || p.method === f.method) && (!f.buildingId || p.buildingId === f.buildingId) && (!f.categoryId || (p.categoryIds ?? []).includes(f.categoryId))),
+    () => (data ?? []).filter((p) => (!f.status || p.paymentStatus === f.status) && (!f.method || p.method === f.method) && (!f.buildingId || p.buildingId === f.buildingId) && (!f.categoryId || (f.categoryId === RENT_CATEGORY_ID ? p.source === 'RENT' : p.source !== 'RENT'))),
     [data, f]
   );
   const pending = (data ?? []).filter((p) => p.paymentStatus === 'PENDING_VERIFICATION');
-  const nov = (data ?? []).filter((p) => p.paymentStatus === 'COMPLETED' && p.paymentDate.startsWith('2026-11'));
-  const invNo = (id: string) => invoices?.find((i) => i.id === id)?.invoiceNumber ?? id;
+  const month = lookups.today.slice(0, 7);
+  const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+  const received = (data ?? []).filter((p) => p.paymentStatus === 'COMPLETED' && p.paymentDate.startsWith(month));
+  const invNo = (id: string) => invoices?.find((i) => i.id === id)?.invoiceNumber ?? id.slice(0, 8).toUpperCase();
+  const invHref = (p: CollectionPayment, id: string) => (p.source === 'RENT' ? `/rent/invoices/${id}` : `/collection/invoices/${id}`);
+  const canVerify = (p: CollectionPayment) => can(p.source === 'RENT' ? 'RENT_PAYMENT' : 'COLLECTION_PAYMENT', 'APPROVE');
+  const canRefund = (p: CollectionPayment) => domainWide && can(p.source === 'RENT' ? 'RENT_PAYMENT' : 'COLLECTION_PAYMENT', 'UPDATE');
 
   return (
     <div className="space-y-6 p-6">
       <PageHeader
         title="Collection payments"
-        subtitle="Every payment received — rent, service charges, utilities, parking, amenities and fees — online, by uploaded proof or recorded by admins"
+        subtitle="Every payment received for rent and building charges: online, by uploaded proof or recorded by staff"
         actions={
-          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" /> Record payment
-          </Button>
+          can('COLLECTION_PAYMENT', 'CREATE') && (
+            <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" /> Record payment
+            </Button>
+          )
         }
       />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Waiting for verification" value={pending.length} hint={money(pending.reduce((a, p) => a + p.amount, 0))} icon={Clock} tone="bg-amber-100 text-amber-700" loading={loading} />
-        <StatCard label="Received in Nov 2026" value={money(nov.reduce((a, p) => a + p.amount, 0))} hint={`${nov.length} payment(s)`} icon={Receipt} tone="bg-emerald-100 text-emerald-700" loading={loading} />
+        <StatCard label={`Received in ${monthLabel}`} value={money(received.reduce((a, p) => a + p.amount, 0))} hint={`${received.length} payment(s)`} icon={Receipt} tone="bg-emerald-100 text-emerald-700" loading={loading} />
         <StatCard label="Paid online" value={`${Math.round(((data ?? []).filter((p) => p.method === 'STRIPE').length / Math.max(1, (data ?? []).length)) * 100)}%`} hint="Share of all payments" icon={Receipt} loading={loading} />
       </div>
       <Panel>
         <div className="space-y-4 pt-2">
           <div className="flex flex-col sm:flex-row gap-3">
-            <NativeSelect value={f.status} onChange={(v) => { setF({ ...f, status: v }); setPage(1); }} options={['PENDING_VERIFICATION', 'COMPLETED', 'REJECTED', 'REFUNDED']} placeholder="All statuses" className="sm:w-56" />
-            <NativeSelect value={f.method} onChange={(v) => { setF({ ...f, method: v }); setPage(1); }} options={['STRIPE', 'BANK_TRANSFER', 'CHEQUE', 'CASH']} placeholder="All methods" className="sm:w-44" />
-            <NativeSelect value={f.categoryId} onChange={(v) => { setF({ ...f, categoryId: v }); setPage(1); }} options={(categories ?? []).map((c) => ({ value: c.id, label: c.name }))} placeholder="All categories" className="sm:w-48" />
+            <NativeSelect value={f.status} onChange={(v) => { setF({ ...f, status: v }); setPage(1); }} options={['PENDING', 'PENDING_VERIFICATION', 'COMPLETED', 'FAILED', 'REJECTED', 'REFUNDED']} placeholder="All statuses" className="sm:w-56" />
+            <NativeSelect value={f.method} onChange={(v) => { setF({ ...f, method: v }); setPage(1); }} options={['STRIPE', 'BANK_TRANSFER', 'CHEQUE', 'CASH', 'OTHER']} placeholder="All methods" className="sm:w-44" />
+            <NativeSelect value={f.categoryId} onChange={(v) => { setF({ ...f, categoryId: v }); setPage(1); }} options={SOURCES} placeholder="All categories" className="sm:w-48" />
             <BuildingSelect value={f.buildingId} onChange={(v) => { setF({ ...f, buildingId: v }); setPage(1); }} />
           </div>
           <Table>
@@ -82,7 +100,7 @@ export default function CollectionPaymentsPage() {
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{fmtDate(p.paymentDate)}</TableCell>
                     <TableCell>
-                      {lookups.personName(p.payerUserId)}
+                      {p.payerName || lookups.personName(p.payerUserId)}
                       <div className="text-xs text-muted-foreground">{p.payerType.toLowerCase()}</div>
                     </TableCell>
                     <TableCell>
@@ -90,13 +108,7 @@ export default function CollectionPaymentsPage() {
                       {p.propertyId && <div className="text-xs text-muted-foreground">{lookups.unitLabel(p.propertyId)}</div>}
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {(p.categoryIds ?? []).map((c) => (
-                          <span key={c} className="inline-flex whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
-                            {lookups.collectionCategoryName(c)}
-                          </span>
-                        ))}
-                      </div>
+                      <span className="inline-flex whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">{p.source === 'RENT' ? 'Rent' : 'Building charges'}</span>
                       {p.description && <div className="mt-0.5 text-xs text-muted-foreground">{p.description}</div>}
                     </TableCell>
                     <TableCell>
@@ -106,11 +118,15 @@ export default function CollectionPaymentsPage() {
                     <TableCell>
                       <div className="flex flex-col">
                         {p.allocations.length ? (
-                          p.allocations.map((a) => <RowLink key={a.collectionInvoiceId} href={`/collection/invoices/${a.collectionInvoiceId}`}>{invNo(a.collectionInvoiceId)}</RowLink>)
+                          p.allocations.map((a) => (
+                            <RowLink key={a.collectionInvoiceId} href={invHref(p, a.collectionInvoiceId)}>
+                              {invNo(a.collectionInvoiceId)}
+                            </RowLink>
+                          ))
                         ) : p.rentInvoiceRef ? (
                           <span className="font-medium">{p.rentInvoiceRef}</span>
                         ) : (
-                          <span className="text-muted-foreground">{p.source === 'DIRECT' ? 'No invoice' : '—'}</span>
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </div>
                     </TableCell>
@@ -120,12 +136,17 @@ export default function CollectionPaymentsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-1">
-                        {p.proofName && (
-                          <Button size="icon" variant="ghost" title={p.proofName} onClick={() => toast.info(`Proof: ${p.proofName}`)}>
-                            <Eye className="h-4 w-4" />
+                        {p.proofMediaId && (
+                          <span className="inline-flex h-9 w-9 items-center justify-center text-muted-foreground" title="Proof uploaded">
+                            <Paperclip className="h-4 w-4" />
+                          </span>
+                        )}
+                        {p.paymentStatus === 'COMPLETED' && p.method !== 'STRIPE' && canRefund(p) && (
+                          <Button size="icon" variant="ghost" title="Mark refunded" onClick={() => setRefunding(p)}>
+                            <Undo2 className="h-4 w-4" />
                           </Button>
                         )}
-                        {p.paymentStatus === 'PENDING_VERIFICATION' && (
+                        {p.paymentStatus === 'PENDING_VERIFICATION' && canVerify(p) && (
                           <>
                             <Button size="icon" variant="ghost" className="text-emerald-700" title="Approve" onClick={() => setReview({ p, approve: true })}>
                               <Check className="h-4 w-4" />
@@ -149,10 +170,7 @@ export default function CollectionPaymentsPage() {
         open={open}
         onOpenChange={setOpen}
         invoices={invoices ?? []}
-        onSaved={(p) => {
-          setData((d) => [p, ...(d ?? [])]);
-          setInvoices((i) => applyCollectionPayment(i ?? [], p));
-        }}
+        onSaved={refresh}
       />
       <ActionDialog
         open={!!review}
@@ -160,19 +178,33 @@ export default function CollectionPaymentsPage() {
         title={review?.approve ? 'Approve payment proof' : 'Reject payment proof'}
         description={
           review?.approve
-            ? `Marks ${money(review.p.amount)} from ${lookups.personName(review.p.payerUserId)} as received, applies it to the invoice and emails a receipt.`
+            ? `Marks ${money(review.p.amount)} from ${review.p.payerName || lookups.personName(review.p.payerUserId)} as received, applies it to the invoice and emails a receipt.`
             : 'The payer is emailed with your reason and asked to upload again.'
         }
         destructive={!review?.approve}
         reasonLabel={review?.approve ? undefined : 'Reason'}
         reasonRequired={!review?.approve}
         confirmLabel={review?.approve ? 'Approve' : 'Reject'}
-        onConfirm={() => {
+        onConfirm={async (reason) => {
           if (!review) return;
-          const status = review.approve ? 'COMPLETED' : 'REJECTED';
-          setData((d) => (d ?? []).map((x) => (x.id === review.p.id ? { ...x, paymentStatus: status } : x)));
-          if (review.approve) setInvoices((i) => applyCollectionPayment(i ?? [], review.p));
-          toast.success(review.approve ? 'Payment approved' : 'Proof rejected');
+          const ok = await attempt(() => collectionApi.verifyPayment(review.p, review.approve, reason || undefined), review.approve ? 'Payment approved' : 'Proof rejected');
+          if (ok === false) return false;
+          refresh();
+        }}
+      />
+      <ActionDialog
+        open={!!refunding}
+        onOpenChange={(o) => !o && setRefunding(null)}
+        title="Mark payment refunded"
+        description={refunding ? `Records that ${money(refunding.amount)} was paid back. The invoice balance goes back up by the amount this payment covered.` : ''}
+        destructive
+        reasonLabel="Reason"
+        confirmLabel="Mark refunded"
+        onConfirm={async (reason) => {
+          if (!refunding) return;
+          const ok = await attempt(() => collectionApi.refundPayment(refunding, reason || undefined), 'Payment marked refunded');
+          if (ok === false) return false;
+          refresh();
         }}
       />
     </div>

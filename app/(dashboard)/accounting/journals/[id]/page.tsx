@@ -4,16 +4,18 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ArrowLeft, Lock, Send, Trash2, Undo2 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { accountingApi, lookups } from '@/lib/finance/api';
-import { ActionDialog, FinBadge, KV, PageHeader, Panel, RowLink, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { Input } from '@/components/ui/input';
+import { ActionDialog, Field, FinBadge, KV, PageHeader, Panel, RowLink, attempt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { usePermissions } from '@/components/finance/permissions';
 import { JournalLinesTable } from '@/components/finance/journal-view';
 
 const SOURCE_LINK: Record<string, (id: string) => string> = {
   EXPENSE_BILL: (id) => `/expense/bills/${id}`,
   COLLECTION_INVOICE: (id) => `/collection/invoices/${id}`,
+  RENT_INVOICE: (id) => `/rent/invoices/${id}`,
 };
 
 export default function JournalDetailPage() {
@@ -21,6 +23,8 @@ export default function JournalDetailPage() {
   const router = useRouter();
   const { data: j, setData: setJ, loading } = useQuery(() => accountingApi.getJournal(id), [id]);
   const [dialog, setDialog] = useState<'post' | 'reverse' | 'delete' | null>(null);
+  const [reverseDate, setReverseDate] = useState(lookups.today);
+  const { can } = usePermissions();
 
   if (!j) return <div className="p-6">{loading ? <Skeleton className="h-64 w-full" /> : <p className="text-muted-foreground">Journal not found.</p>}</div>;
   const manual = j.entryType === 'MANUAL';
@@ -40,15 +44,19 @@ export default function JournalDetailPage() {
             </Button>
             {j.journalStatus === 'DRAFT' && (
               <>
-                <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDialog('post')}>
-                  <Send className="h-4 w-4 mr-1" /> Post
-                </Button>
-                <Button variant="destructive" onClick={() => setDialog('delete')}>
-                  <Trash2 className="h-4 w-4 mr-1" /> Delete draft
-                </Button>
+                {can('JOURNAL', 'APPROVE') && (
+                  <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDialog('post')}>
+                    <Send className="h-4 w-4 mr-1" /> Post
+                  </Button>
+                )}
+                {can('JOURNAL', 'DELETE') && (
+                  <Button variant="destructive" onClick={() => setDialog('delete')}>
+                    <Trash2 className="h-4 w-4 mr-1" /> Delete draft
+                  </Button>
+                )}
               </>
             )}
-            {j.journalStatus === 'POSTED' && manual && !j.reversalOfId && (
+            {j.journalStatus === 'POSTED' && manual && !j.reversalOfId && can('JOURNAL', 'REVERSE') && (
               <Button variant="outline" onClick={() => setDialog('reverse')}>
                 <Undo2 className="h-4 w-4 mr-1" /> Reverse
               </Button>
@@ -102,32 +110,39 @@ export default function JournalDetailPage() {
         title="Post journal"
         description="It gets a voucher number and is written to the ledger. It can no longer be edited, only reversed."
         confirmLabel="Post"
-        onConfirm={() => {
-          setJ({ ...j, journalStatus: 'POSTED', voucherNo: 'JV/2026/00999' });
-          toast.success('Posted');
+        onConfirm={async () => {
+          const n = await attempt(() => accountingApi.postJournal(j.id), 'Journal posted');
+          if (!n) return false;
+          setJ(n);
         }}
       />
       <ActionDialog
         open={dialog === 'reverse'}
         onOpenChange={(o) => !o && setDialog(null)}
         title="Reverse journal"
-        description="Posts a mirror entry with debits and credits swapped."
+        description="Posts a mirror entry with debits and credits swapped on the date below."
         reasonLabel="Reason"
         reasonRequired
         confirmLabel="Reverse"
-        onConfirm={() => {
-          setJ({ ...j, journalStatus: 'REVERSED' });
-          toast.success('Reversed');
+        onConfirm={async (reason) => {
+          const n = await attempt(() => accountingApi.reverseJournal(j.id, reverseDate, reason), 'Journal reversed');
+          if (!n) return false;
+          setJ(await accountingApi.getJournal(j.id).catch(() => j));
         }}
-      />
+      >
+        <Field label="Reversal date">
+          <Input type="date" value={reverseDate} onChange={(e) => setReverseDate(e.target.value)} />
+        </Field>
+      </ActionDialog>
       <ActionDialog
         open={dialog === 'delete'}
         onOpenChange={(o) => !o && setDialog(null)}
         title="Delete draft"
         destructive
         confirmLabel="Delete"
-        onConfirm={() => {
-          toast.success('Draft deleted');
+        onConfirm={async () => {
+          const ok = await attempt(() => accountingApi.deleteJournal(j.id), 'Draft deleted');
+          if (ok === false) return false;
           router.push('/accounting/journals');
         }}
       />

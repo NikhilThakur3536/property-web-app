@@ -2,31 +2,32 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { AlertOctagon, BookOpen, CalendarCheck, CheckCircle2, FilePen, RotateCw, Scale } from 'lucide-react';
+import { AlertOctagon, BookOpen, Bot, CalendarCheck, CheckCircle2, FilePen, RotateCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { accountingApi, lookups } from '@/lib/finance/api';
-import { EmptyRow, FinBadge, KV, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, useQuery } from '@/components/finance/ui';
+import { accountingApi, lookups, sampleApi } from '@/lib/finance/api';
+import { EmptyRow, FinBadge, KV, NativeSelect, PageHeader, Pager, Panel, RowLink, SampleNotice, StatCard, TableSkeleton, amt, fmtDate, humanize, useQuery } from '@/components/finance/ui';
 
 const PER_PAGE = 8;
 
 export default function AccountingOverviewPage() {
   const { data: settings } = useQuery(() => accountingApi.getSettings());
-  const { data: journals, loading: jl } = useQuery(() => accountingApi.listJournals());
-  const { data: events, setData: setEvents, loading: el } = useQuery(() => accountingApi.listEvents());
-  const { data: years } = useQuery(() => accountingApi.listFiscalYears());
-  const { data: tb } = useQuery(() => accountingApi.trialBalance('1900-01-01', lookups.today));
+  const month = lookups.today.slice(0, 7);
+  const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short' });
+  // this month's journals for the counters, plus the latest few for the side list
+  const { data: journals, loading: jl } = useQuery(() => accountingApi.listJournals({ dateFrom: `${month}-01`, dateTo: lookups.today }).catch(() => []));
+  const { data: drafts } = useQuery(() => accountingApi.listJournals({ journalStatus: 'DRAFT' }).catch(() => []));
+  // the posting queue has no API yet: sample data, labelled
+  const { data: events, setData: setEvents, loading: el } = useQuery(() => sampleApi.listEvents());
+  const { data: years } = useQuery(() => accountingApi.listFiscalYears().catch(() => []));
   const [status, setStatus] = useState('FAILED');
   const [page, setPage] = useState(1);
 
-  const month = lookups.today.slice(0, 7);
-  const postedThisMonth = (journals ?? []).filter((j) => j.journalStatus === 'POSTED' && j.postingDate.startsWith('2026-11')).length;
-  const drafts = (journals ?? []).filter((j) => j.journalStatus === 'DRAFT');
+  const posted = (journals ?? []).filter((j) => j.journalStatus === 'POSTED');
+  const automatic = posted.filter((j) => j.entryType === 'SYSTEM').length;
   const failed = (events ?? []).filter((e) => e.postStatus === 'FAILED' || e.postStatus === 'PENDING');
   const openPeriod = years?.flatMap((y) => y.periods).find((p) => !p.isClosed && p.startDate <= lookups.today);
-  const dr = (tb ?? []).reduce((a, r) => a + r.debit, 0);
-  const cr = (tb ?? []).reduce((a, r) => a + r.credit, 0);
   const rows = useMemo(() => (events ?? []).filter((e) => !status || e.postStatus === status || (status === 'FAILED' && e.postStatus === 'PENDING')), [events, status]);
 
   return (
@@ -47,17 +48,10 @@ export default function AccountingOverviewPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Journals posted (Nov)" value={postedThisMonth} icon={BookOpen} loading={jl} />
-        <StatCard label="Draft journals" value={drafts.length} hint="Manual entries waiting to post" icon={FilePen} tone="bg-amber-100 text-amber-700" loading={jl} />
-        <StatCard label="Posting problems" value={failed.length} hint="Retried every 10 minutes" icon={AlertOctagon} tone="bg-red-100 text-red-700" loading={el} />
-        <StatCard
-          label="Trial balance"
-          value={Math.abs(dr - cr) < 0.01 ? 'Balanced' : 'Out by ' + amt(dr - cr)}
-          hint={`Debits ${amt(dr)}`}
-          icon={Scale}
-          tone={Math.abs(dr - cr) < 0.01 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}
-          loading={!tb}
-        />
+        <StatCard label={`Journals posted (${monthLabel})`} value={posted.length} hint={`${amt(posted.reduce((a, j) => a + j.totalDebit, 0))} AED`} icon={BookOpen} loading={jl} />
+        <StatCard label="Posted automatically" value={automatic} hint={`From bills, invoices and payments in ${monthLabel}`} icon={Bot} tone="bg-emerald-100 text-emerald-700" loading={jl} />
+        <StatCard label="Draft journals" value={drafts?.length ?? 0} hint="Manual entries waiting to post" icon={FilePen} tone="bg-amber-100 text-amber-700" loading={!drafts} />
+        <StatCard label="Posting problems" value={failed.length} hint="Sample data" icon={AlertOctagon} tone="bg-red-100 text-red-700" loading={el} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -93,7 +87,7 @@ export default function AccountingOverviewPage() {
             </div>
             <div>
               <div className="text-lg font-semibold">{openPeriod?.name ?? '—'}</div>
-              <div className="text-sm text-muted-foreground">First open period. Entries dated in closed months roll forward here.</div>
+              <div className="text-sm text-muted-foreground">First open period of the current fiscal year.</div>
             </div>
           </div>
           <div className="mt-4 text-sm text-muted-foreground">
@@ -102,7 +96,8 @@ export default function AccountingOverviewPage() {
         </Panel>
         <Panel title="Latest journals">
           <div className="space-y-2 text-sm">
-            {(journals ?? []).slice(0, 6).map((j) => (
+            {!journals?.length && <p className="text-muted-foreground">No journals this month.</p>}
+            {[...(journals ?? [])].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, 6).map((j) => (
               <div key={j.id} className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <RowLink href={`/accounting/journals/${j.id}`}>{j.voucherNo}</RowLink>
@@ -147,6 +142,9 @@ export default function AccountingOverviewPage() {
           </>
         }
       >
+        <div className="mb-3">
+          <SampleNotice what="The posting queue" />
+        </div>
         <p className="mb-3 text-sm text-muted-foreground">Every money event creates a posting event in the same transaction as the business action. A failure never blocks the payment or invoice; it waits here and is retried automatically.</p>
         <Table>
           <TableHeader className="bg-gray-100">
@@ -202,7 +200,6 @@ export default function AccountingOverviewPage() {
         </Table>
         <Pager page={page} total={rows.length} perPage={PER_PAGE} onChange={setPage} />
       </Panel>
-      <p className="text-xs text-muted-foreground">Today is {fmtDate(lookups.today)} ({month}).</p>
     </div>
   );
 }

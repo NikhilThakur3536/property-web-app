@@ -9,15 +9,28 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { expenseApi, financeApi, lookups } from '@/lib/finance/api';
-import type { ExpenseCategory, ExpenseVendor } from '@/lib/finance/types';
-import { ActionDialog, EmptyRow, Field, FinBadge, PageHeader, Panel, TableSkeleton, amt, newId, useQuery, usePaged } from '@/components/finance/ui';
+import { expenseApi, lookups } from '@/lib/finance/api';
+import type { ExpenseVendor } from '@/lib/finance/types';
+import { ActionDialog, EmptyRow, Field, FinBadge, PageHeader, Panel, TableSkeleton, amt, attempt, useQuery, usePaged } from '@/components/finance/ui';
+import { usePermissions } from '@/components/finance/permissions';
 import { FilterHead } from '@/components/finance/filters';
 
 export default function VendorsPage() {
   const { data, setData, loading } = useQuery(() => expenseApi.listVendors());
-  const { data: categories } = useQuery(() => expenseApi.listCategories());
-  const { data: outstanding } = useQuery(() => financeApi.vendorOutstanding());
+  const { data: bills } = useQuery(() => expenseApi.listBills());
+  const { can } = usePermissions();
+  // what is still owed per supplier, from approved bills with a balance
+  const outstanding = useMemo(() => {
+    const m = new Map<string, { outstanding: number; overdue: boolean }>();
+    for (const b of bills ?? []) {
+      if (!['APPROVED', 'PARTIALLY_PAID'].includes(b.billStatus) || b.balanceAmount <= 0) continue;
+      const o = m.get(b.vendorId) ?? { outstanding: 0, overdue: false };
+      o.outstanding += b.balanceAmount;
+      o.overdue ||= b.dueDate < lookups.today;
+      m.set(b.vendorId, o);
+    }
+    return m;
+  }, [bills]);
   const [search, setSearch] = useState('');
   const [statuses, setStatuses] = useState<string[]>([]);
   const [editing, setEditing] = useState<ExpenseVendor | null | undefined>(undefined);
@@ -31,9 +44,11 @@ export default function VendorsPage() {
         title="Suppliers"
         subtitle="Agencies and companies you pay: security, cleaning, maintenance, internet"
         actions={
-          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setEditing(null)}>
-            <Plus className="h-4 w-4 mr-1" /> New supplier
-          </Button>
+          can('EXPENSE_VENDOR', 'CREATE') && (
+            <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setEditing(null)}>
+              <Plus className="h-4 w-4 mr-1" /> New supplier
+            </Button>
+          )
         }
       />
       <Panel>
@@ -47,7 +62,6 @@ export default function VendorsPage() {
               <TableRow>
                 <TableHead>Supplier</TableHead>
                 <TableHead>Contact</TableHead>
-                <TableHead>Categories</TableHead>
                 <TableHead>Terms</TableHead>
                 <TableHead>TRN</TableHead>
                 <TableHead className="text-right">Owed (AED)</TableHead>
@@ -57,12 +71,12 @@ export default function VendorsPage() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableSkeleton cols={8} />
+                <TableSkeleton cols={7} />
               ) : rows.length === 0 ? (
-                <EmptyRow cols={8} />
+                <EmptyRow cols={7} />
               ) : (
                 pageRows.map((v) => {
-                  const o = outstanding?.find((x) => x.vendorId === v.id);
+                  const o = outstanding.get(v.id);
                   return (
                     <TableRow key={v.id}>
                       <TableCell className="font-medium">{v.name}</TableCell>
@@ -72,7 +86,6 @@ export default function VendorsPage() {
                           {v.email} · {v.phone}
                         </div>
                       </TableCell>
-                      <TableCell>{v.categoryIds.map((c) => lookups.categoryName(c)).join(', ')}</TableCell>
                       <TableCell>{v.paymentTermsDays} days</TableCell>
                       <TableCell className="font-mono text-xs">{v.taxRegistrationNumber ?? '—'}</TableCell>
                       <TableCell className={`text-right tabular-nums ${o?.overdue ? 'text-red-600' : ''}`}>{amt(o?.outstanding ?? 0)}</TableCell>
@@ -80,9 +93,11 @@ export default function VendorsPage() {
                         <FinBadge status={v.status} />
                       </TableCell>
                       <TableCell>
-                        <Button size="icon" variant="ghost" onClick={() => setEditing(v)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        {can('EXPENSE_VENDOR', 'UPDATE') && (
+                          <Button size="icon" variant="ghost" onClick={() => setEditing(v)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        )}
                       </TableCell>
                     </TableRow>
                   );
@@ -97,15 +112,14 @@ export default function VendorsPage() {
         open={editing !== undefined}
         onOpenChange={(o) => !o && setEditing(undefined)}
         initial={editing ?? null}
-        categories={categories ?? []}
         onSaved={(v) => setData((d) => (d?.some((x) => x.id === v.id) ? d.map((x) => (x.id === v.id ? v : x)) : [v, ...(d ?? [])]))}
       />
     </div>
   );
 }
 
-function VendorDialog({ open, onOpenChange, initial, categories, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; initial: ExpenseVendor | null; categories: ExpenseCategory[]; onSaved: (v: ExpenseVendor) => void }) {
-  const blank = { name: '', contactPerson: '', email: '', phone: '', address: '', taxRegistrationNumber: '', paymentTermsDays: '30', bankName: '', iban: '', accountName: '', swift: '', notes: '', active: true, categoryIds: [] as string[] };
+function VendorDialog({ open, onOpenChange, initial, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; initial: ExpenseVendor | null; onSaved: (v: ExpenseVendor) => void }) {
+  const blank = { name: '', contactPerson: '', email: '', phone: '', address: '', taxRegistrationNumber: '', paymentTermsDays: '30', bankName: '', iban: '', accountName: '', swift: '', notes: '', active: true };
   const [f, setF] = useState(blank);
   useEffect(() => {
     if (!open) return;
@@ -125,7 +139,6 @@ function VendorDialog({ open, onOpenChange, initial, categories, onSaved }: { op
             swift: initial.bankDetails?.swift ?? '',
             notes: initial.notes ?? '',
             active: initial.status === 'ACTIVE',
-            categoryIds: initial.categoryIds,
           }
         : blank
     );
@@ -140,26 +153,29 @@ function VendorDialog({ open, onOpenChange, initial, categories, onSaved }: { op
       onOpenChange={onOpenChange}
       title={initial ? `Edit ${initial.name}` : 'New supplier'}
       confirmLabel="Save"
-      onConfirm={() => {
+      onConfirm={async () => {
         if (!f.name.trim()) {
           toast.error('Name is required');
           return false;
         }
-        onSaved({
-          id: initial?.id ?? newId('v'),
-          name: f.name.trim(),
-          contactPerson: f.contactPerson,
-          email: f.email,
-          phone: f.phone,
-          address: f.address || undefined,
-          taxRegistrationNumber: f.taxRegistrationNumber || undefined,
-          paymentTermsDays: Number(f.paymentTermsDays || 30),
-          bankDetails: f.iban ? { bankName: f.bankName, iban: f.iban, accountName: f.accountName, swift: f.swift || undefined } : undefined,
-          categoryIds: f.categoryIds,
-          status: f.active ? 'ACTIVE' : 'INACTIVE',
-          notes: f.notes || undefined,
-        });
-        toast.success('Supplier saved');
+        let saved: ExpenseVendor | undefined;
+        const ok = await attempt(async () => {
+          saved = await expenseApi.saveVendor({
+            id: initial?.id,
+            name: f.name.trim(),
+            contactPerson: f.contactPerson || null,
+            email: f.email || null,
+            phone: f.phone || null,
+            address: f.address || null,
+            taxRegistrationNumber: f.taxRegistrationNumber || null,
+            paymentTermsDays: Number(f.paymentTermsDays || 30),
+            bankDetails: f.iban || f.bankName ? { bankName: f.bankName || null, iban: f.iban || null, accountName: f.accountName || null, swift: f.swift || null } : null,
+            notes: f.notes || null,
+            ...(initial ? { status: f.active ? 'ACTIVE' : 'INACTIVE' } : {}),
+          });
+        }, 'Supplier saved');
+        if (!ok || !saved) return false;
+        onSaved(saved);
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -197,26 +213,14 @@ function VendorDialog({ open, onOpenChange, initial, categories, onSaved }: { op
           <Input value={f.swift} onChange={t('swift')} />
         </Field>
       </div>
-      <Field label="Categories supplied">
-        <div className="flex flex-wrap gap-3">
-          {categories.map((c) => (
-            <Label key={c.id} className="flex items-center gap-2 font-normal">
-              <input
-                type="checkbox"
-                checked={f.categoryIds.includes(c.id)}
-                onChange={(e) => setF({ ...f, categoryIds: e.target.checked ? [...f.categoryIds, c.id] : f.categoryIds.filter((x) => x !== c.id) })}
-              />
-              {c.name}
-            </Label>
-          ))}
-        </div>
-      </Field>
       <Field label="Notes">
         <Textarea rows={2} value={f.notes} onChange={t('notes')} />
       </Field>
-      <Label className="flex items-center gap-2">
-        <Switch checked={f.active} onCheckedChange={(c) => setF({ ...f, active: c })} /> Active
-      </Label>
+      {initial && (
+        <Label className="flex items-center gap-2">
+          <Switch checked={f.active} onCheckedChange={(c) => setF({ ...f, active: c })} /> Active
+        </Label>
+      )}
     </ActionDialog>
   );
 }

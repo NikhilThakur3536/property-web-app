@@ -8,14 +8,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { expenseApi, lookups } from '@/lib/finance/api';
+import { expenseApi } from '@/lib/finance/api';
+import { usePermissions } from '@/components/finance/permissions';
 import type { ExpenseCategory } from '@/lib/finance/types';
-import { ActionDialog, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, TableSkeleton, newId, useQuery, usePaged } from '@/components/finance/ui';
+import { ActionDialog, attempt, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, TableSkeleton, useQuery, usePaged } from '@/components/finance/ui';
 
 export default function ExpenseCategoriesPage() {
   const { data, setData, loading } = useQuery(() => expenseApi.listCategories());
   const [editing, setEditing] = useState<ExpenseCategory | null | undefined>(undefined);
   const { pageRows, pager } = usePaged(data ?? []);
+  const { can, domainWide } = usePermissions();
+  const canCreate = can('EXPENSE_CATEGORY', 'CREATE') && domainWide;
+  const canEdit = can('EXPENSE_CATEGORY', 'UPDATE') && domainWide;
 
   return (
     <div className="space-y-6 p-6">
@@ -23,9 +27,11 @@ export default function ExpenseCategoriesPage() {
         title="Expense categories"
         subtitle="One list for both sides: what you spend on and what you collect for (e.g. Security spent vs Security collected)"
         actions={
-          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setEditing(null)}>
-            <Plus className="h-4 w-4 mr-1" /> New category
-          </Button>
+          canCreate && (
+            <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setEditing(null)}>
+              <Plus className="h-4 w-4 mr-1" /> New category
+            </Button>
+          )
         }
       />
       <Panel>
@@ -36,16 +42,15 @@ export default function ExpenseCategoriesPage() {
               <TableHead>Name</TableHead>
               <TableHead>Description</TableHead>
               <TableHead>Usually paid by</TableHead>
-              <TableHead>Expense account</TableHead>
               <TableHead>Status</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableSkeleton cols={7} />
+              <TableSkeleton cols={6} />
             ) : !data?.length ? (
-              <EmptyRow cols={7} />
+              <EmptyRow cols={6} />
             ) : (
               pageRows.map((c) => (
                 <TableRow key={c.id}>
@@ -60,14 +65,15 @@ export default function ExpenseCategoriesPage() {
                   <TableCell>
                     <FinBadge status={c.defaultPayerType} />
                   </TableCell>
-                  <TableCell>{c.accountCode ? lookups.accountName(c.accountCode) : '—'}</TableCell>
                   <TableCell>
                     <FinBadge status={c.status} />
                   </TableCell>
                   <TableCell>
-                    <Button size="icon" variant="ghost" onClick={() => setEditing(c)}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
+                    {canEdit && (
+                      <Button size="icon" variant="ghost" onClick={() => setEditing(c)}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))
@@ -96,25 +102,27 @@ function CategoryDialog({ open, onOpenChange, initial, onSaved }: { open: boolea
       open={open}
       onOpenChange={onOpenChange}
       title={initial ? `Edit ${initial.name}` : 'New category'}
-      description={initial ? undefined : `An expense account EXP_<CODE> is created automatically in the chart of accounts.`}
       confirmLabel="Save"
-      onConfirm={() => {
+      onConfirm={async () => {
         if (!f.code || !f.name) {
           toast.error('Code and name are required');
           return false;
         }
         const code = f.code.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
-        onSaved({
-          id: initial?.id ?? newId('cat'),
-          code,
-          name: f.name,
-          description: f.description,
-          defaultPayerType: f.defaultPayerType as ExpenseCategory['defaultPayerType'],
-          isSystem: initial?.isSystem ?? false,
-          status: f.active ? 'ACTIVE' : 'INACTIVE',
-          accountCode: initial?.accountCode ?? `EXP_${code}`,
-        });
-        toast.success('Category saved');
+        const saved = await attempt(
+          () =>
+            expenseApi.saveCategory({
+              id: initial?.id,
+              ...(initial?.isSystem ? {} : { code }),
+              name: { en: f.name },
+              description: f.description || null,
+              defaultPayerType: f.defaultPayerType,
+              ...(initial ? { status: f.active ? 'ACTIVE' : 'INACTIVE' } : {}),
+            }),
+          'Category saved'
+        );
+        if (!saved) return false;
+        onSaved(saved);
       }}
     >
       <Field label="Code" hint={initial?.isSystem ? 'System category codes cannot change' : 'e.g. PEST_CONTROL'}>

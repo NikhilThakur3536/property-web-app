@@ -216,6 +216,8 @@ export interface AgreementInput {
   securityDeposit?: number;
   notes?: string;
   charges: RentCharge[];
+  /** add the building's included-in-rent charges as extra lines (backend default: true) */
+  includeBuildingCharges?: boolean;
 }
 
 export const addRentAgreement = thunk<RentAgreement, AgreementInput>('rent/agreement/add', (body) =>
@@ -227,7 +229,7 @@ export const editRentAgreement = thunk<RentAgreement, Partial<AgreementInput> & 
   (body) => rentRequest('post', '/rent/agreement/edit', body)
 );
 
-export const activateRentAgreement = thunk<unknown, { rentAgreementId: string; generateFirstInvoice: boolean }>(
+export const activateRentAgreement = thunk<unknown, { rentAgreementId: string; generateFirstInvoice: boolean; includeBuildingCharges?: boolean }>(
   'rent/agreement/activate',
   (body) => rentRequest('post', '/rent/agreement/activate', body)
 );
@@ -299,6 +301,10 @@ export const recordRentPayment = thunk<
     paymentDate?: string;
     proofMediaId?: string;
     notes?: string;
+    /** cash or bank account that received the money (default: the method's default account) */
+    depositAccountId?: string | null;
+    /** LANDLORD = the landlord collected it himself (agency invoices of one landlord only) */
+    collectedBy?: 'DOMAIN' | 'LANDLORD';
   }
 >('rent/payment/record', (body) => rentRequest('post', '/rent/payment/record', clean(body)));
 
@@ -308,7 +314,7 @@ export const verifyRentPayment = thunk<unknown, { paymentId: string; approve: bo
   (body) => rentRequest('post', '/rent/payment/verify', body)
 );
 /** Flags REFUNDED; the Stripe refund itself is done in the Stripe dashboard. */
-export const refundRentPayment = thunk<unknown, { paymentId: string; reason?: string }>('rent/payment/refund', (body) =>
+export const refundRentPayment = thunk<unknown, { paymentId: string; reason?: string; refundDate?: string }>('rent/payment/refund', (body) =>
   rentRequest('post', '/rent/payment/refund', body)
 );
 

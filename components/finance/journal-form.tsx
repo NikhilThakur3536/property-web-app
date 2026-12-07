@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { accountingApi, lookups } from '@/lib/finance/api';
 import type { Account, JournalEntry, PartyType } from '@/lib/finance/types';
-import { ActionDialog, Field, NativeSelect, amt, newId } from './ui';
+import { ActionDialog, Field, NativeSelect, amt, attempt, newId } from './ui';
+import { usePermissions } from './permissions';
 
 type Line = { key: string; accountCode: string; debit: string; credit: string; buildingId: string; partyType: string; partyId: string; description: string };
 const blank = (): Line => ({ key: newId('l'), accountCode: '', debit: '', credit: '', buildingId: '', partyType: '', partyId: '', description: '' });
@@ -16,14 +17,16 @@ const blank = (): Line => ({ key: newId('l'), accountCode: '', debit: '', credit
 /** Manual journal (journal/create). Saved as DRAFT, or posted straight away. */
 export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; onSaved: (j: JournalEntry) => void }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [h, setH] = useState({ date: lookups.today, narration: '', referenceNo: '', post: 'DRAFT' });
+  const [h, setH] = useState({ date: lookups.today, narration: '', referenceNo: '', voucherType: 'JOURNAL', post: 'DRAFT' });
+  const { can } = usePermissions();
   const [lines, setLines] = useState<Line[]>([blank(), blank()]);
   useEffect(() => {
-    accountingApi.listAccounts().then(setAccounts);
+    accountingApi.listAccounts().then(setAccounts).catch(() => setAccounts([]));
   }, []);
   useEffect(() => {
     if (open) {
-      setH({ date: lookups.today, narration: '', referenceNo: '', post: 'DRAFT' });
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset the form each time the dialog opens
+      setH({ date: lookups.today, narration: '', referenceNo: '', voucherType: 'JOURNAL', post: 'DRAFT' });
       setLines([blank(), blank()]);
     }
   }, [open]);
@@ -42,7 +45,7 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
       title="New manual journal"
       description="For bank charges, accruals, capital and corrections. Automatic entries from rent, bills and payments cannot be edited here."
       confirmLabel={h.post === 'POSTED' ? 'Save & post' : 'Save draft'}
-      onConfirm={() => {
+      onConfirm={async () => {
         if (!h.narration.trim()) {
           toast.error('Narration is required');
           return false;
@@ -56,32 +59,34 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
           return false;
         }
         const used = lines.filter((l) => l.accountCode && (Number(l.debit) || Number(l.credit)));
-        onSaved({
-          id: newId('je'),
-          voucherNo: h.post === 'POSTED' ? `JV/2026/${String(Math.floor(Math.random() * 900) + 100).padStart(5, '0')}` : `DRAFT-${Math.floor(Math.random() * 900) + 100}`,
-          voucherType: 'JOURNAL',
-          transactionDate: h.date,
-          postingDate: h.date,
-          narration: h.narration,
-          referenceNo: h.referenceNo || undefined,
-          totalDebit: dr,
-          totalCredit: cr,
-          journalStatus: h.post as JournalEntry['journalStatus'],
-          entryType: 'MANUAL',
-          buildingId: null,
-          lines: used.map((l, i) => ({
-            lineNo: i + 1,
-            accountCode: l.accountCode,
-            debit: Number(l.debit || 0),
-            credit: Number(l.credit || 0),
-            buildingId: l.buildingId || null,
-            propertyId: null,
-            partyType: (l.partyType || null) as PartyType | null,
-            partyId: l.partyId || null,
-            description: l.description || undefined,
-          })),
-        });
-        toast.success(h.post === 'POSTED' ? 'Journal posted' : 'Draft saved');
+        if (used.some((l) => l.partyType && !l.partyId)) {
+          toast.error('Pick the party, or clear the party type');
+          return false;
+        }
+        const j = await attempt(
+          () =>
+            accountingApi.createJournal(
+              {
+                voucherType: h.voucherType as 'JOURNAL' | 'CONTRA',
+                transactionDate: h.date,
+                narration: h.narration.trim(),
+                referenceNo: h.referenceNo || undefined,
+                lines: used.map((l) => ({
+                  accountCode: l.accountCode,
+                  debit: Number(l.debit || 0) || undefined,
+                  credit: Number(l.credit || 0) || undefined,
+                  buildingId: l.buildingId || null,
+                  partyType: (l.partyType || null) as PartyType | null,
+                  partyId: l.partyId || null,
+                  description: l.description || undefined,
+                })),
+              },
+              h.post === 'POSTED'
+            ),
+          h.post === 'POSTED' ? 'Journal posted' : 'Draft saved'
+        );
+        if (!j) return false;
+        onSaved(j);
       }}
     >
       <div className="grid gap-4 sm:grid-cols-4">
@@ -93,6 +98,11 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
         </Field>
         <Field label="Reference">
           <Input value={h.referenceNo} onChange={(e) => setH({ ...h, referenceNo: e.target.value })} />
+        </Field>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-4">
+        <Field label="Voucher type">
+          <NativeSelect value={h.voucherType} onChange={(v) => setH({ ...h, voucherType: v })} options={[{ value: 'JOURNAL', label: 'Journal' }, { value: 'CONTRA', label: 'Contra (cash ↔ bank)' }]} />
         </Field>
       </div>
       <div className="rounded-md border overflow-x-auto">
@@ -112,7 +122,7 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
             {lines.map((l) => (
               <TableRow key={l.key}>
                 <TableCell>
-                  <NativeSelect value={l.accountCode} onChange={(v) => setL(l.key, { accountCode: v })} options={postable.map((a) => ({ value: a.code, label: `${a.name}` }))} placeholder="Account" />
+                  <NativeSelect value={l.accountCode} onChange={(v) => setL(l.key, { accountCode: v })} options={postable.map((a) => ({ value: a.code, label: `${a.name} (${a.code})` }))} placeholder="Account" />
                 </TableCell>
                 <TableCell>
                   <NativeSelect value={l.buildingId} onChange={(v) => setL(l.key, { buildingId: v })} options={lookups.buildings.map((b) => ({ value: b.id, label: b.name }))} placeholder="—" />
@@ -154,7 +164,7 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
           <Plus className="h-4 w-4 mr-1" /> Add line
         </Button>
         <div className="w-48">
-          <NativeSelect value={h.post} onChange={(v) => setH({ ...h, post: v })} options={[{ value: 'DRAFT', label: 'Save as draft' }, { value: 'POSTED', label: 'Post now' }]} />
+          <NativeSelect value={h.post} onChange={(v) => setH({ ...h, post: v })} options={can('JOURNAL', 'APPROVE') ? [{ value: 'DRAFT', label: 'Save as draft' }, { value: 'POSTED', label: 'Post now' }] : [{ value: 'DRAFT', label: 'Save as draft' }]} />
         </div>
       </div>
     </ActionDialog>

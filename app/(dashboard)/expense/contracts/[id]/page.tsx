@@ -4,18 +4,19 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { ArrowLeft, Ban, Pencil, PlayCircle } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { expenseApi, lookups } from '@/lib/finance/api';
-import { ALLOCATION_METHOD_LABEL, ActionDialog, EmptyRow, FinBadge, KV, PageHeader, Panel, RowLink, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { usePermissions } from '@/components/finance/permissions';
+import { ALLOCATION_METHOD_LABEL, ActionDialog, EmptyRow, FinBadge, KV, PageHeader, Panel, RowLink, amt, attempt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
 import { ContractDialog } from '@/components/finance/contract-form';
 
 export default function ContractDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: c, setData: setC, loading } = useQuery(() => expenseApi.getContract(id), [id]);
-  const { data: bills } = useQuery(() => expenseApi.listBills());
+  const { data: bills } = useQuery(() => expenseApi.listBills({ expenseContractId: id }), [id]);
+  const { can } = usePermissions();
   const { data: vendors } = useQuery(() => expenseApi.listVendors());
   const { data: categories } = useQuery(() => expenseApi.listCategories());
   const [dialog, setDialog] = useState<'edit' | 'activate' | 'terminate' | null>(null);
@@ -41,17 +42,17 @@ export default function ContractDetailPage() {
                 <ArrowLeft className="h-4 w-4 mr-1" /> Back
               </Link>
             </Button>
-            {(c.contractStatus === 'DRAFT' || c.contractStatus === 'ACTIVE') && (
+            {(c.contractStatus === 'DRAFT' || c.contractStatus === 'ACTIVE') && can('EXPENSE_CONTRACT', 'UPDATE') && (
               <Button variant="outline" onClick={() => setDialog('edit')}>
                 <Pencil className="h-4 w-4 mr-1" /> Edit
               </Button>
             )}
-            {c.contractStatus === 'DRAFT' && (
+            {c.contractStatus === 'DRAFT' && can('EXPENSE_CONTRACT', 'UPDATE') && (
               <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDialog('activate')}>
                 <PlayCircle className="h-4 w-4 mr-1" /> Activate
               </Button>
             )}
-            {c.contractStatus === 'ACTIVE' && (
+            {c.contractStatus === 'ACTIVE' && can('EXPENSE_CONTRACT', 'UPDATE') && (
               <Button variant="destructive" onClick={() => setDialog('terminate')}>
                 <Ban className="h-4 w-4 mr-1" /> Terminate
               </Button>
@@ -158,9 +159,10 @@ export default function ContractDetailPage() {
         title="Activate contract"
         description="Draft bills will be prepared automatically from the start date."
         confirmLabel="Activate"
-        onConfirm={() => {
-          setC({ ...c, contractStatus: 'ACTIVE' });
-          toast.success('Contract activated');
+        onConfirm={async () => {
+          const n = await attempt(() => expenseApi.activateContract(c.id), 'Contract activated');
+          if (!n) return false;
+          setC(n);
         }}
       />
       <ActionDialog
@@ -172,9 +174,10 @@ export default function ContractDetailPage() {
         reasonLabel="Reason"
         reasonRequired
         confirmLabel="Terminate"
-        onConfirm={() => {
-          setC({ ...c, contractStatus: 'TERMINATED', endDate: lookups.today });
-          toast.success('Contract terminated');
+        onConfirm={async (reason) => {
+          const n = await attempt(() => expenseApi.terminateContract(c.id, reason, lookups.today), 'Contract terminated');
+          if (!n) return false;
+          setC(n);
         }}
       />
     </div>
