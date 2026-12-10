@@ -131,6 +131,7 @@ export default function AmenitiesManagement() {
   const [slotsDrawerOpen, setSlotsDrawerOpen] = useState(false);
   const [selectedAmenityForSlots, setSelectedAmenityForSlots] = useState<any>(null);
   const [selectedDateFor, setSelectedDateFor] = useState<string | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
 
   const fetchAmenities = useCallback(
     (currentPage: number, search?: string) => {
@@ -211,6 +212,17 @@ export default function AmenitiesManagement() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select an image file (PNG, JPG, WEBP)');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image must be less than 5 MB');
+      e.target.value = '';
+      return;
+    }
+
     setFormData(prev => ({
       ...prev,
       mediaFile: file,
@@ -260,11 +272,17 @@ export default function AmenitiesManagement() {
     const newErrors: Record<string, string> = {};
 
     if (!formData.nameEn.trim()) newErrors.nameEn = 'Name (English) is required';
+    else if (formData.nameEn.trim().length > 100) newErrors.nameEn = 'Name must be 100 characters or fewer';
     if (!formData.buildingId) newErrors.buildingId = 'Building is required';
-    if (!formData.capacity || Number(formData.capacity) <= 0)
-      newErrors.capacity = 'Valid capacity is required';
-    if (!formData.price || Number(formData.price) < 0)
-      newErrors.price = 'Valid price is required';
+    if (!formData.capacity || !Number.isInteger(Number(formData.capacity)) || Number(formData.capacity) <= 0)
+      newErrors.capacity = 'Capacity must be a whole number greater than 0';
+    if (
+      formData.price === '' ||
+      isNaN(Number(formData.price)) ||
+      Number(formData.price) < 0 ||
+      !/^\d+(\.\d{1,2})?$/.test(formData.price.trim())
+    )
+      newErrors.price = 'Price must be 0 or more, with up to 2 decimals';
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -302,7 +320,9 @@ export default function AmenitiesManagement() {
 
     let result;
     if (isEditMode && editingId) {
-      result = await dispatch(editAmenity({ amenityId: editingId, ...payload }));
+      // The API does not accept buildingId on edit.
+      const { buildingId: _ignored, ...editPayload } = payload;
+      result = await dispatch(editAmenity({ amenityId: editingId, ...editPayload }));
     } else {
       result = await dispatch(addAmenity(payload));
     }
@@ -341,6 +361,7 @@ export default function AmenitiesManagement() {
   const openSlotsDrawer = (amenity: any) => {
     setSelectedAmenityForSlots(amenity);
     setSelectedDateFor(null);
+    setCalendarMonth(new Date());
     setSlotsDrawerOpen(true);
   };
 
@@ -771,6 +792,8 @@ export default function AmenitiesManagement() {
                 </div>
                 <Calendar
                   mode="single"
+                  month={calendarMonth}
+                  onMonthChange={setCalendarMonth}
                   selected={selectedDateFor ? new Date(selectedDateFor) : undefined}
                   onSelect={handleDateSelect}
                   disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
@@ -801,6 +824,7 @@ export default function AmenitiesManagement() {
                 <Label>Name (English) *</Label>
                 <Input
                   value={formData.nameEn}
+                  maxLength={100}
                   onChange={(e) => setFormData((p) => ({ ...p, nameEn: e.target.value }))}
                   placeholder="Swimming Pool"
                   className={errors.nameEn ? 'border-red-500' : ''}
@@ -845,6 +869,8 @@ export default function AmenitiesManagement() {
                 <Label>Capacity *</Label>
                 <Input
                   type="number"
+                  min={1}
+                  step={1}
                   value={formData.capacity}
                   onChange={(e) => setFormData((p) => ({ ...p, capacity: e.target.value }))}
                   placeholder="50"
@@ -856,6 +882,8 @@ export default function AmenitiesManagement() {
                 <Label>Price (AED) *</Label>
                 <Input
                   type="number"
+                  min={0}
+                  step="0.01"
                   value={formData.price}
                   onChange={(e) => setFormData((p) => ({ ...p, price: e.target.value }))}
                   placeholder="150"
@@ -865,7 +893,7 @@ export default function AmenitiesManagement() {
               </div>
               <div>
                 <Label>Building *</Label>
-                <Select value={formData.buildingId} onValueChange={(v) => setFormData({ ...formData, buildingId: v })}>
+                <Select value={formData.buildingId} onValueChange={(v) => setFormData({ ...formData, buildingId: v })} disabled={isEditMode}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select building" />
                   </SelectTrigger>
@@ -968,7 +996,7 @@ export default function AmenitiesManagement() {
                 <p className="text-sm font-medium text-orange-900">
                   Type the amenity name to confirm:
                 </p>
-                <p className="mt-2 font-mono text-orange-800 font-bold">
+                <p className="mt-2 font-mono text-orange-800 font-bold break-all">
                   {targetConfirmationText}
                 </p>
               </div>

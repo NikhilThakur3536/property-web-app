@@ -431,6 +431,7 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
                         <Label>Name (English) *</Label>
                         <Input
                           value={formData.nameEn}
+                          maxLength={100}
                           onChange={(e) => setFormData((p) => ({ ...p, nameEn: e.target.value }))}
                           placeholder="Premium Cleaning"
                           className={errors.nameEn ? 'border-red-500' : ''}
@@ -589,7 +590,7 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
                 <p className="text-sm font-medium text-orange-900">
                   Type the product name to confirm:
                 </p>
-                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2 break-all">
                   {targetConfirmationText}
                 </p>
               </div>

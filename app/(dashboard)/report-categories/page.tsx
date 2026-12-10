@@ -293,6 +293,7 @@ const categoryToDelete = deleteId
                       <Label>Name (English) *</Label>
                       <Input
                         value={formData.nameEn}
+                        maxLength={100}
                         onChange={(e) => setFormData(prev => ({ ...prev, nameEn: e.target.value }))}
                         placeholder="Maintenance"
                         className={formErrors.nameEn ? 'border-red-500' : ''}
@@ -455,7 +456,7 @@ const categoryToDelete = deleteId
                 <p className="text-sm font-medium text-orange-900">
                   To confirm deletion, type the category name exactly as shown:
                 </p>
-                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2 break-all">
                   {targetConfirmationText}
                 </p>
               </div>

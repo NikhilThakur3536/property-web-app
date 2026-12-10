@@ -120,7 +120,7 @@ export default function AmenityBookingsTable() {
 
   useEffect(() => {
     if (reportDialogOpen) {
-      dispatch(listProperties({ limit: 20, offset: 0, buildingId: reportFilters.buildingId }));
+      dispatch(listProperties({ limit: 20, offset: 0, buildingId: reportFilters.buildingId || undefined }));
     }
   }, [reportDialogOpen, reportFilters.buildingId, dispatch]);
 
@@ -129,7 +129,7 @@ export default function AmenityBookingsTable() {
   }, [dispatch]);
 
   useEffect(() => {
-    dispatch(listAmenities({ limit: 20, offset: 0, buildingId: reportFilters.buildingId }));
+    dispatch(listAmenities({ limit: 20, offset: 0, buildingId: reportFilters.buildingId || undefined }));
   }, [reportFilters.buildingId, dispatch]);
 
   useEffect(() => {

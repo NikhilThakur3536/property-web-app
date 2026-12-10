@@ -12,6 +12,7 @@ import { ActionDialog, Field, NativeSelect, amt, attempt, newId } from './ui';
 import { usePermissions } from './permissions';
 
 type Line = { key: string; accountCode: string; debit: string; credit: string; buildingId: string; partyType: string; partyId: string; description: string };
+const MAX_AMOUNT = 9_999_999_999.99;
 const blank = (): Line => ({ key: newId('l'), accountCode: '', debit: '', credit: '', buildingId: '', partyType: '', partyId: '', description: '' });
 
 /** Manual journal (journal/create). Saved as DRAFT, or posted straight away. */
@@ -46,12 +47,32 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
       description="For bank charges, accruals, capital and corrections. Automatic entries from rent, bills and payments cannot be edited here."
       confirmLabel={h.post === 'POSTED' ? 'Save & post' : 'Save draft'}
       onConfirm={async () => {
+        if (!h.date) {
+          toast.error('Date is required');
+          return false;
+        }
         if (!h.narration.trim()) {
           toast.error('Narration is required');
           return false;
         }
+        if (h.narration.trim().length > 255) {
+          toast.error('Narration must be 255 characters or fewer');
+          return false;
+        }
+        if (lines.some((l) => Number(l.debit) < 0 || Number(l.credit) < 0)) {
+          toast.error('Amounts must be greater than 0');
+          return false;
+        }
+        if (lines.some((l) => Number(l.debit) > MAX_AMOUNT || Number(l.credit) > MAX_AMOUNT)) {
+          toast.error('Amount is too large');
+          return false;
+        }
         if (lines.some((l) => l.accountCode && Number(l.debit) > 0 && Number(l.credit) > 0)) {
           toast.error('A line can be a debit or a credit, not both');
+          return false;
+        }
+        if (lines.filter((l) => l.accountCode && (Number(l.debit) > 0 || Number(l.credit) > 0)).length < 2) {
+          toast.error('A journal needs at least two lines with an account and an amount');
           return false;
         }
         if (!balanced) {
@@ -94,7 +115,7 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
           <Input type="date" value={h.date} onChange={(e) => setH({ ...h, date: e.target.value })} />
         </Field>
         <Field label="Narration" className="sm:col-span-2">
-          <Input value={h.narration} onChange={(e) => setH({ ...h, narration: e.target.value })} placeholder="e.g. Bank charges - November" />
+          <Input maxLength={255} value={h.narration} onChange={(e) => setH({ ...h, narration: e.target.value })} placeholder="e.g. Bank charges - November" />
         </Field>
         <Field label="Reference">
           <Input value={h.referenceNo} onChange={(e) => setH({ ...h, referenceNo: e.target.value })} />
@@ -134,10 +155,10 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
                   <NativeSelect value={l.partyId} disabled={!l.partyType} onChange={(v) => setL(l.key, { partyId: v })} options={l.partyType ? lookups.partyOptions(l.partyType as PartyType) : []} placeholder="—" />
                 </TableCell>
                 <TableCell>
-                  <Input type="number" className="text-right" value={l.debit} onChange={(e) => setL(l.key, { debit: e.target.value, credit: e.target.value ? '' : l.credit })} />
+                  <Input type="number" min={0} step="0.01" className="text-right" value={l.debit} onChange={(e) => setL(l.key, { debit: e.target.value, credit: e.target.value ? '' : l.credit })} />
                 </TableCell>
                 <TableCell>
-                  <Input type="number" className="text-right" value={l.credit} onChange={(e) => setL(l.key, { credit: e.target.value, debit: e.target.value ? '' : l.debit })} />
+                  <Input type="number" min={0} step="0.01" className="text-right" value={l.credit} onChange={(e) => setL(l.key, { credit: e.target.value, debit: e.target.value ? '' : l.debit })} />
                 </TableCell>
                 <TableCell>
                   <Button size="icon" variant="ghost" disabled={lines.length <= 2} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>

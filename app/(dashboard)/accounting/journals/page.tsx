@@ -123,7 +123,7 @@ export default function JournalsPage() {
               {loading ? (
                 <TableSkeleton cols={8} />
               ) : pageRows.length === 0 ? (
-                <EmptyRow cols={8} />
+                <EmptyRow cols={8} text={f.search ? "No journals match your search." : "No journals found."} />
               ) : (
                 pageRows.map((j) => (
                   <TableRow key={j.id}>

@@ -821,7 +821,7 @@ export default function PropertiesTable() {
                 <p className="text-sm font-medium text-orange-900">
                   To confirm deletion, type the property name exactly as shown:
                 </p>
-                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2 break-all">
                   {targetConfirmationText}
                 </p>
               </div>

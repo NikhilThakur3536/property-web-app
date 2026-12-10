@@ -93,6 +93,14 @@ export function RecordCollectionPaymentDialog({
           toast.error('Tick at least one invoice');
           return false;
         }
+        if (Math.round(amount * 100) / 100 !== amount) {
+          toast.error('Amount can have at most 2 decimals');
+          return false;
+        }
+        if (f.date > lookups.today) {
+          toast.error('Payment date cannot be in the future');
+          return false;
+        }
         const p = await attempt(async () => {
           const media = proof ? await uploadMedia(proof) : null;
           return collectionApi.recordPayment({
@@ -114,10 +122,10 @@ export function RecordCollectionPaymentDialog({
           <NativeSelect value={key} onChange={(v) => (setKey(v), setSkipped([]))} disabled={!!fixedInvoice} options={payers} placeholder="Select tenant or landlord" />
         </Field>
         <Field label="Amount (AED)">
-          <Input type="number" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+          <Input type="number" min={0} step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
         </Field>
         <Field label="Payment date">
-          <Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
+          <Input type="date" max={lookups.today} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
         </Field>
         <Field label="Method">
           <NativeSelect value={f.method} onChange={(v) => setF({ ...f, method: v })} options={['BANK_TRANSFER', 'CHEQUE', 'CASH', 'OTHER']} />

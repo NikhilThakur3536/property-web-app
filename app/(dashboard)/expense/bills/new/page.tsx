@@ -74,8 +74,25 @@ export default function NewExpenseBillPage() {
 
   const save = async (approve: boolean) => {
     if (!h.vendorId) return toast.error('Choose a supplier');
-    if (lines.some((l) => !l.buildingId || !l.expenseCategoryId || !(Number(l.amount) > 0))) return toast.error('Each line needs a building, category and amount');
+    if (lines.some((l) => !l.buildingId || !l.expenseCategoryId)) return toast.error('Each line needs a building and a category');
+    if (lines.some((l) => !(Number(l.amount) > 0))) return toast.error('Amount must be greater than 0');
+    if (lines.some((l) => !(Number(l.taxPercent || 0) >= 0 && Number(l.taxPercent || 0) <= 100))) return toast.error('VAT % must be between 0 and 100');
+    if (h.dueDate && h.dueDate < h.billDate) return toast.error('Due date cannot be before the bill date');
+    if (h.periodStart && h.periodEnd && h.periodEnd < h.periodStart) return toast.error('Service period end cannot be before its start');
     setSaving(true);
+    const invoiceNo = h.vendorInvoiceNumber.trim();
+    if (invoiceNo) {
+      try {
+        const existing = await expenseApi.listBills({ vendorId: h.vendorId });
+        const dup = existing.find((b: any) => b.vendorId === h.vendorId && (b.vendorInvoiceNumber ?? '').trim().toLowerCase() === invoiceNo.toLowerCase() && b.billStatus !== 'CANCELLED');
+        if (dup) {
+          setSaving(false);
+          return toast.error(`This supplier invoice number already exists on bill ${dup.billNumber ?? dup.id}`);
+        }
+      } catch {
+        /* the API still rejects duplicates if this lookup fails */
+      }
+    }
     const bill = await attempt(async () => {
       const media = file ? await uploadMedia(file) : null;
       return expenseApi.createBill({
@@ -139,13 +156,13 @@ export default function NewExpenseBillPage() {
             <Input type="date" value={h.billDate} onChange={(e) => setH({ ...h, billDate: e.target.value, dueDate: addDays(e.target.value, vendor?.paymentTermsDays ?? 30) })} />
           </Field>
           <Field label="Due date" hint={vendor ? `Terms: ${vendor.paymentTermsDays} days` : undefined}>
-            <Input type="date" value={h.dueDate} onChange={(e) => setH({ ...h, dueDate: e.target.value })} />
+            <Input type="date" min={h.billDate} value={h.dueDate} onChange={(e) => setH({ ...h, dueDate: e.target.value })} />
           </Field>
           <Field label="Service period from">
             <Input type="date" value={h.periodStart} onChange={(e) => setH({ ...h, periodStart: e.target.value })} />
           </Field>
           <Field label="Service period to">
-            <Input type="date" value={h.periodEnd} onChange={(e) => setH({ ...h, periodEnd: e.target.value })} />
+            <Input type="date" min={h.periodStart || undefined} value={h.periodEnd} onChange={(e) => setH({ ...h, periodEnd: e.target.value })} />
           </Field>
         </div>
       </Panel>
@@ -188,10 +205,10 @@ export default function NewExpenseBillPage() {
                   <NativeSelect value={l.method} onChange={(v) => setLine(l.key, { method: v as UnitAllocationMethod })} options={Object.entries(ALLOCATION_METHOD_LABEL).map(([value, label]) => ({ value, label }))} />
                 </TableCell>
                 <TableCell>
-                  <Input type="number" className="text-right" value={l.amount} onChange={(e) => setLine(l.key, { amount: e.target.value })} />
+                  <Input type="number" min={0} step="0.01" className="text-right" value={l.amount} onChange={(e) => setLine(l.key, { amount: e.target.value })} />
                 </TableCell>
                 <TableCell>
-                  <Input type="number" className="text-right" value={l.taxPercent} onChange={(e) => setLine(l.key, { taxPercent: e.target.value })} />
+                  <Input type="number" min={0} max={100} className="text-right" value={l.taxPercent} onChange={(e) => setLine(l.key, { taxPercent: e.target.value })} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{amt(calc[i].total)}</TableCell>
                 <TableCell>

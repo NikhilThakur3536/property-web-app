@@ -9,6 +9,7 @@ import { setLanguage } from "@/redux/slices/languageSlice";
 import { getProfile } from "@/redux/slices/domainAuthProfile";
 import { listNotifications, markNotificationsAsRead } from "@/redux/slices/domain/notificationSlice";
 import { toast } from "sonner";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,7 +22,8 @@ import { formatDistanceToNow } from "date-fns";
 
 export default function Topbar() {
   const pathname = usePathname();
-  const title = pathname.split("/").filter(Boolean).pop()?.replace(/-/g, " ") || "Dashboard";
+  const rawTitle = pathname.split("/").filter(Boolean).pop()?.replace(/-/g, " ") || "Dashboard";
+  const title = rawTitle === "useractivity" ? "User Activity" : rawTitle;
   const router = useRouter();
 
   const dispatch = useDispatch<AppDispatch>();
@@ -87,13 +89,17 @@ export default function Topbar() {
     <div className="w-full px-4 bg-white">
       <div className="w-full border-b flex items-center justify-between h-16 relative">
 
-        <div className="text-xl font-semibold capitalize">{title}</div>
+        <div className="flex min-w-0 items-center gap-2">
+          <SidebarTrigger aria-label="Open menu" className="md:hidden shrink-0" />
+          <div className="truncate text-lg sm:text-xl font-semibold capitalize">{title}</div>
+        </div>
 
-        <div className="flex items-center gap-6">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-6">
 
           <div className="relative">
             <button
               onClick={() => setOpenLang(!openLang)}
+              aria-label="Change language"
               className="flex items-center gap-1 border rounded-md px-2 py-1 bg-white hover:bg-gray-50 transition"
             >
               <Globe className="w-4 h-4" />
@@ -120,7 +126,7 @@ export default function Topbar() {
 
           <DropdownMenu open={openNotif} onOpenChange={setOpenNotif}>
             <DropdownMenuTrigger asChild>
-              <button className="relative p-2 hover:bg-gray-100 rounded-full transition">
+              <button aria-label="Notifications" className="relative p-2 hover:bg-gray-100 rounded-full transition">
                 <Bell className="w-5 h-5" />
                 {unreadCount > 0 && (
                   <Badge
@@ -227,7 +233,7 @@ export default function Topbar() {
               )}
             </div>
 
-            <div className="flex flex-col leading-tight">
+            <div className="hidden sm:flex flex-col leading-tight">
               <span className="text-sm font-medium">{displayName}</span>
               <span className="text-xs text-gray-500">{displayEmail || "..."}</span>
             </div>

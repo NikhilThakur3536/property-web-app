@@ -103,7 +103,7 @@ export default function RentSettingsPage() {
                 <Input {...num('invoiceLeadDays')} min={0} />
               </Field>
               <Field label="Invoice prefix">
-                <Input {...text('invoicePrefix')} placeholder="INV" />
+                <Input {...text('invoicePrefix')} placeholder="INV" maxLength={16} />
               </Field>
               <Field label="Late fee type">
                 <NativeSelect value={form.lateFeeType ?? 'NONE'} options={['NONE', 'FIXED', 'PERCENT']} disabled={!isAdmin} onChange={(v) => set('lateFeeType', v as any)} />

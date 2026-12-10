@@ -39,20 +39,44 @@ const downloadReport = async (url: string, params: ReportParams, rejectWithValue
     const isCsv = merged.isCsv;
     const extension = isCsv ? "csv" : "pdf";
 
-    const blob = new Blob([response.data]);
+    const contentType = String(response.headers?.["content-type"] || "");
+    if (contentType.includes("application/json")) {
+      // The server answered with an error body instead of a file.
+      const text = await (response.data as Blob).text();
+      let message = "Failed to download report";
+      try {
+        message = JSON.parse(text)?.message || message;
+      } catch {}
+      return rejectWithValue(message);
+    }
+
+    const blob = new Blob([response.data], {
+      type: contentType || (isCsv ? "text/csv" : "application/pdf"),
+    });
     const downloadUrl = window.URL.createObjectURL(blob);
 
     const link = document.createElement("a");
     link.href = downloadUrl;
     link.download = `report-${merged.fromDate}_to_${merged.toDate}.${extension}`;
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
 
-    window.URL.revokeObjectURL(downloadUrl);
+    setTimeout(() => window.URL.revokeObjectURL(downloadUrl), 1000);
 
     return { success: true };
 
   } catch (error: any) {
-    return rejectWithValue(error.response?.data || "Failed to download report");
+    let message: any = "Failed to download report";
+    const data = error.response?.data;
+    if (data instanceof Blob) {
+      try {
+        message = JSON.parse(await data.text())?.message || message;
+      } catch {}
+    } else if (data) {
+      message = data;
+    }
+    return rejectWithValue(message);
   }
 };
 

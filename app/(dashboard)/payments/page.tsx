@@ -120,8 +120,13 @@ export default function PaymentsTable() {
   const [reportUserId, setReportUserId] = useState<string>('');
 
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
-  const completedCount = payments.filter(p => p.paymentStatus === 'COMPLETED').length;
-  const pendingCount = payments.filter(p => p.paymentStatus === 'PENDING').length;
+  // Status totals come from the server (count per status), not from the rows on the current page.
+  const [statusCounts, setStatusCounts] = useState<{ completed: number | null; pending: number | null }>({
+    completed: null,
+    pending: null,
+  });
+  const completedCount = statusCounts.completed ?? payments.filter(p => p.paymentStatus === 'COMPLETED').length;
+  const pendingCount = statusCounts.pending ?? payments.filter(p => p.paymentStatus === 'PENDING').length;
 
   const pageRef = useRef(page);
 
@@ -146,6 +151,32 @@ export default function PaymentsTable() {
   useEffect(() => {
     fetchPayments();
   }, [page, fetchPayments]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const countFor = async (status: string) => {
+      try {
+        const res = await api.post('/payment/list', {
+          limit: 1,
+          offset: 0,
+          type: selectedType === 'ALL' ? undefined : selectedType,
+          paymentStatus: status,
+          buildingId: filterBuildingId || undefined,
+          userId: filterTenantId || undefined,
+        });
+        const c = res.data?.data?.count;
+        return typeof c === 'number' ? c : null;
+      } catch {
+        return null;
+      }
+    };
+    Promise.all([countFor('COMPLETED'), countFor('PENDING')]).then(([completed, pending]) => {
+      if (!cancelled) setStatusCounts({ completed, pending });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedType, filterBuildingId, filterTenantId, payments.length, totalCount]);
 
   useEffect(() => {
     if (reportSuccess) {

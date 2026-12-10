@@ -91,7 +91,7 @@ export function downloadCsv(filename: string, header: string[], rows: (string | 
 
 /** Plain number with 2 decimals, for dense money columns where the currency is in the header. */
 export const amt = (n: number | null | undefined) =>
-  n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n == null || Number.isNaN(Number(n)) ? '—' : (Math.round(Number(n) * 100) / 100 + 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const pct = (n: number | null | undefined) => (n == null ? '—' : `${n}%`);
 

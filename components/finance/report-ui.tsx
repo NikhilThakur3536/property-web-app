@@ -31,11 +31,19 @@ export function ExportButtons({ report, body, disabled }: { report: ReportKey; b
 }
 
 export function DateRange({ from, to, onChange }: { from: string; to: string; onChange: (from: string, to: string) => void }) {
+  const invalid = !!from && !!to && from > to;
   return (
-    <div className="flex items-center gap-1">
-      <Input type="date" value={from} max={to} onChange={(e) => onChange(e.target.value, to)} className="w-38" aria-label="From" />
-      <span className="text-muted-foreground">–</span>
-      <Input type="date" value={to} min={from} onChange={(e) => onChange(from, e.target.value)} className="w-38" aria-label="To" />
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1">
+        <Input type="date" value={from} max={to} onChange={(e) => onChange(e.target.value, to)} className="w-38" aria-label="From" aria-invalid={invalid} />
+        <span className="text-muted-foreground">–</span>
+        <Input type="date" value={to} min={from} onChange={(e) => onChange(from, e.target.value)} className="w-38" aria-label="To" aria-invalid={invalid} />
+      </div>
+      {invalid && (
+        <p role="alert" className="text-xs text-red-600">
+          The end date must be on or after the start date.
+        </p>
+      )}
     </div>
   );
 }

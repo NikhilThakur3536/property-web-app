@@ -69,7 +69,7 @@ export default function PeriodsPage() {
                       <TableCell className="text-muted-foreground">{p.periodNo}</TableCell>
                       <TableCell className="font-medium">
                         {p.name}
-                        {current && <span className="ml-2 text-xs text-emerald-700">current</span>}
+                        {current && <span className="ml-2 inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-700">current</span>}
                       </TableCell>
                       <TableCell>
                         {fmtDate(p.startDate)} – {fmtDate(p.endDate)}

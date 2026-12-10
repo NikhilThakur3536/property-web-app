@@ -198,6 +198,7 @@ export default function ServiceProvidersTable() {
     if (!formData.serviceId) newErrors.serviceId = 'Please select a service';
     if (!formData.nameEn.trim()) newErrors.nameEn = 'Name (English) is required';
     if (!formData.phone.trim()) newErrors.phone = 'Phone is required';
+    else if (!/^\+?(?=(?:.*\d){7})[0-9 ()-]{7,20}$/.test(formData.phone.trim())) newErrors.phone = 'Enter a valid phone number (7-20 characters, at least 7 digits)';
     if (!formData.email.trim()) newErrors.email = 'Email is required';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -354,7 +355,7 @@ export default function ServiceProvidersTable() {
                         onValueChange={(v) => setFormData(p => ({ ...p, departmentId: v }))}
                       >
                         <SelectTrigger className={errors.departmentId ? 'border-red-500' : ''}>
-                          <SelectValue placeholder="Select a dapartment" />
+                          <SelectValue placeholder="Select a department" />
                         </SelectTrigger>
                         <SelectContent>
                           {departments?.map((dep) => (
@@ -373,6 +374,7 @@ export default function ServiceProvidersTable() {
                         <Label>Name (English) *</Label>
                         <Input
                           value={formData.nameEn}
+                          maxLength={100}
                           onChange={(e) => setFormData(p => ({ ...p, nameEn: e.target.value }))}
                           placeholder="ABC Cleaning Co."
                           className={errors.nameEn ? 'border-red-500' : ''}
@@ -546,7 +548,7 @@ export default function ServiceProvidersTable() {
                 <p className="text-sm font-medium text-orange-900">
                   To confirm deletion, type the provider name exactly as shown:
                 </p>
-                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2 break-all">
                   {targetConfirmationText}
                 </p>
               </div>

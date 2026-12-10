@@ -653,6 +653,92 @@ export function parseCashPnl(raw: Any): CashPnl {
   };
 }
 
+/* ------------------------------------------------------------------ expense / collection reports (live) */
+
+export interface ExpenseSummaryRow {
+  month: string;
+  buildingId: string;
+  buildingName: string;
+  categoryId: string;
+  categoryName: string;
+  buildingCost: number;
+  taxAmount: number;
+  unitCount: number;
+  unitCost: number | null;
+}
+export interface CollectionMetrics {
+  invoiceCount: number;
+  billed: number;
+  discounts: number;
+  waived: number;
+  collected: number;
+  outstanding: number;
+  overdue: number;
+}
+const metrics = (m: Any): CollectionMetrics => ({
+  invoiceCount: num(m?.invoiceCount),
+  billed: num(m?.billed),
+  discounts: num(m?.discounts),
+  waived: num(m?.waived),
+  collected: num(m?.collected),
+  outstanding: num(m?.outstanding),
+  overdue: num(m?.overdue),
+});
+export interface SupplierOutstandingRow {
+  vendorId: string;
+  vendorName: string;
+  billCount: number;
+  outstanding: number;
+  buckets: Record<string, number>;
+}
+
 export const financeReportsApi = {
+  /** /expense/report/building-expense-summary: approved supplier cost per building and category for a month range */
+  expenseSummary: async (f: { fromMonth: string; toMonth: string; buildingId?: string }) => {
+    const r = await post<Any>('/expense/report/building-expense-summary', f);
+    const rows: ExpenseSummaryRow[] = arr(r, 'rows').map((x) => ({
+      month: String(x.month ?? ''),
+      buildingId: x.buildingId,
+      buildingName: loc(x.buildingName) || liveLookups.buildingName(x.buildingId),
+      categoryId: x.expenseCategoryId,
+      categoryName: loc(x.categoryName) || String(x.categoryCode ?? '—'),
+      buildingCost: num(x.buildingCost),
+      taxAmount: num(x.taxAmount),
+      unitCount: num(x.unitCount),
+      unitCost: x.unitCost == null ? null : num(x.unitCost),
+    }));
+    return { rows, totals: { buildingCost: num(r?.totals?.buildingCost), taxAmount: num(r?.totals?.taxAmount) } };
+  },
+  /** /collection/report/summary: billed / collected / outstanding for invoices issued in the range */
+  collectionSummary: async (f: { fromDate: string; toDate: string; buildingId?: string; payerType?: string }) => {
+    const r = await post<Any>('/collection/report/summary', f);
+    return {
+      currencyCode: String(r?.currencyCode ?? 'AED'),
+      totals: metrics(r?.totals),
+      byPayerType: arr(r, 'byPayerType').map((x) => ({ payerType: String(x.payerType), ...metrics(x) })),
+      byInvoiceType: arr(r, 'byInvoiceType').map((x) => ({ invoiceType: String(x.invoiceType), ...metrics(x) })),
+      byCategory: arr(r, 'byCategory').map((x) => ({
+        categoryId: x.categoryId as string | null,
+        name: loc(x.categoryName) || String(x.categoryCode ?? 'Uncategorised'),
+        lineCount: num(x.lineCount),
+        amount: num(x.amount),
+        taxAmount: num(x.taxAmount),
+        total: num(x.total),
+      })),
+    };
+  },
+  /** /expense/report/supplier-outstanding: what is owed to each supplier at a date, with aging buckets */
+  supplierOutstanding: async (f: { asOfDate?: string; buildingId?: string }) => {
+    const r = await post<Any>('/expense/report/supplier-outstanding', f);
+    const buckets: { key: string; label: string }[] = arr(r, 'buckets').map((b) => ({ key: String(b.key), label: String(b.label ?? b.key) }));
+    const rows: SupplierOutstandingRow[] = arr(r, 'suppliers').map((x) => ({
+      vendorId: x.vendorId,
+      vendorName: String(x.vendorName ?? '—'),
+      billCount: num(x.billCount),
+      outstanding: num(x.outstanding),
+      buckets: Object.fromEntries(Object.entries(x.buckets ?? {}).map(([k, v]) => [k, num(v)])),
+    }));
+    return { asOfDate: String(r?.asOfDate ?? ''), buckets, rows };
+  },
   buildingPnl: async (f: CashPnlFilter) => parseCashPnl(await post<Any>('/finance/report/building-pnl', f)),
 };

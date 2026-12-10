@@ -6,8 +6,8 @@ import { AlertOctagon, BookOpen, Bot, CalendarCheck, CheckCircle2, FilePen, Rota
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { accountingApi, lookups, sampleApi } from '@/lib/finance/api';
-import { EmptyRow, FinBadge, KV, NativeSelect, PageHeader, Pager, Panel, RowLink, SampleNotice, StatCard, TableSkeleton, amt, fmtDate, humanize, useQuery } from '@/components/finance/ui';
+import { accountingApi, lookups } from '@/lib/finance/api';
+import { EmptyRow, FinBadge, KV, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, useQuery } from '@/components/finance/ui';
 
 const PER_PAGE = 8;
 
@@ -18,17 +18,22 @@ export default function AccountingOverviewPage() {
   // this month's journals for the counters, plus the latest few for the side list
   const { data: journals, loading: jl } = useQuery(() => accountingApi.listJournals({ dateFrom: `${month}-01`, dateTo: lookups.today }).catch(() => []));
   const { data: drafts } = useQuery(() => accountingApi.listJournals({ journalStatus: 'DRAFT' }).catch(() => []));
-  // the posting queue has no API yet: sample data, labelled
-  const { data: events, setData: setEvents, loading: el } = useQuery(() => sampleApi.listEvents());
-  const { data: years } = useQuery(() => accountingApi.listFiscalYears().catch(() => []));
-  const [status, setStatus] = useState('FAILED');
+  const [status, setStatus] = useState<'FAILED' | 'STUCK'>('FAILED');
   const [page, setPage] = useState(1);
+  const [retrying, setRetrying] = useState(false);
+  const { data: events, loading: el, reload: reloadEvents } = useQuery(() => accountingApi.listPostingEvents(status).catch(() => []), [status]);
+  const { data: queue, reload: reloadQueue } = useQuery(() => accountingApi.postingEventSummary().catch(() => null));
+  const { data: years } = useQuery(() => accountingApi.listFiscalYears().catch(() => []));
 
   const posted = (journals ?? []).filter((j) => j.journalStatus === 'POSTED');
   const automatic = posted.filter((j) => j.entryType === 'SYSTEM').length;
-  const failed = (events ?? []).filter((e) => e.postStatus === 'FAILED' || e.postStatus === 'PENDING');
+  const problems = (queue?.failed.total ?? 0) + (queue?.stuck ?? 0);
   const openPeriod = years?.flatMap((y) => y.periods).find((p) => !p.isClosed && p.startDate <= lookups.today);
-  const rows = useMemo(() => (events ?? []).filter((e) => !status || e.postStatus === status || (status === 'FAILED' && e.postStatus === 'PENDING')), [events, status]);
+  const rows = useMemo(() => events ?? [], [events]);
+  const refresh = () => {
+    reloadEvents();
+    reloadQueue();
+  };
 
   return (
     <div className="space-y-6 p-6">
@@ -51,7 +56,7 @@ export default function AccountingOverviewPage() {
         <StatCard label={`Journals posted (${monthLabel})`} value={posted.length} hint={`${amt(posted.reduce((a, j) => a + j.totalDebit, 0))} AED`} icon={BookOpen} loading={jl} />
         <StatCard label="Posted automatically" value={automatic} hint={`From bills, invoices and payments in ${monthLabel}`} icon={Bot} tone="bg-emerald-100 text-emerald-700" loading={jl} />
         <StatCard label="Draft journals" value={drafts?.length ?? 0} hint="Manual entries waiting to post" icon={FilePen} tone="bg-amber-100 text-amber-700" loading={!drafts} />
-        <StatCard label="Posting problems" value={failed.length} hint="Sample data" icon={AlertOctagon} tone="bg-red-100 text-red-700" loading={el} />
+        <StatCard label="Posting problems" value={problems} hint={queue ? `${queue.needsAttention} need a person to fix` : 'Failed or stuck postings'} icon={AlertOctagon} tone="bg-red-100 text-red-700" loading={!queue} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -117,24 +122,30 @@ export default function AccountingOverviewPage() {
             <NativeSelect
               value={status}
               onChange={(v) => {
-                setStatus(v);
+                setStatus((v || 'FAILED') as 'FAILED' | 'STUCK');
                 setPage(1);
               }}
               options={[
-                { value: 'FAILED', label: 'Needs attention' },
-                { value: 'POSTED', label: 'Posted' },
-                { value: 'SKIPPED', label: 'Skipped' },
+                { value: 'FAILED', label: 'Failed' },
+                { value: 'STUCK', label: 'Stuck (pending too long)' },
               ]}
-              placeholder="All events"
               className="w-48"
             />
             <Button
               size="sm"
               variant="outline"
-              disabled={!failed.length}
-              onClick={() => {
-                setEvents((ev) => (ev ?? []).map((e) => (e.postStatus === 'PENDING' ? { ...e, postStatus: 'POSTED', attempts: e.attempts + 1, journalVoucherNo: 'SI/2026/09999' } : e.postStatus === 'FAILED' ? { ...e, attempts: e.attempts + 1 } : e)));
-                toast.success('Retry queued for all failed events');
+              disabled={retrying || status !== 'FAILED' || !rows.length}
+              onClick={async () => {
+                setRetrying(true);
+                try {
+                  const r = await accountingApi.retryPostingBatch();
+                  toast.success(`Retried ${r.attempted}: ${r.posted} posted, ${r.skipped} skipped, ${r.failed} failed${r.remaining ? `, ${r.remaining} left (run again)` : ''}`);
+                } catch (e: any) {
+                  toast.error(e?.message || 'Retry failed');
+                } finally {
+                  setRetrying(false);
+                  refresh();
+                }
               }}
             >
               <RotateCw className="h-4 w-4 mr-1" /> Retry all
@@ -142,9 +153,6 @@ export default function AccountingOverviewPage() {
           </>
         }
       >
-        <div className="mb-3">
-          <SampleNotice what="The posting queue" />
-        </div>
         <p className="mb-3 text-sm text-muted-foreground">Every money event creates a posting event in the same transaction as the business action. A failure never blocks the payment or invoice; it waits here and is retried automatically.</p>
         <Table>
           <TableHeader className="bg-gray-100">
@@ -155,7 +163,7 @@ export default function AccountingOverviewPage() {
               <TableHead className="text-right">Rev.</TableHead>
               <TableHead className="text-right">Attempts</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Journal / error</TableHead>
+              <TableHead>Reason</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -163,7 +171,7 @@ export default function AccountingOverviewPage() {
             {el ? (
               <TableSkeleton cols={8} />
             ) : rows.length === 0 ? (
-              <EmptyRow cols={8} text={status === 'FAILED' ? 'Nothing waiting. All events are posted.' : 'No events.'} />
+              <EmptyRow cols={8} text={status === 'FAILED' ? 'Nothing waiting. All events are posted.' : 'No stuck events.'} />
             ) : (
               rows.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((e) => (
                 <TableRow key={e.id}>
@@ -171,22 +179,32 @@ export default function AccountingOverviewPage() {
                   <TableCell className="font-mono text-xs">{e.eventCode}</TableCell>
                   <TableCell>
                     {humanize(e.sourceType)}
-                    <div className="text-xs text-muted-foreground">{e.sourceRef}</div>
+                    <div className="font-mono text-xs text-muted-foreground">{e.sourceId.slice(0, 8)}</div>
                   </TableCell>
                   <TableCell className="text-right">{e.revision}</TableCell>
-                  <TableCell className="text-right">{e.attempts}</TableCell>
+                  <TableCell className="text-right">{e.attempts}{e.maxAttempts ? `/${e.maxAttempts}` : ''}</TableCell>
                   <TableCell>
                     <FinBadge status={e.postStatus} />
                   </TableCell>
-                  <TableCell className="max-w-80">{e.journalVoucherNo ?? <span className="text-xs text-red-700">{e.lastError}</span>}</TableCell>
+                  <TableCell className="max-w-80">
+                    <span className="text-xs text-red-700">{e.reason ?? e.lastError ?? '—'}</span>
+                    {e.hint && <div className="text-xs text-muted-foreground">{e.hint}</div>}
+                  </TableCell>
                   <TableCell>
-                    {(e.postStatus === 'FAILED' || e.postStatus === 'PENDING') && (
+                    {e.canRetry && (
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => {
-                          setEvents((ev) => (ev ?? []).map((x) => (x.id === e.id ? { ...x, postStatus: 'POSTED', attempts: x.attempts + 1, lastError: null, journalVoucherNo: 'RV/2026/09999' } : x)));
-                          toast.success('Posted');
+                        onClick={async () => {
+                          try {
+                            const r = await accountingApi.retryPostingEvent(e.id);
+                            if (r.outcome === 'POSTED') toast.success('Posted');
+                            else if (r.outcome === 'FAILED') toast.error('Retry failed again. See the reason.');
+                            else toast.info(r.outcome === 'NOT_DUE' ? 'Not due for retry yet' : humanize(r.outcome));
+                          } catch (err: any) {
+                            toast.error(err?.message || 'Retry failed');
+                          }
+                          refresh();
                         }}
                       >
                         <CheckCircle2 className="h-4 w-4 mr-1" /> Retry

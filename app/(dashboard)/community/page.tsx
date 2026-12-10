@@ -158,6 +158,8 @@ export default function CommunityWallsTable() {
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
     if (!formData.nameEn.trim()) errors.nameEn = 'English name is required';
+    else if (formData.nameEn.trim().length > 100) errors.nameEn = 'Name must be 100 characters or fewer';
+    if (!isEditMode && !formData.buildingId) errors.buildingId = 'Building is required';
     if (!formData.communityType) errors.communityType = 'Type is required';
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
@@ -184,7 +186,7 @@ export default function CommunityWallsTable() {
     setFormData({
       nameEn: wall.name.en || '',
       nameAr: wall.name.ar || '',
-      buildingId:wall.buildngId,
+      buildingId: wall.buildingId || wall.buildngId || '',
       descriptionEn: wall.description?.en || '',
       descriptionAr: wall.description?.ar || '',
       communityType: wall.communityType,
@@ -366,6 +368,7 @@ export default function CommunityWallsTable() {
                       <Label>Name (English) *</Label>
                       <Input
                         value={formData.nameEn}
+                        maxLength={100}
                         onChange={(e) => setFormData(prev => ({ ...prev, nameEn: e.target.value }))}
                         placeholder="Monthly Meeting"
                         className={formErrors.nameEn ? 'border-red-500' : ''}
@@ -580,7 +583,7 @@ export default function CommunityWallsTable() {
                 <p className="text-sm font-medium text-orange-900">
                   To confirm deletion, type the wall name exactly as shown:
                 </p>
-                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2 break-all">
                   {targetConfirmationText}
                 </p>
               </div>

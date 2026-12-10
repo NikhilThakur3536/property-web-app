@@ -7,25 +7,28 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { financeReportsApi, lookups, sampleApi, sampleLookups } from '@/lib/finance/api';
+import { financeReportsApi, lookups } from '@/lib/finance/api';
 import type { CashPnlRow } from '@/lib/finance/reports';
 import { usePermissions } from '@/components/finance/permissions';
 import { RawFallback } from '@/components/finance/report-ui';
 import { Statement } from '@/components/finance/statement';
-import { BuildingSelect, EmptyRow, NativeSelect, PageHeader, Panel, StatStrip, TableSkeleton, amt, downloadCsv, fmtDate, humanize, money, useQuery, SampleNotice } from '@/components/finance/ui';
+import { BuildingSelect, EmptyRow, NativeSelect, PageHeader, Panel, StatStrip, TableSkeleton, amt, downloadCsv, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
 
 const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((a, r) => a + f(r), 0);
-const exportBtn = (
-  <Button variant="outline" size="sm" onClick={() => toast.info('Export will download the report as Excel once the API is connected')}>
+const exportBtn = (onClick: () => void, disabled = false) => (
+  <Button variant="outline" size="sm" disabled={disabled} onClick={onClick}>
     <Download className="h-4 w-4 mr-1" /> Export
   </Button>
 );
+const lastDay = (month: string) => {
+  const [y, m] = month.split('-').map(Number);
+  return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+};
 
 export default function FinanceReportsPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader title="Finance reports" subtitle="Building cost, collections and profit per building" />
-      <SampleNotice what="Building expense, Collection summary and Supplier outstanding" />
       <Tabs defaultValue="pnl">
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="pnl">Building P&L</TabsTrigger>
@@ -55,61 +58,70 @@ export default function FinanceReportsPage() {
 }
 
 function ExpenseSummary() {
-  const [month, setMonth] = useState('2026-11');
+  const [month, setMonth] = useState(lookups.today.slice(0, 7));
   const [buildingId, setBuildingId] = useState('');
-  const { data, loading } = useQuery(() => sampleApi.buildingExpenseSummary(month, buildingId || undefined), [month, buildingId]);
-  const rows = data ?? [];
-  const byBuilding = sampleLookups.buildings.filter((b) => rows.some((r) => r.buildingId === b.id));
+  const { data, loading } = useQuery(
+    () => financeReportsApi.expenseSummary({ fromMonth: month, toMonth: month, buildingId: buildingId || undefined }),
+    [month, buildingId]
+  );
+  const rows = data?.rows ?? [];
+  const buildingIds = [...new Set(rows.map((r) => r.buildingId))];
+  const exportCsv = () =>
+    downloadCsv(
+      `building-expense-${month}`,
+      ['Month', 'Building', 'Expense', 'Building cost', 'VAT', 'Units', 'Unit cost'],
+      rows.map((r) => [r.month, r.buildingName, r.categoryName, r.buildingCost, r.taxAmount, r.unitCount, r.unitCost ?? ''])
+    );
   return (
     <Panel
       title="Building expense summary"
       actions={
         <>
-          <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-40" />
-          <BuildingSelect buildings={sampleLookups.buildings} value={buildingId} onChange={setBuildingId} />
-          {exportBtn}
+          <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="w-40" aria-label="Month" />
+          <BuildingSelect value={buildingId} onChange={setBuildingId} />
+          {exportBtn(exportCsv, !rows.length)}
         </>
       }
     >
       <Table>
         <TableHeader className="bg-gray-100">
           <TableRow>
-            <TableHead>Property</TableHead>
+            <TableHead>Building</TableHead>
             <TableHead>Expense</TableHead>
-            <TableHead>Provider</TableHead>
-            <TableHead className="text-right">Total cost / month</TableHead>
             <TableHead className="text-right">Building cost / month</TableHead>
+            <TableHead className="text-right">VAT</TableHead>
             <TableHead className="text-right">Units</TableHead>
             <TableHead className="text-right">Unit cost / month</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {loading ? (
-            <TableSkeleton cols={7} />
+            <TableSkeleton cols={6} />
           ) : rows.length === 0 ? (
-            <EmptyRow cols={7} text="No approved bills for this month." />
+            <EmptyRow cols={6} text="No approved bills for this month." />
           ) : (
-            byBuilding.flatMap((b) => {
-              const br = rows.filter((r) => r.buildingId === b.id);
+            buildingIds.flatMap((id) => {
+              const br = rows.filter((r) => r.buildingId === id);
+              const name = br[0]?.buildingName;
               return [
                 ...br.map((r, i) => (
-                  <TableRow key={`${r.buildingId}-${r.categoryId}-${r.vendorId}`}>
-                    <TableCell className="font-medium">{i === 0 ? b.name : ''}</TableCell>
-                    <TableCell>{sampleLookups.categoryName(r.categoryId)}</TableCell>
-                    <TableCell>{sampleLookups.vendorName(r.vendorId)}</TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">{amt(r.totalCost)}</TableCell>
+                  <TableRow key={`${r.buildingId}-${r.categoryId}`}>
+                    <TableCell className="font-medium">{i === 0 ? name : ''}</TableCell>
+                    <TableCell>{r.categoryName}</TableCell>
                     <TableCell className="text-right tabular-nums">{amt(r.buildingCost)}</TableCell>
-                    <TableCell className="text-right">{r.units}</TableCell>
-                    <TableCell className="text-right tabular-nums">{amt(r.unitCost)}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{amt(r.taxAmount)}</TableCell>
+                    <TableCell className="text-right">{r.unitCount || '—'}</TableCell>
+                    <TableCell className="text-right tabular-nums">{r.unitCost == null ? '—' : amt(r.unitCost)}</TableCell>
                   </TableRow>
                 )),
-                <TableRow key={`${b.id}-total`} className="bg-gray-50 font-medium">
-                  <TableCell colSpan={4} className="text-right">
-                    {b.name} total
+                <TableRow key={`${id}-total`} className="bg-gray-50 font-medium">
+                  <TableCell colSpan={2} className="text-right">
+                    {name} total
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{amt(sum(br, (r) => r.buildingCost))}</TableCell>
-                  <TableCell className="text-right">{br[0]?.units}</TableCell>
-                  <TableCell className="text-right tabular-nums">{amt(sum(br, (r) => r.unitCost))}</TableCell>
+                  <TableCell className="text-right tabular-nums">{amt(sum(br, (r) => r.taxAmount))}</TableCell>
+                  <TableCell />
+                  <TableCell className="text-right tabular-nums">{amt(sum(br, (r) => r.unitCost ?? 0))}</TableCell>
                 </TableRow>,
               ];
             })
@@ -118,88 +130,122 @@ function ExpenseSummary() {
         {rows.length > 0 && (
           <TableFooter>
             <TableRow>
-              <TableCell colSpan={4} className="text-right">
+              <TableCell colSpan={2} className="text-right">
                 All buildings
               </TableCell>
-              <TableCell className="text-right tabular-nums">{amt(sum(rows, (r) => r.buildingCost))}</TableCell>
+              <TableCell className="text-right tabular-nums">{amt(data?.totals.buildingCost)}</TableCell>
+              <TableCell className="text-right tabular-nums">{amt(data?.totals.taxAmount)}</TableCell>
               <TableCell colSpan={2} />
             </TableRow>
           </TableFooter>
         )}
       </Table>
-      <p className="mt-3 text-xs text-muted-foreground">Amounts before VAT. Unit cost is the average per unit; the exact split per unit is on each bill.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Approved bills only, amounts before VAT. Unit cost is the average per unit; the exact split per unit is on each bill.</p>
     </Panel>
   );
 }
 
 function CollectionSummary() {
-  const [month, setMonth] = useState('2026-11');
+  const [month, setMonth] = useState(lookups.today.slice(0, 7));
   const [buildingId, setBuildingId] = useState('');
-  const { data, loading } = useQuery(() => sampleApi.collectionSummary(month, buildingId || undefined), [month, buildingId]);
-  const rows = data ?? [];
+  const { data, loading } = useQuery(
+    () => financeReportsApi.collectionSummary({ fromDate: `${month}-01`, toDate: lastDay(month), buildingId: buildingId || undefined }),
+    [month, buildingId]
+  );
+  const t = data?.totals;
+  const payers = data?.byPayerType ?? [];
+  const cats = data?.byCategory ?? [];
+  const pctOf = (collected: number, billed: number) => (billed ? Math.round((collected / billed) * 100) : 0);
+  const exportCsv = () =>
+    downloadCsv(
+      `collection-summary-${month}`,
+      ['Charge category', 'Lines', 'Amount', 'VAT', 'Total'],
+      cats.map((c) => [c.name, c.lineCount, c.amount, c.taxAmount, c.total])
+    );
   return (
-    <Panel
-      title="Collection summary"
-      actions={
-        <>
-          <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-40" />
-          <BuildingSelect buildings={sampleLookups.buildings} value={buildingId} onChange={setBuildingId} />
-          {exportBtn}
-        </>
-      }
-    >
-      <Table>
-        <TableHeader className="bg-gray-100">
-          <TableRow>
-            <TableHead>Charge category</TableHead>
-            <TableHead>Paid by</TableHead>
-            <TableHead className="text-right">Invoices</TableHead>
-            <TableHead className="text-right">Billed</TableHead>
-            <TableHead className="text-right">Collected</TableHead>
-            <TableHead className="text-right">Outstanding</TableHead>
-            <TableHead className="w-40">Collected %</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {loading ? (
-            <TableSkeleton cols={7} />
-          ) : rows.length === 0 ? (
-            <EmptyRow cols={7} text="No collection invoices for this month." />
-          ) : (
-            rows.map((r) => {
-              const p = r.billed ? Math.round((r.collected / r.billed) * 100) : 0;
-              return (
-                <TableRow key={`${r.categoryId}-${r.payerType}`}>
-                  <TableCell className="font-medium">{sampleLookups.collectionCategoryName(r.categoryId)}</TableCell>
-                  <TableCell>{r.payerType.toLowerCase()}</TableCell>
-                  <TableCell className="text-right">{r.invoices}</TableCell>
+    <div className="space-y-4">
+      <StatStrip
+        loading={loading}
+        items={[
+          { label: 'Billed', value: money(t?.billed ?? 0), hint: `${t?.invoiceCount ?? 0} invoices` },
+          { label: 'Collected', value: money(t?.collected ?? 0), tone: 'text-emerald-700' },
+          { label: 'Outstanding', value: money(t?.outstanding ?? 0) },
+          { label: 'Overdue', value: money(t?.overdue ?? 0), tone: (t?.overdue ?? 0) > 0 ? 'text-red-600' : undefined },
+        ]}
+      />
+      <Panel
+        title="Collection summary"
+        actions={
+          <>
+            <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="w-40" aria-label="Month" />
+            <BuildingSelect value={buildingId} onChange={setBuildingId} />
+            {exportBtn(exportCsv, !cats.length)}
+          </>
+        }
+      >
+        <Table>
+          <TableHeader className="bg-gray-100">
+            <TableRow>
+              <TableHead>Paid by</TableHead>
+              <TableHead className="text-right">Invoices</TableHead>
+              <TableHead className="text-right">Billed</TableHead>
+              <TableHead className="text-right">Collected</TableHead>
+              <TableHead className="text-right">Outstanding</TableHead>
+              <TableHead className="w-40">Collected %</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableSkeleton cols={6} />
+            ) : payers.length === 0 ? (
+              <EmptyRow cols={6} text="No collection invoices issued in this month." />
+            ) : (
+              payers.map((r) => (
+                <TableRow key={r.payerType}>
+                  <TableCell className="font-medium">{humanize(r.payerType)}</TableCell>
+                  <TableCell className="text-right">{r.invoiceCount}</TableCell>
                   <TableCell className="text-right tabular-nums">{amt(r.billed)}</TableCell>
                   <TableCell className="text-right tabular-nums">{amt(r.collected)}</TableCell>
                   <TableCell className="text-right tabular-nums">{amt(r.outstanding)}</TableCell>
                   <TableCell>
-                    <Bar value={p} />
+                    <Bar value={pctOf(r.collected, r.billed)} />
                   </TableCell>
                 </TableRow>
-              );
-            })
-          )}
-        </TableBody>
-        {rows.length > 0 && (
-          <TableFooter>
+              ))
+            )}
+          </TableBody>
+        </Table>
+        <Table className="mt-6">
+          <TableHeader className="bg-gray-100">
             <TableRow>
-              <TableCell colSpan={3} className="text-right">
-                Total
-              </TableCell>
-              <TableCell className="text-right tabular-nums">{amt(sum(rows, (r) => r.billed))}</TableCell>
-              <TableCell className="text-right tabular-nums">{amt(sum(rows, (r) => r.collected))}</TableCell>
-              <TableCell className="text-right tabular-nums">{amt(sum(rows, (r) => r.outstanding))}</TableCell>
-              <TableCell />
+              <TableHead>Charge category</TableHead>
+              <TableHead className="text-right">Lines</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
+              <TableHead className="text-right">VAT</TableHead>
+              <TableHead className="text-right">Billed total</TableHead>
             </TableRow>
-          </TableFooter>
-        )}
-      </Table>
-      <p className="mt-3 text-xs text-muted-foreground">Separate invoices only. Charges included in rent (e.g. Security) are reported with rent.</p>
-    </Panel>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableSkeleton cols={5} />
+            ) : cats.length === 0 ? (
+              <EmptyRow cols={5} text="No charges billed in this month." />
+            ) : (
+              cats.map((c) => (
+                <TableRow key={c.categoryId ?? c.name}>
+                  <TableCell className="font-medium">{c.name}</TableCell>
+                  <TableCell className="text-right">{c.lineCount}</TableCell>
+                  <TableCell className="text-right tabular-nums">{amt(c.amount)}</TableCell>
+                  <TableCell className="text-right tabular-nums text-muted-foreground">{amt(c.taxAmount)}</TableCell>
+                  <TableCell className="text-right tabular-nums font-semibold">{amt(c.total)}</TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+        <p className="mt-3 text-xs text-muted-foreground">Invoices are placed by issue date. Cancelled invoices are excluded.</p>
+      </Panel>
+    </div>
   );
 }
 
@@ -383,40 +429,57 @@ function BuildingPnl() {
 }
 
 function VendorOutstanding() {
-  const { data, loading } = useQuery(() => sampleApi.vendorOutstanding());
-  const rows = data ?? [];
+  const [asOf, setAsOf] = useState(lookups.today);
+  const [buildingId, setBuildingId] = useState('');
+  const { data, loading } = useQuery(() => financeReportsApi.supplierOutstanding({ asOfDate: asOf || undefined, buildingId: buildingId || undefined }), [asOf, buildingId]);
+  const rows = data?.rows ?? [];
+  const buckets = data?.buckets ?? [];
+  const cols = 3 + buckets.length;
+  const exportCsv = () =>
+    downloadCsv(
+      `supplier-outstanding-${asOf}`,
+      ['Supplier', 'Bills', ...buckets.map((b) => b.label), 'Outstanding'],
+      rows.map((r) => [r.vendorName, r.billCount, ...buckets.map((b) => r.buckets[b.key] ?? 0), r.outstanding])
+    );
   return (
-    <Panel title={`Supplier outstanding as of ${fmtDate(sampleLookups.today)}`} actions={exportBtn}>
+    <Panel
+      title={`Supplier outstanding as of ${asOf ? fmtDate(asOf) : 'today'}`}
+      actions={
+        <>
+          <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="w-40" aria-label="As of date" />
+          <BuildingSelect value={buildingId} onChange={setBuildingId} />
+          {exportBtn(exportCsv, !rows.length)}
+        </>
+      }
+    >
       <Table>
         <TableHeader className="bg-gray-100">
           <TableRow>
             <TableHead>Supplier</TableHead>
             <TableHead className="text-right">Bills</TableHead>
-            <TableHead className="text-right">Billed</TableHead>
-            <TableHead className="text-right">Paid</TableHead>
-            <TableHead className="text-right">Not yet due</TableHead>
-            <TableHead className="text-right">1–30 days</TableHead>
-            <TableHead className="text-right">31–60</TableHead>
-            <TableHead className="text-right">60+</TableHead>
+            {buckets.map((b) => (
+              <TableHead key={b.key} className="text-right">
+                {b.label}
+              </TableHead>
+            ))}
             <TableHead className="text-right">Outstanding</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {loading ? (
-            <TableSkeleton cols={9} />
+            <TableSkeleton cols={cols} />
           ) : rows.length === 0 ? (
-            <EmptyRow cols={9} />
+            <EmptyRow cols={cols} text="No supplier bills outstanding at this date." />
           ) : (
             rows.map((r) => (
               <TableRow key={r.vendorId}>
-                <TableCell className="font-medium">{sampleLookups.vendorName(r.vendorId)}</TableCell>
-                <TableCell className="text-right">{r.bills}</TableCell>
-                <TableCell className="text-right tabular-nums">{amt(r.billed)}</TableCell>
-                <TableCell className="text-right tabular-nums">{amt(r.paid)}</TableCell>
-                <TableCell className="text-right tabular-nums">{amt(r.current)}</TableCell>
-                <TableCell className="text-right tabular-nums">{amt(r.d30)}</TableCell>
-                <TableCell className="text-right tabular-nums">{amt(r.d60)}</TableCell>
-                <TableCell className="text-right tabular-nums text-red-600">{amt(r.d90)}</TableCell>
+                <TableCell className="font-medium">{r.vendorName}</TableCell>
+                <TableCell className="text-right">{r.billCount}</TableCell>
+                {buckets.map((b, i) => (
+                  <TableCell key={b.key} className={`text-right tabular-nums ${i === buckets.length - 1 && (r.buckets[b.key] ?? 0) > 0 ? 'text-red-600' : ''}`}>
+                    {amt(r.buckets[b.key] ?? 0)}
+                  </TableCell>
+                ))}
                 <TableCell className="text-right tabular-nums font-semibold">{amt(r.outstanding)}</TableCell>
               </TableRow>
             ))
@@ -425,13 +488,13 @@ function VendorOutstanding() {
         {rows.length > 0 && (
           <TableFooter>
             <TableRow>
-              <TableCell colSpan={2}>Total</TableCell>
-              <TableCell className="text-right tabular-nums">{amt(sum(rows, (r) => r.billed))}</TableCell>
-              <TableCell className="text-right tabular-nums">{amt(sum(rows, (r) => r.paid))}</TableCell>
-              <TableCell className="text-right tabular-nums">{amt(sum(rows, (r) => r.current))}</TableCell>
-              <TableCell className="text-right tabular-nums">{amt(sum(rows, (r) => r.d30))}</TableCell>
-              <TableCell className="text-right tabular-nums">{amt(sum(rows, (r) => r.d60))}</TableCell>
-              <TableCell className="text-right tabular-nums">{amt(sum(rows, (r) => r.d90))}</TableCell>
+              <TableCell>Total</TableCell>
+              <TableCell className="text-right">{sum(rows, (r) => r.billCount)}</TableCell>
+              {buckets.map((b) => (
+                <TableCell key={b.key} className="text-right tabular-nums">
+                  {amt(sum(rows, (r) => r.buckets[b.key] ?? 0))}
+                </TableCell>
+              ))}
               <TableCell className="text-right tabular-nums">{amt(sum(rows, (r) => r.outstanding))}</TableCell>
             </TableRow>
           </TableFooter>

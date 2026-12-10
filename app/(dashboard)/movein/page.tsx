@@ -485,10 +485,11 @@ export default function MoveInsTable() {
           limit: ITEMS_PER_PAGE,
           offset: (currentPage - 1) * ITEMS_PER_PAGE,
           searchKey: search?.trim() || undefined,
+          buildingId: filterBuildingId || undefined,
         })
       );
     },
-    [dispatch]
+    [dispatch, filterBuildingId]
   );
 
   const debouncedSearch = useCallback(

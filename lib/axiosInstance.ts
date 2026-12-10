@@ -35,4 +35,23 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (
+      typeof window !== "undefined" &&
+      error?.response?.status === 401 &&
+      window.location.pathname !== "/"
+    ) {
+      // Session is invalid or expired: clear it and go back to login.
+      localStorage.removeItem("authToken");
+      localStorage.removeItem("superAdminToken");
+      localStorage.removeItem("domainToken");
+      localStorage.removeItem("userRole");
+      window.location.replace("/");
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default api;

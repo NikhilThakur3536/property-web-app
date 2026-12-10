@@ -501,7 +501,7 @@ export default function BuildingManagerMappingsTable() {
                 <p className="text-sm font-medium text-orange-900">
                   To confirm removal, type the mapping exactly as shown:
                 </p>
-                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2 break-all">
                   {targetConfirmationText}
                 </p>
               </div>

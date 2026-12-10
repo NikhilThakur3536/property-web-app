@@ -233,7 +233,7 @@ export default function HomeServicesTable() {
     setFormData({
       buildingId: service.buildingId || '',
       titleEn: service.title?.en || '',
-      departmentId:service.departmenId || '',
+      departmentId: service.departmentId || service.department?.id || '',
       price: service.price ? service.price.toString() : '',
       mediaFile: null,
       uploadedMedia: service.media || null,
@@ -248,6 +248,12 @@ export default function HomeServicesTable() {
 
     if (!file.type.startsWith('image/')) {
       toast.error('Please select an image file');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image must be less than 5 MB');
+      e.target.value = '';
       return;
     }
 
@@ -265,6 +271,8 @@ export default function HomeServicesTable() {
 
     if (!formData.buildingId) newErrors.buildingId = 'Building is required';
     if (!formData.titleEn.trim()) newErrors.titleEn = 'Title (English) is required';
+    else if (formData.titleEn.trim().length > 100) newErrors.titleEn = 'Title must be 100 characters or fewer';
+    if (!formData.departmentId) newErrors.departmentId = 'Department is required';
     if (!formData.price || isNaN(Number(formData.price)) || Number(formData.price) <= 0) {
       newErrors.price = 'Valid price in AED is required';
     }
@@ -435,7 +443,7 @@ export default function HomeServicesTable() {
                         disabled={departmentLoading}
                       >
                         <SelectTrigger className={errors.departmentId ? 'border-red-500' : ''}>
-                          <SelectValue placeholder={departmentLoading ? "Loading..." : "Select building"} />
+                          <SelectValue placeholder={departmentLoading ? "Loading..." : "Select department"} />
                         </SelectTrigger>
                         <SelectContent>
                           {departments.map((b: any) => (
@@ -445,7 +453,7 @@ export default function HomeServicesTable() {
                           ))}
                         </SelectContent>
                       </Select>
-                      {errors.buildingId && <p className="text-sm text-red-500">{errors.buildingId}</p>}
+                      {errors.departmentId && <p className="text-sm text-red-500">{errors.departmentId}</p>}
                     </div>
 
                     {/* Title */}
@@ -453,6 +461,7 @@ export default function HomeServicesTable() {
                       <Label>Title (English) *</Label>
                       <Input
                         value={formData.titleEn}
+                        maxLength={100}
                         onChange={(e) => setFormData(prev => ({ ...prev, titleEn: e.target.value }))}
                         placeholder="e.g. Deep Cleaning, AC Maintenance"
                         className={errors.titleEn ? 'border-red-500' : ''}
@@ -683,7 +692,7 @@ export default function HomeServicesTable() {
                 <p className="text-sm font-medium text-orange-900">
                   To confirm deletion, type the service title exactly as shown:
                 </p>
-                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2 break-all">
                   {targetConfirmationText}
                 </p>
               </div>

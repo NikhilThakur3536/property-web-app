@@ -1,28 +1,31 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { History, Landmark, ShieldCheck, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { sampleApi, sampleLookups } from '@/lib/finance/api';
-import type { DepositTxn, DepositTxnType } from '@/lib/finance/types';
-import { ActionDialog, BuildingSelect, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, StatCard, TableSkeleton, amt, fmtDate, humanize, money, newId, useQuery, usePaged, SampleNotice } from '@/components/finance/ui';
+import { depositApi, lookups, type DepositRegisterRow } from '@/lib/finance/api';
+import { ActionDialog, BuildingSelect, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, StatCard, TableSkeleton, amt, fmtDate, humanize, attempt, money, useQuery, usePaged } from '@/components/finance/ui';
 
-type Reg = Awaited<ReturnType<typeof sampleApi.depositRegister>>[number];
+type Reg = DepositRegisterRow;
+type ActionType = 'COLLECT' | 'REFUND' | 'FORFEIT' | 'APPLY_INVOICE' | 'SETTLE';
 
-const ACTIONS: { value: DepositTxnType; label: string; hint: string }[] = [
+const ACTIONS: { value: ActionType; label: string; hint: string }[] = [
   { value: 'COLLECT', label: 'Collect', hint: 'Money received from the tenant. Held as owed back to them.' },
-  { value: 'APPLY_DAMAGES', label: 'Use for damages', hint: 'Deducted for move-out damages. Recorded as damage recovery income.' },
   { value: 'APPLY_INVOICE', label: 'Apply to invoice', hint: 'Settles an unpaid or final-settlement invoice.' },
   { value: 'REFUND', label: 'Refund', hint: 'Paid back to the tenant from the bank.' },
   { value: 'FORFEIT', label: 'Forfeit', hint: 'Kept by the domain, e.g. early termination. Recorded as income.' },
+  { value: 'SETTLE', label: 'Move-out settlement', hint: 'Deduct damages and refund the rest in one step.' },
 ];
+const TXN_LABEL: Record<string, string> = { COLLECT: 'Collect', REFUND: 'Refund', APPLY_DAMAGES: 'Damages', APPLY_INVOICE: 'Applied to invoice', FORFEIT: 'Forfeit', TRANSFER_TO_LANDLORD: 'Transferred to landlord', LEGACY_BALANCE: 'Opening balance' };
+const IN_TYPES = ['COLLECT', 'LEGACY_BALANCE'];
 
 export default function DepositsPage() {
-  const { data, setData, loading } = useQuery(() => sampleApi.depositRegister());
-  const { data: txns, setData: setTxns } = useQuery(() => sampleApi.listDepositTxns());
+  const { data: reg, loading, reload } = useQuery(() => depositApi.register());
+  const data = reg?.rows;
+  const txns = reg?.txns;
   const [f, setF] = useState({ buildingId: '', status: '', heldBy: '' });
   const [act, setAct] = useState<Reg | null>(null);
   const [hist, setHist] = useState<Reg | null>(null);
@@ -31,22 +34,22 @@ export default function DepositsPage() {
   const { pageRows, pager } = usePaged(rows);
   const held = (data ?? []).filter((r) => r.heldBy === 'DOMAIN').reduce((a, r) => a + r.held, 0);
   const heldLandlord = (data ?? []).filter((r) => r.heldBy === 'LANDLORD').reduce((a, r) => a + r.held, 0);
-  const movedNov = (txns ?? []).filter((t) => t.txnDate.startsWith('2026-1') && t.txnType !== 'COLLECT').reduce((a, t) => a + t.amount, 0);
+  const yearStart = `${lookups.today.slice(0, 4)}-01-01`;
+  const released = (txns ?? []).filter((t) => t.txnDate >= yearStart && !IN_TYPES.includes(t.txnType)).reduce((a, t) => a + (t.isReversal ? -t.amount : t.amount), 0);
 
   return (
     <div className="space-y-6 p-6">
       <PageHeader title="Security deposits" subtitle="Deposits held per agreement, and every collection, deduction, refund and forfeit" />
-      <SampleNotice what="Security deposits" />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Held by domain" value={money(held)} hint="Security Deposit Liability" icon={ShieldCheck} loading={loading} />
         <StatCard label="Held by landlords" value={money(heldLandlord)} hint="Tracked in Landlord Payable" icon={Landmark} tone="bg-orange-100 text-orange-700" loading={loading} />
-        <StatCard label="Released since Oct" value={money(movedNov)} hint="Refunds, damages, forfeits" icon={Wallet} tone="bg-purple-100 text-purple-700" loading={!txns} />
+        <StatCard label="Released this year" value={money(released)} hint="Refunds, damages, forfeits" icon={Wallet} tone="bg-purple-100 text-purple-700" loading={!txns} />
       </div>
       <Panel title="Deposit register">
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row gap-3">
-            <BuildingSelect buildings={sampleLookups.buildings} value={f.buildingId} onChange={(v) => setF({ ...f, buildingId: v })} />
-            <NativeSelect value={f.status} onChange={(v) => setF({ ...f, status: v })} options={['HELD', 'PARTIALLY_HELD', 'SETTLED', 'FORFEITED']} placeholder="All statuses" className="sm:w-44" />
+            <BuildingSelect buildings={lookups.buildings} value={f.buildingId} onChange={(v) => setF({ ...f, buildingId: v })} />
+            <NativeSelect value={f.status} onChange={(v) => setF({ ...f, status: v })} options={['PENDING', 'HELD', 'PARTIALLY_REFUNDED', 'REFUNDED', 'FORFEITED', 'HELD_BY_LANDLORD']} placeholder="All statuses" className="sm:w-44" />
             <NativeSelect value={f.heldBy} onChange={(v) => setF({ ...f, heldBy: v })} options={[{ value: 'DOMAIN', label: 'Held by domain' }, { value: 'LANDLORD', label: 'Held by landlord' }]} placeholder="Anyone" className="sm:w-44" />
           </div>
           <Table>
@@ -71,21 +74,21 @@ export default function DepositsPage() {
                 <EmptyRow cols={10} />
               ) : (
                 pageRows.map((r) => (
-                  <TableRow key={r.agreementRef}>
+                  <TableRow key={r.agreementId}>
                     <TableCell className="font-medium">
                       {r.agreementRef}
                       <div className="text-xs text-muted-foreground">{humanize(r.agreementStatus)}</div>
                     </TableCell>
-                    <TableCell>{sampleLookups.personName(r.tenantId)}</TableCell>
+                    <TableCell>{r.tenantName}</TableCell>
                     <TableCell>
-                      {sampleLookups.unitLabel(r.propertyId)}
-                      <div className="text-xs text-muted-foreground">{sampleLookups.buildingName(r.buildingId)}</div>
+                      {r.unitLabel}
+                      <div className="text-xs text-muted-foreground">{r.buildingName}</div>
                     </TableCell>
                     <TableCell>
                       <FinBadge status={r.heldBy} />
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{amt(r.securityDeposit)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{amt(r.damages + r.applied + r.forfeited)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{amt(r.damages + r.applied + r.forfeited + r.transferred)}</TableCell>
                     <TableCell className="text-right tabular-nums">{amt(r.refunded)}</TableCell>
                     <TableCell className="text-right tabular-nums font-semibold">{amt(r.held)}</TableCell>
                     <TableCell>
@@ -113,19 +116,7 @@ export default function DepositsPage() {
       <DepositActionDialog
         reg={act}
         onClose={() => setAct(null)}
-        onSaved={(t) => {
-          setTxns((x) => [t, ...(x ?? [])]);
-          setData((d) =>
-            (d ?? []).map((r) => {
-              if (r.agreementRef !== t.agreementRef) return r;
-              const k = { COLLECT: 'collected', REFUND: 'refunded', APPLY_DAMAGES: 'damages', APPLY_INVOICE: 'applied', FORFEIT: 'forfeited' }[t.txnType] as 'collected';
-              const next = { ...r, [k]: r[k] + t.amount };
-              next.held = Math.round((next.collected - next.refunded - next.damages - next.applied - next.forfeited) * 100) / 100;
-              next.depositStatus = next.held === 0 ? (next.forfeited ? 'FORFEITED' : 'SETTLED') : next.held < next.securityDeposit ? 'PARTIALLY_HELD' : 'HELD';
-              return next;
-            })
-          );
-        }}
+        onSaved={reload}
       />
       <ActionDialog open={!!hist} onOpenChange={(o) => !o && setHist(null)} title={`Deposit history · ${hist?.agreementRef ?? ''}`} confirmLabel="Done" onConfirm={() => undefined} wide>
         <Table>
@@ -140,19 +131,25 @@ export default function DepositsPage() {
           </TableHeader>
           <TableBody>
             {(txns ?? [])
-              .filter((t) => t.agreementRef === hist?.agreementRef)
-              .map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell>{fmtDate(t.txnDate)}</TableCell>
-                  <TableCell>{ACTIONS.find((a) => a.value === t.txnType)?.label}</TableCell>
-                  <TableCell>{humanize(t.paymentMethod)}</TableCell>
-                  <TableCell className="text-muted-foreground">{t.notes ?? ''}</TableCell>
-                  <TableCell className={`text-right tabular-nums ${t.txnType === 'COLLECT' ? 'text-emerald-700' : 'text-red-600'}`}>
-                    {t.txnType === 'COLLECT' ? '+' : '−'}
-                    {amt(t.amount)}
-                  </TableCell>
-                </TableRow>
-              ))}
+              .filter((t) => t.agreementId === hist?.agreementId)
+              .map((t) => {
+                const plus = IN_TYPES.includes(t.txnType) !== t.isReversal;
+                return (
+                  <TableRow key={t.id}>
+                    <TableCell>{fmtDate(t.txnDate)}</TableCell>
+                    <TableCell>
+                      {TXN_LABEL[t.txnType] ?? humanize(t.txnType)}
+                      {t.isReversal ? ' (reversal)' : ''}
+                    </TableCell>
+                    <TableCell>{t.paymentMethod ? humanize(t.paymentMethod) : '—'}</TableCell>
+                    <TableCell className="text-muted-foreground">{t.notes ?? ''}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${plus ? 'text-emerald-700' : 'text-red-600'}`}>
+                      {plus ? '+' : '−'}
+                      {amt(t.amount)}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
           </TableBody>
         </Table>
       </ActionDialog>
@@ -160,50 +157,108 @@ export default function DepositsPage() {
   );
 }
 
-function DepositActionDialog({ reg, onClose, onSaved }: { reg: Reg | null; onClose: () => void; onSaved: (t: DepositTxn) => void }) {
-  const [type, setType] = useState<DepositTxnType>('REFUND');
+function DepositActionDialog({ reg, onClose, onSaved }: { reg: Reg | null; onClose: () => void; onSaved: () => void }) {
+  const [type, setType] = useState<ActionType>('REFUND');
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(sampleLookups.today);
+  const [damages, setDamages] = useState('');
+  const [invoiceId, setInvoiceId] = useState('');
+  const [date, setDate] = useState(lookups.today);
   const [method, setMethod] = useState('BANK_TRANSFER');
+  const [invoices, setInvoices] = useState<{ id: string; number: string; balance: number; dueDate: string }[]>([]);
   const action = ACTIONS.find((a) => a.value === type)!;
-  const max = type === 'COLLECT' ? Infinity : reg?.held ?? 0;
+  const held = reg?.held ?? 0;
+  const max = type === 'COLLECT' ? Infinity : held;
+  const needsReason = ['REFUND', 'FORFEIT', 'SETTLE'].includes(type);
+
+  useEffect(() => {
+    if (!reg) return;
+    setAmount('');
+    setDamages('');
+    setInvoiceId('');
+    setDate(lookups.today);
+  }, [reg]);
+  useEffect(() => {
+    if (!reg || type !== 'APPLY_INVOICE') return;
+    let live = true;
+    depositApi.openInvoices(reg.agreementId).then((r) => live && setInvoices(r)).catch(() => live && setInvoices([]));
+    return () => {
+      live = false;
+    };
+  }, [reg, type]);
+
   return (
     <ActionDialog
       open={!!reg}
       onOpenChange={(o) => !o && onClose()}
       title={`Deposit · ${reg?.agreementRef ?? ''}`}
-      description={`${sampleLookups.personName(reg?.tenantId)} · held now ${money(reg?.held ?? 0)}`}
-      reasonLabel="Notes"
+      description={`${reg?.tenantName ?? ''} · held now ${money(held)}`}
+      reasonLabel={needsReason ? 'Reason' : 'Notes'}
+      reasonRequired={needsReason}
       confirmLabel="Record"
-      onConfirm={(notes) => {
+      onConfirm={async (text) => {
+        if (!reg) return false;
+        if (date > lookups.today && type !== 'COLLECT') {
+          toast.error('Date cannot be in the future');
+          return false;
+        }
         const v = Number(amount);
-        if (!reg || !(v > 0)) {
-          toast.error('Enter an amount');
-          return false;
+        const dmg = Number(damages || 0);
+        if (type === 'SETTLE') {
+          if (!(dmg >= 0) || dmg > held) {
+            toast.error(`Damages must be between 0 and ${money(held)}`);
+            return false;
+          }
+        } else {
+          if (!(v > 0) || Math.round(v * 100) / 100 !== v) {
+            toast.error('Enter an amount greater than 0 with at most 2 decimals');
+            return false;
+          }
+          if (v > max) {
+            toast.error(`Only ${money(max)} is held`);
+            return false;
+          }
         }
-        if (v > max) {
-          toast.error(`Only ${money(max)} is held`);
-          return false;
-        }
-        onSaved({ id: newId('dt'), agreementRef: reg.agreementRef, tenantId: reg.tenantId, propertyId: reg.propertyId, buildingId: reg.buildingId, txnType: type, amount: v, txnDate: date, paymentMethod: ['COLLECT', 'REFUND'].includes(type) ? method : undefined, notes: notes || undefined });
-        toast.success(`${action.label} recorded and posted`);
-        setAmount('');
+        const base = { agreementId: reg.agreementId, txnDate: date, notes: type === 'COLLECT' || type === 'APPLY_INVOICE' ? text || undefined : undefined };
+        const saved = await attempt(() => {
+          if (type === 'COLLECT') return depositApi.collect({ ...base, amount: v, paymentMethod: method });
+          if (type === 'REFUND') return depositApi.refund({ ...base, amount: v, paymentMethod: method, reason: text });
+          if (type === 'FORFEIT') return depositApi.forfeit({ ...base, amount: v, reason: text });
+          if (type === 'APPLY_INVOICE') {
+            if (!invoiceId) throw new Error('Choose an invoice');
+            return depositApi.applyInvoice({ ...base, rentInvoiceId: invoiceId, amount: v });
+          }
+          const rest = Math.round((held - dmg) * 100) / 100;
+          return depositApi.settle({ ...base, damagesAmount: dmg || undefined, refund: rest > 0 ? { amount: rest, paymentMethod: method } : undefined, reason: text });
+        }, `${action.label} recorded and posted`);
+        if (!saved) return false;
+        onSaved();
       }}
     >
       <Field label="Action" hint={action.hint}>
-        <NativeSelect value={type} onChange={(v) => setType(v as DepositTxnType)} options={ACTIONS.map((a) => ({ value: a.value, label: a.label }))} />
+        <NativeSelect value={type} onChange={(v) => setType(v as ActionType)} options={ACTIONS.map((a) => ({ value: a.value, label: a.label }))} />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Amount (AED)">
-          <Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={type === 'COLLECT' ? '' : String(reg?.held ?? '')} />
+      {type === 'APPLY_INVOICE' && (
+        <Field label="Invoice">
+          <NativeSelect value={invoiceId} onChange={setInvoiceId} options={invoices.map((i) => ({ value: i.id, label: `${i.number} · due ${fmtDate(i.dueDate)} · ${money(i.balance)}` }))} placeholder={invoices.length ? 'Select invoice' : 'No open invoices'} />
         </Field>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {type === 'SETTLE' ? (
+          <Field label="Damages to deduct (AED)" hint={`The remaining ${money(Math.max(0, held - Number(damages || 0)))} is refunded`}>
+            <Input type="number" min={0} max={held} step="0.01" value={damages} onChange={(e) => setDamages(e.target.value)} placeholder="0" />
+          </Field>
+        ) : (
+          <Field label="Amount (AED)">
+            <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={type === 'COLLECT' ? '' : String(held || '')} />
+          </Field>
+        )}
         <Field label="Date">
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input type="date" max={lookups.today} value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </div>
-      {['COLLECT', 'REFUND'].includes(type) && (
+      {['COLLECT', 'REFUND', 'SETTLE'].includes(type) && (
         <Field label="Method">
-          <NativeSelect value={method} onChange={setMethod} options={['BANK_TRANSFER', 'CHEQUE', 'CASH', 'STRIPE']} />
+          <NativeSelect value={method} onChange={setMethod} options={['BANK_TRANSFER', 'CHEQUE', 'CASH', 'OTHER']} />
         </Field>
       )}
     </ActionDialog>

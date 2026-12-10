@@ -675,6 +675,23 @@ const journalBody = (j: JournalWrite) => ({
 });
 
 /* Accounting: /accounting/* */
+export interface PostingEventRow {
+  id: string;
+  eventCode: string;
+  sourceType: string;
+  sourceId: string;
+  revision: number;
+  eventDate: string;
+  postStatus: string;
+  attempts: number;
+  maxAttempts: number;
+  reason: string | null;
+  hint: string | null;
+  lastError: string | null;
+  nextAttemptAt: string | null;
+  canRetry: boolean;
+}
+
 export const accountingApi = {
   getSettings: async (): Promise<AccountingSettings> => {
     const s = await get<any>('/accounting/settings');
@@ -798,6 +815,29 @@ export const accountingApi = {
     post<{ okCount: number; failedCount: number; results: { id: string; ok: boolean; message?: string }[] }>('/accounting/journal/bulk-reverse', { ids, date, reason }),
 
   /** queue postings for rent invoices and payments made before postings were switched on */
+  /* posting queue: events that failed or are stuck (/accounting/posting-event/*) */
+  listPostingEvents: async (status: 'FAILED' | 'STUCK'): Promise<PostingEventRow[]> =>
+    (await listAll<any>('/accounting/posting-event/list', { status })).map((e) => ({
+      id: e.id,
+      eventCode: e.eventCode ?? '',
+      sourceType: e.sourceType ?? '',
+      sourceId: e.sourceId ?? '',
+      revision: Number(e.revision ?? 1),
+      eventDate: dateOnly(e.eventDate),
+      postStatus: e.postStatus,
+      attempts: Number(e.attempts ?? 0),
+      maxAttempts: Number(e.maxAttempts ?? 0),
+      reason: e.reason ?? null,
+      hint: e.hint ?? null,
+      lastError: e.lastError ?? null,
+      nextAttemptAt: e.nextAttemptAt ?? null,
+      canRetry: !!e.canRetry,
+    })),
+  postingEventSummary: () =>
+    get<{ failed: { total: number }; needsAttention: number; stuck: number }>('/accounting/posting-event/summary'),
+  retryPostingEvent: (id: string) => post<{ outcome: 'POSTED' | 'SKIPPED' | 'FAILED' | 'NOT_DUE' | 'ALREADY_DONE' }>('/accounting/posting-event/retry', { id }),
+  retryPostingBatch: () => post<{ matched: number; attempted: number; posted: number; skipped: number; failed: number; remaining: number }>('/accounting/posting-event/retry-batch', {}),
+
   rentCatchUp: (dryRun: boolean) => post<CatchUpResult>('/accounting/rent/catch-up', { dryRun }),
 
   /* opening balances at the go-live date */
@@ -877,6 +917,165 @@ export const rbacApi = {
     ),
 };
 
+/* ======================================================================= security deposits (/rent/deposit/*) */
+
+export interface DepositRegisterRow {
+  agreementId: string;
+  agreementRef: string;
+  agreementStatus: string;
+  tenantName: string;
+  unitLabel: string;
+  buildingName: string;
+  buildingId: string;
+  securityDeposit: number;
+  heldBy: 'DOMAIN' | 'LANDLORD';
+  depositStatus: string;
+  collected: number;
+  refunded: number;
+  damages: number;
+  applied: number;
+  forfeited: number;
+  transferred: number;
+  held: number;
+}
+export interface DepositTxnRow {
+  id: string;
+  txnNo: string;
+  agreementId: string;
+  txnType: string;
+  isReversal: boolean;
+  amount: number;
+  txnDate: string;
+  paymentMethod?: string;
+  notes?: string;
+}
+
+const personLabel = (u: any) => [loc(u?.firstName), loc(u?.lastName)].filter(Boolean).join(' ').trim() || u?.email || '—';
+
+export const depositApi = {
+  /** every deposit transaction (newest first) */
+  listTxns: async (): Promise<DepositTxnRow[]> =>
+    (await listAll<any>('/rent/deposit/list')).map((t) => ({
+      id: t.id,
+      txnNo: t.txnNo ?? '',
+      agreementId: t.rentAgreementId,
+      txnType: t.txnType,
+      isReversal: !!t.reversesTxnId,
+      amount: num(t.amount),
+      txnDate: dateOnly(t.txnDate),
+      paymentMethod: t.paymentMethod ?? undefined,
+      notes: t.notes ?? t.reason ?? undefined,
+    })),
+  /** the register: one row per agreement with a deposit, totals worked out from its transactions (reversals subtract) */
+  register: async (): Promise<{ rows: DepositRegisterRow[]; txns: DepositTxnRow[] }> => {
+    const [agreements, txns] = await Promise.all([listAll<any>('/rent/agreement/list'), depositApi.listTxns()]);
+    const byAgreement = new Map<string, DepositTxnRow[]>();
+    for (const t of txns) byAgreement.set(t.agreementId, [...(byAgreement.get(t.agreementId) ?? []), t]);
+    const rows = agreements
+      .filter((a) => num(a.securityDeposit) > 0 || byAgreement.has(a.id))
+      .map<DepositRegisterRow>((a) => {
+        const sum = (...types: string[]) =>
+          Math.round((byAgreement.get(a.id) ?? []).filter((t) => types.includes(t.txnType)).reduce((acc, t) => acc + (t.isReversal ? -t.amount : t.amount), 0) * 100) / 100;
+        const collected = sum('COLLECT', 'LEGACY_BALANCE');
+        const refunded = sum('REFUND');
+        const damages = sum('APPLY_DAMAGES');
+        const applied = sum('APPLY_INVOICE');
+        const forfeited = sum('FORFEIT');
+        const transferred = sum('TRANSFER_TO_LANDLORD');
+        return {
+          agreementId: a.id,
+          agreementRef: a.agreementNumber ?? a.id.slice(0, 8),
+          agreementStatus: a.agreementStatus ?? '',
+          tenantName: personLabel(a.tenant),
+          unitLabel: [loc(a.property?.name), a.property?.unit].filter(Boolean).join(' · ') || '—',
+          buildingName: loc(a.building?.name) || '—',
+          buildingId: a.buildingId,
+          securityDeposit: num(a.securityDeposit),
+          heldBy: a.depositHolder === 'LANDLORD' ? 'LANDLORD' : 'DOMAIN',
+          depositStatus: a.depositStatus ?? 'NONE',
+          collected,
+          refunded,
+          damages,
+          applied,
+          forfeited,
+          transferred,
+          held: Math.round((collected - refunded - damages - applied - forfeited - transferred) * 100) / 100,
+        };
+      });
+    return { rows, txns };
+  },
+  /** open rent invoices of an agreement, for "apply deposit to invoice" */
+  openInvoices: async (agreementId: string) =>
+    (await listAll<any>('/rent/invoice/list', { rentAgreementId: agreementId }))
+      .filter((i) => ['UPCOMING', 'DUE', 'PARTIALLY_PAID', 'OVERDUE'].includes(i.invoiceStatus) && num(i.balanceAmount) > 0)
+      .map((i) => ({ id: i.id as string, number: (i.invoiceNumber ?? '') as string, balance: num(i.balanceAmount), dueDate: dateOnly(i.dueDate) })),
+  collect: (b: { agreementId: string; amount: number; paymentMethod: string; txnDate?: string; notes?: string }) => post('/rent/deposit/collect', b),
+  refund: (b: { agreementId: string; amount: number; paymentMethod: string; reason: string; txnDate?: string; notes?: string }) => post('/rent/deposit/refund', b),
+  forfeit: (b: { agreementId: string; amount: number; reason: string; txnDate?: string; notes?: string }) => post('/rent/deposit/forfeit', b),
+  applyInvoice: (b: { agreementId: string; rentInvoiceId: string; amount: number; txnDate?: string; notes?: string }) => post('/rent/deposit/apply-invoice', b),
+  /** move-out settlement: damages, then whatever is left is refunded (or forfeited) so the deposit balances exactly */
+  settle: (b: { agreementId: string; damagesAmount?: number; refund?: { amount: number; paymentMethod: string }; forfeitAmount?: number; reason: string; txnDate?: string; notes?: string }) =>
+    post('/rent/deposit/settle', b),
+};
+
+/* ======================================================================= landlord payouts (/landlord/*) */
+
+export interface LandlordBalanceRow {
+  landlordId: string;
+  landlordName: string;
+  payable: number;
+  reserved: number;
+  uncollectedAgencyRent: number;
+  available: number;
+}
+export interface LandlordPayoutRow {
+  id: string;
+  payoutNo: string;
+  landlordId: string;
+  periodFrom: string;
+  periodTo: string;
+  payoutDate: string;
+  paymentMethod: string;
+  reference: string;
+  amount: number;
+  isAdvance: boolean;
+  status: 'DRAFT' | 'APPROVED' | 'PAID' | 'VOIDED';
+  voidReason: string;
+}
+
+const mapPayout = (p: any): LandlordPayoutRow => ({
+  id: p.id,
+  payoutNo: p.payoutNo ?? '',
+  landlordId: p.landlordId,
+  periodFrom: dateOnly(p.periodFrom),
+  periodTo: dateOnly(p.periodTo),
+  payoutDate: dateOnly(p.payoutDate),
+  paymentMethod: p.paymentMethod ?? '',
+  reference: p.reference ?? '',
+  amount: num(p.amount),
+  isAdvance: !!p.isAdvance,
+  status: p.payoutStatus,
+  voidReason: p.voidReason ?? '',
+});
+
+export const landlordPayoutApi = {
+  balances: async (): Promise<LandlordBalanceRow[]> =>
+    (await listAll<any>('/landlord/payable/summary')).map((r) => ({
+      landlordId: r.landlordId,
+      landlordName: r.landlordName ?? '—',
+      payable: num(r.payable),
+      reserved: num(r.reservedByApprovedPayouts),
+      uncollectedAgencyRent: num(r.uncollectedAgencyRent),
+      available: num(r.available),
+    })),
+  list: async (): Promise<LandlordPayoutRow[]> => (await listAll<any>('/landlord/payout/list')).map(mapPayout),
+  /** creates a DRAFT payout; amount is optional (empty = everything available) */
+  prepare: async (b: { landlordId: string; periodFrom: string; periodTo: string; amount?: string }) => mapPayout(await post('/landlord/payout/prepare', b)),
+  approve: async (payoutId: string) => mapPayout(await post('/landlord/payout/approve', { payoutId })),
+  markPaid: async (b: { payoutId: string; payoutDate: string; paymentMethod: string; reference?: string }) => mapPayout(await post('/landlord/payout/mark-paid', b)),
+  void: async (payoutId: string, reason: string) => mapPayout(await post('/landlord/payout/void', { payoutId, reason })),
+};
+
 /* ======================================================================= sample data (no backend yet) */
 
 /** Lookups over the sample tables, for the screens that still run on sample data. */
@@ -898,7 +1097,10 @@ export const sampleLookups = {
   partyName: (type: PartyType | null | undefined, id: string | null | undefined) =>
     !id ? '—' : type === 'VENDOR' ? exp.EXPENSE_VENDORS.find((v) => v.id === id)?.name ?? id : common.personName(id),
   partyOptions: rep.partyOptions,
-  today: common.DEMO_TODAY,
+  get today() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  },
 };
 
 const LATENCY = 250;

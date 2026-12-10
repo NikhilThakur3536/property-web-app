@@ -286,6 +286,7 @@ export default function ReportPrioritiesTable() {
                       <Label>Name (English) *</Label>
                       <Input
                         value={formData.nameEn}
+                        maxLength={100}
                         onChange={(e) => setFormData(p => ({ ...p, nameEn: e.target.value }))}
                         placeholder="High"
                         className={errors.nameEn ? 'border-red-500' : ''}
@@ -447,7 +448,7 @@ export default function ReportPrioritiesTable() {
                 <p className="text-sm font-medium text-orange-900">
                   To confirm deletion, type the priority name exactly as shown:
                 </p>
-                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2 break-all">
                   {targetConfirmationText}
                 </p>
               </div>

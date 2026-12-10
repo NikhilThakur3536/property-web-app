@@ -214,7 +214,7 @@ function BillRow({ b, checked, onCheck }: { b: ExpenseBill; checked: boolean; on
       <TableCell className="whitespace-nowrap">{b.periodStart ? `${fmtDate(b.periodStart)} – ${fmtDate(b.periodEnd)}` : '—'}</TableCell>
       <TableCell className={late ? 'text-red-600 font-medium whitespace-nowrap' : 'whitespace-nowrap'}>{fmtDate(b.dueDate)}</TableCell>
       <TableCell className="text-right tabular-nums">{amt(b.totalAmount)}</TableCell>
-      <TableCell className="text-right tabular-nums">{amt(b.balanceAmount)}</TableCell>
+      <TableCell className="text-right tabular-nums">{amt(b.billStatus === 'CANCELLED' ? 0 : b.balanceAmount)}</TableCell>
       <TableCell>
         <FinBadge status={b.billStatus} />
       </TableCell>

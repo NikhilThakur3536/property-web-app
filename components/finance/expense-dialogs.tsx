@@ -80,6 +80,23 @@ export function RecordSupplierPaymentDialog({
           toast.error('Choose a supplier and enter an amount');
           return false;
         }
+        if (Math.round(amount * 100) / 100 !== amount) {
+          toast.error('Amount can have at most 2 decimals');
+          return false;
+        }
+        if (form.paymentDate > lookups.today) {
+          toast.error('Payment date cannot be in the future');
+          return false;
+        }
+        if (Object.values(alloc).some((v) => Number(v) < 0)) {
+          toast.error('Allocations cannot be negative');
+          return false;
+        }
+        const over = openBills.find((b) => Number(alloc[b.id] || 0) > b.balanceAmount + 0.009);
+        if (over) {
+          toast.error(`Allocation to ${over.billNumber} cannot exceed its balance of ${amt(over.balanceAmount)}`);
+          return false;
+        }
         if (Math.abs(allocated - amount) > 0.009) {
           toast.error(`Allocated ${amt(allocated)} must equal the payment ${amt(amount)}`);
           return false;
@@ -118,7 +135,7 @@ export function RecordSupplierPaymentDialog({
           <Input type="number" min={0} step="0.01" value={form.amount} onChange={(e) => set('amount')(e.target.value)} />
         </Field>
         <Field label="Payment date">
-          <Input type="date" value={form.paymentDate} onChange={(e) => set('paymentDate')(e.target.value)} />
+          <Input type="date" max={lookups.today} value={form.paymentDate} onChange={(e) => set('paymentDate')(e.target.value)} />
         </Field>
         <Field label="Method">
           <NativeSelect value={form.paymentMethod} onChange={set('paymentMethod')} options={METHODS} />
@@ -160,7 +177,7 @@ export function RecordSupplierPaymentDialog({
                   <TableCell>{fmtDate(b.dueDate)}</TableCell>
                   <TableCell className="text-right tabular-nums">{amt(b.balanceAmount)}</TableCell>
                   <TableCell className="text-right">
-                    <Input type="number" className="h-8 text-right" value={alloc[b.id] ?? ''} onChange={(e) => setAlloc((a) => ({ ...a, [b.id]: e.target.value }))} />
+                    <Input type="number" min={0} max={b.balanceAmount} step="0.01" className="h-8 text-right" value={alloc[b.id] ?? ''} onChange={(e) => setAlloc((a) => ({ ...a, [b.id]: e.target.value }))} />
                   </TableCell>
                 </TableRow>
               ))
@@ -172,7 +189,7 @@ export function RecordSupplierPaymentDialog({
         <Input value={form.notes} onChange={(e) => set('notes')(e.target.value)} />
       </Field>
       <p className={`text-sm ${Math.abs(allocated - amount) > 0.009 ? 'text-red-600' : 'text-muted-foreground'}`}>
-        Allocated {money(allocated)} of {money(amount)}
+        Allocated {money(allocated)} of {money(Math.max(0, amount))}
       </p>
     </ActionDialog>
   );

@@ -106,6 +106,7 @@ export const listMoveIns = createAsyncThunk<
     searchKey?: string;
     status?: string;
     propertyId?: string;
+    buildingId?: string;
   },
   { rejectValue: string }
 >('moveIn/list', async (params = {}, { rejectWithValue }) => {

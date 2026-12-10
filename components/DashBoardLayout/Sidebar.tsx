@@ -544,8 +544,8 @@ export function AppSidebar() {
             // Clear storage
             localStorage.clear();
             sessionStorage.clear();
-            // Navigate to home page
-            router.push("/");
+            // Navigate to login; replace so Back cannot return to a protected page
+            router.replace("/");
           }}
           className="flex items-center w-full"
         >

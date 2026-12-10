@@ -179,6 +179,8 @@ export default function BuildingsTable() {
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
 
+    if (formData.totalArea !== '' && !(Number(formData.totalArea) > 0)) newErrors.totalArea = 'Total area must be greater than 0';
+    if (formData.totalParking !== '' && !(Number.isInteger(Number(formData.totalParking)) && Number(formData.totalParking) >= 0)) newErrors.totalParking = 'Total parking must be a whole number, 0 or more';
     if (!formData.nameEn.trim()) newErrors.nameEn = 'English name is required';
     if (!formData.type) newErrors.type = 'Building type is required';
     if (!formData.addressEn.trim()) newErrors.addressEn = 'English address is required';
@@ -375,19 +377,24 @@ export default function BuildingsTable() {
                         <Label>Total Area (sqm)</Label>
                         <Input
                           type="number"
+                          min={1}
                           value={formData.totalArea}
                           onChange={(e) => setFormData((p) => ({ ...p, totalArea: e.target.value }))}
                           placeholder="5000"
                         />
+                        {errors.totalArea && <p className="text-xs text-red-500 mt-1">{errors.totalArea}</p>}
                       </div>
                       <div>
                         <Label>Total Parking</Label>
                         <Input
                           type="number"
+                          min={0}
+                          step={1}
                           value={formData.totalParking}
                           onChange={(e) => setFormData((p) => ({ ...p, totalParking: e.target.value }))}
                           placeholder="150"
                         />
+                        {errors.totalParking && <p className="text-xs text-red-500 mt-1">{errors.totalParking}</p>}
                       </div>
                     </div>
 
@@ -601,7 +608,7 @@ export default function BuildingsTable() {
                 <p className="text-sm font-medium text-orange-900">
                   To confirm deletion, type the building name exactly as shown:
                 </p>
-                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2 break-all">
                   {targetConfirmationText}
                 </p>
               </div>

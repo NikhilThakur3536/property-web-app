@@ -17,17 +17,19 @@ import { setRole } from "@/redux/slices/roleSlice"
 import { loginUser } from "@/redux/actions/auth"
 import { AppDispatch, RootState } from "@/redux/store"
 import { useRouter } from "next/navigation"  
-import { toast } from "sonner"
+import { toast, Toaster } from "sonner"
 
 export function LoginForm() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [formError, setFormError] = useState("")
+  const [roleError, setRoleError] = useState("")
 
   const router = useRouter()  
   const dispatch = useDispatch<AppDispatch>()
   
   const role = useSelector((state: RootState) => state.role.role)
-  const { loading, error, success } = useSelector((state: RootState) => state.auth)
+  const { loading, success } = useSelector((state: RootState) => state.auth)
 
   useEffect(() => {
     const savedRole = localStorage.getItem("userRole")
@@ -47,12 +49,23 @@ export function LoginForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    setFormError("")
+
     if (!role) {
-      toast.error("Please select a role")
+      setRoleError("Please select a role")
       return
     }
+    setRoleError("")
 
-    await dispatch(loginUser({ email, password }))
+    const result = await dispatch(loginUser({ email, password }))
+    if (loginUser.rejected.match(result)) {
+      const payload: any = result.payload
+      const message =
+        (typeof payload === "string" ? payload : payload?.message) ||
+        "Invalid email or password"
+      setFormError(message)
+      setPassword("")
+    }
   }
 
   useEffect(() => {
@@ -62,14 +75,10 @@ export function LoginForm() {
     }
   }, [success, router])
 
-  useEffect(() => {
-    if (error) {
-      toast.error(error)
-    }
-  }, [error])
 
   return (
     <main className="relative h-screen w-full flex items-center justify-center overflow-hidden">
+      <Toaster richColors position="bottom-right" />
       <div 
         className="absolute inset-0 bg-cover bg-center bg-no-repeat z-0"
         style={{ backgroundImage: "url('/bg.jpg')" }}
@@ -85,9 +94,17 @@ export function LoginForm() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
+            {formError && (
+              <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {formError}
+              </div>
+            )}
             <div className="space-y-2">
-              <Label>Email</Label>
+              <Label htmlFor="login-email">Email</Label>
               <Input
+                id="login-email"
+                name="email"
+                autoComplete="username"
                 type="email"
                 placeholder="you@example.com"
                 value={email}
@@ -97,8 +114,11 @@ export function LoginForm() {
             </div>
 
             <div className="space-y-2">
-              <Label>Password</Label>
+              <Label htmlFor="login-password">Password</Label>
               <Input
+                id="login-password"
+                name="password"
+                autoComplete="current-password"
                 type="password"
                 placeholder="••••••••"
                 value={password}
@@ -108,14 +128,15 @@ export function LoginForm() {
             </div>
 
             <div className="space-y-2">
-              <Label>Role</Label>
+              <Label htmlFor="login-role">Role</Label>
               <Select
                 value={role || undefined}
-                onValueChange={(value) =>
+                onValueChange={(value) => {
+                  setRoleError("")
                   dispatch(setRole(value as "admin" | "buildingManager"))
-                }
+                }}
               >
-                <SelectTrigger>
+                <SelectTrigger id="login-role" aria-label="Role" aria-invalid={!!roleError}>
                   <SelectValue placeholder="Select your role" />
                 </SelectTrigger>
                 <SelectContent>
@@ -123,6 +144,9 @@ export function LoginForm() {
                   <SelectItem value="buildingManager">Building Manager</SelectItem>
                 </SelectContent>
               </Select>
+              {roleError && (
+                <p role="alert" className="text-sm text-red-600">{roleError}</p>
+              )}
             </div>
 
             <Button type="submit" disabled={loading} className="w-full h-10 mt-8">

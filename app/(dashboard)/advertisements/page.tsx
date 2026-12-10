@@ -209,7 +209,8 @@ export default function AdvertisementsPage() {
         title: formData.title.trim() || undefined,
         description: formData.description.trim() || undefined,
         buildingId: formData.buildingId || undefined,
-        entityType: formData.entity,
+        // '' clears the link (the API stores it as none)
+        entityType: (formData.entity ?? '') as AdvertisementEntity,
         status: formData.status,
       })
     );
@@ -420,7 +421,7 @@ export default function AdvertisementsPage() {
                 <Badge variant="outline" className="absolute bottom-3 left-3 bg-white/90">
                   Priority {ad.priority}
                 </Badge>
-                {ad.entityType && (
+                {ad.entityType && (ad.entityType as string) !== 'None' && (
                   <Badge variant="outline" className="absolute bottom-3 right-3 bg-white/90 text-xs">
                     {ad.entityType === 'HomeServiceBooking' ? 'Home Services' : ad.entityType}
                   </Badge>
@@ -516,7 +517,7 @@ export default function AdvertisementsPage() {
                 onValueChange={(v) =>
                   setFormData((p) => ({
                     ...p,
-                    entity: v === '' ? undefined : (v as AdvertisementEntity),
+                    entity: v === '' || v === 'None' ? undefined : (v as AdvertisementEntity),
                   }))
                 }
               >

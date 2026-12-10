@@ -53,7 +53,12 @@ function Accounts() {
   const [standardOpen, setStandardOpen] = useState(false);
   const [moving, setMoving] = useState<Account | null>(null);
   const [deleting, setDeleting] = useState<Account | null>(null);
-  const accounts = useMemo(() => data ?? [], [data]);
+  const [q, setQ] = useState('');
+  const accounts = useMemo(() => {
+    const all = data ?? [];
+    const term = q.trim().toLowerCase();
+    return term ? all.filter((a) => a.name.toLowerCase().includes(term) || a.code.toLowerCase().includes(term)) : all;
+  }, [data, q]);
   const canDelete = can('CHART_OF_ACCOUNTS', 'DELETE') && domainWide;
   const canCreate = can('CHART_OF_ACCOUNTS', 'CREATE') && domainWide;
   const canEdit = can('CHART_OF_ACCOUNTS', 'UPDATE') && domainWide;
@@ -108,7 +113,9 @@ function Accounts() {
   return (
     <Panel
       actions={
-        canCreate && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code" aria-label="Search accounts" className="h-9 w-56" />
+          {canCreate && (
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => setStandardOpen(true)} title="Adds any standard accounts missing from your chart">
               <Library className="h-4 w-4 mr-1" /> Add standard accounts
@@ -117,7 +124,8 @@ function Accounts() {
               <Plus className="h-4 w-4 mr-1" /> Add account
             </Button>
           </div>
-        )
+          )}
+        </div>
       }
     >
       <Table>
@@ -133,7 +141,7 @@ function Accounts() {
           {loading ? (
             <TableSkeleton cols={4} />
           ) : !accounts.length ? (
-            <EmptyRow cols={4} text="No accounts yet. Turn on accounting in Settings to seed the standard chart." />
+            <EmptyRow cols={4} text={q.trim() ? 'No accounts match your search.' : 'No accounts yet. Turn on accounting in Settings to seed the standard chart.'} />
           ) : (
             groups.flatMap((g) => {
               if (!g.count) return [];

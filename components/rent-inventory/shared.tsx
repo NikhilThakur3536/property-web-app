@@ -83,8 +83,9 @@ export function unitName(p: any, lang: Lang = 'en', fallbackId?: string): string
 }
 
 export function money(n: any, currency = 'AED'): string {
-  const v = Number(n ?? 0);
+  let v = Number(n ?? 0);
   if (Number.isNaN(v)) return '—';
+  v = Math.round(v * 100) / 100 + 0; // avoid "-0.00"
   return `${currency} ${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
@@ -266,7 +267,7 @@ export function ActionDialog({
         if (!o) setReason('');
       }}
     >
-      <DialogContent className={cn('max-h-[90vh] overflow-y-auto', wide ? 'sm:max-w-3xl' : 'sm:max-w-md')}>
+      <DialogContent className={cn('max-h-[90vh] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto', wide ? 'sm:max-w-3xl' : 'sm:max-w-md')}>
         <DialogHeader className="pr-8">
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}

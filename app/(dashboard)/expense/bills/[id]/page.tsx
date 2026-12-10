@@ -149,7 +149,7 @@ export default function ExpenseBillPage() {
               ['VAT', money(bill.taxAmount)],
               ['Total', <span key="t" className="text-base">{money(bill.totalAmount)}</span>],
               ['Paid', money(bill.paidAmount)],
-              ['Balance', <span key="b" className={bill.balanceAmount > 0 ? 'text-red-600' : 'text-emerald-700'}>{money(bill.balanceAmount)}</span>],
+              ['Balance', <span key="b" className={bill.billStatus !== 'CANCELLED' && bill.balanceAmount > 0 ? 'text-red-600' : 'text-emerald-700'}>{money(bill.billStatus === 'CANCELLED' ? 0 : bill.balanceAmount)}</span>],
             ]}
           />
         </Panel>
@@ -239,7 +239,7 @@ export default function ExpenseBillPage() {
                   <TableRow key={a.propertyId}>
                     <TableCell>{lookups.unitLabel(a.propertyId)}</TableCell>
                     <TableCell className="text-right tabular-nums">{line?.unitAllocationMethod === 'AREA' ? `${a.basisValue} sq ft` : '1 unit'}</TableCell>
-                    <TableCell className="text-right tabular-nums">{((a.basisValue / total) * 100).toFixed(1)}%</TableCell>
+                    <TableCell className="text-right tabular-nums">{((a.basisValue / total) * 100).toFixed(2)}%</TableCell>
                     <TableCell className="text-right tabular-nums">{amt(a.amount)}</TableCell>
                   </TableRow>
                 );

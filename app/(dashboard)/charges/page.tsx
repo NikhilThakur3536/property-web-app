@@ -48,6 +48,11 @@ import { format } from 'date-fns';
 
 const ITEMS_PER_PAGE = 10;
 
+const effectiveStatus = (c: any): string => {
+  if (c.status === 'ACTIVE' && c.toDate && new Date(c.toDate).getTime() < new Date().setHours(0, 0, 0, 0)) return 'EXPIRED';
+  return c.status;
+};
+
 export default function UserChargesTable() {
   const dispatch = useDispatch<AppDispatch>();
   const currentLang = useSelector((state: RootState) => state.language?.code || 'en');
@@ -61,6 +66,13 @@ export default function UserChargesTable() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const totalPages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
+
+  const propertyLabel = (p: any) => {
+    const name = String(getName(p.name) ?? '');
+    const unit = p.unit == null ? '' : String(p.unit);
+    if (!unit || name.trim().endsWith(unit)) return name;
+    return `${name} - ${unit}`;
+  };
 
   const getName = (nameObj?: { en: string; ar?: string }) =>
     currentLang === 'ar' && nameObj?.ar ? nameObj.ar : nameObj?.en || '—';
@@ -165,7 +177,7 @@ export default function UserChargesTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Active</span>
               <span className="text-4xl font-bold">
-                {loading ? <Skeleton className="h-10 w-24" /> : charges.filter((c: any) => c.status === 'ACTIVE').length}
+                {loading ? <Skeleton className="h-10 w-24" /> : charges.filter((c: any) => effectiveStatus(c) === 'ACTIVE').length}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-teal-100">
@@ -179,7 +191,7 @@ export default function UserChargesTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Inactive</span>
               <span className="text-4xl font-bold">
-                {loading ? <Skeleton className="h-10 w-24" /> : charges.filter((c: any) => c.status === 'INACTIVE').length}
+                {loading ? <Skeleton className="h-10 w-24" /> : charges.filter((c: any) => effectiveStatus(c) !== 'ACTIVE').length}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-orange-100">
@@ -306,7 +318,7 @@ export default function UserChargesTable() {
                       </TableCell>
                       <TableCell>
                         {charge.property
-                          ? `${getName(charge.property.name)} - ${charge.property.unit}`
+                          ? propertyLabel(charge.property)
                           : '—'}
                       </TableCell>
                       <TableCell>{getName(charge.building?.name)}</TableCell>
@@ -320,8 +332,8 @@ export default function UserChargesTable() {
                         {format(new Date(charge.toDate), 'dd MMM yyyy')}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={charge.status === 'ACTIVE' ? 'default' : 'secondary'}>
-                          {charge.status}
+                        <Badge variant={effectiveStatus(charge) === 'ACTIVE' ? 'default' : 'secondary'}>
+                          {effectiveStatus(charge)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">

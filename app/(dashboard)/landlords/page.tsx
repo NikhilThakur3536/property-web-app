@@ -333,7 +333,7 @@ export default function LandlordsTable() {
       lastNameAr: landlord.lastName?.ar || '',
       email: landlord.email || '',
       password: '',
-      phoneNumber: landlord.phoneNumber || '',
+      phoneNumber: (landlord.phoneNumber || '').replace('+971', ''),
       homeAddressCity: landlord.homeAddress?.city || '',
       homeAddressArea: landlord.homeAddress?.area || '',
       homeAddressStreet: landlord.homeAddress?.street || '',
@@ -358,6 +358,7 @@ export default function LandlordsTable() {
     if (formData.email && !/\S+@\S+\.\S+/.test(formData.email))
       newErrors.email = 'Invalid email format';
     if (!formData.phoneNumber.trim()) newErrors.phoneNumber = 'Phone number is required';
+    else if (!/^\d{8}$/.test(formData.phoneNumber.trim())) newErrors.phoneNumber = 'Must be 8 digits';
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -1030,7 +1031,7 @@ export default function LandlordsTable() {
                 <p className="text-sm font-medium text-orange-900">
                   To confirm deletion, type the landlord's full name exactly as shown:
                 </p>
-                <p className="text-sm font-mono font-bold text-orange-800 mt-2">
+                <p className="text-sm font-mono font-bold text-orange-800 mt-2 break-all">
                   {targetConfirmationText}
                 </p>
               </div>
