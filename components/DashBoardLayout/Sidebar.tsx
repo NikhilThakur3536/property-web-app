@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation"
 import { usePermissions } from "@/components/finance/permissions"
 import { BadgeDollarSign,LogOut, Building, ChevronDown, Megaphone, User, Wallet, Files, Receipt, ClipboardList, Boxes, SlidersHorizontal } from "lucide-react"
 import { KeyRound, HandCoins, FileSignature, Truck, Banknote, Tags, Coins, Building as BuildingIcon, PieChart, BookOpen, Calculator, ListTree, CalendarRange, ShieldCheck, Landmark as LandmarkIcon, BarChart3, Settings2, LayoutDashboard, Scale, Grid3x3 } from "lucide-react"
-import Image from "next/image"
 import {
   Sidebar,
   SidebarContent,
@@ -440,11 +439,11 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" className="w-[250px] bg-white border-r">
       <SidebarHeader className="p-3 border-b bg-gray-50">
         <div className="flex items-center gap-3 w-full group-data-[state=collapsed]:justify-center">
-          <div className="w-10 h-10 rounded-full bg-black p-2 border-2 border-white flex items-center justify-center overflow-hidden shrink-0 group-data-[state=collapsed]:hidden">
-            <Image src="/almaha.png" width={40} height={40} alt="logo" />
+          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white text-lg font-bold flex items-center justify-center shrink-0 group-data-[state=collapsed]:hidden" aria-hidden="true">
+            N
           </div>
           <div className="flex flex-col gap-[0.1rem] items-start justify-center transform -translate-y-1 group-data-[state=collapsed]:hidden">
-            <span className="text-lg font-semibold">Al Maha</span>
+            <span className="text-lg font-semibold">Nestly</span>
             <span className="text-[.6rem] text-muted-foreground">Domain Dashboard</span>
           </div>
           <div className="ml-auto">
