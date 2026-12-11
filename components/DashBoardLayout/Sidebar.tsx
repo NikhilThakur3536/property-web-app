@@ -138,7 +138,10 @@ const menuStructure = [
     title: "Rent",
     icon: Receipt,
     items: [
-      { title: "Rent Management", icon: Receipt, url: "/rent", module: "RENT_INVOICE" },
+      { title: "Overview", icon: LayoutDashboard, url: "/rent", module: "RENT_INVOICE" },
+      { title: "Agreements", icon: FileSignature, url: "/rent/agreements", module: "RENT_INVOICE" },
+      { title: "Invoices", icon: Receipt, url: "/rent/invoices", module: "RENT_INVOICE" },
+      { title: "Payments", icon: Wallet, url: "/rent/payments", module: "RENT_INVOICE" },
       { title: "Rent Settings", icon: SlidersHorizontal, url: "/rent/settings", module: "RENT_SETTINGS" },
     ],
   },
@@ -281,7 +284,10 @@ const buildingManagerStructure = [
     title: "Rent",
     icon: Receipt,
     items: [
-      { title: "Rent Management", icon: Receipt, url: "/rent", module: "RENT_INVOICE" },
+      { title: "Overview", icon: LayoutDashboard, url: "/rent", module: "RENT_INVOICE" },
+      { title: "Agreements", icon: FileSignature, url: "/rent/agreements", module: "RENT_INVOICE" },
+      { title: "Invoices", icon: Receipt, url: "/rent/invoices", module: "RENT_INVOICE" },
+      { title: "Payments", icon: Wallet, url: "/rent/payments", module: "RENT_INVOICE" },
       { title: "Rent Settings", icon: SlidersHorizontal, url: "/rent/settings", module: "RENT_SETTINGS" },
     ],
   },
@@ -426,7 +432,8 @@ export function AppSidebar() {
     }))
   }
 
-  const isActive = (url: string | undefined) => pathname === url
+  // exact match, or a detail page under a two-level section (e.g. /rent/invoices/123 keeps Invoices lit)
+  const isActive = (url: string | undefined) => !!url && (pathname === url || (url.split('/').length > 2 && pathname.startsWith(`${url}/`)))
   const isParentActive = (items?: any[]) => items?.some((item) => isActive(item.url))
 
   return (

@@ -37,6 +37,7 @@ import {
   useLang,
   useRun,
 } from './shared';
+import { EmptyState } from './rent-ui';
 
 export const AGREEMENT_STATUSES = ['DRAFT', 'ACTIVE', 'ON_HOLD', 'ENDED', 'TERMINATED'] as const;
 export const INVOICE_STATUSES = ['UPCOMING', 'DUE', 'OVERDUE', 'PARTIALLY_PAID', 'PAID', 'CANCELLED', 'WAIVED'] as const;
@@ -182,7 +183,7 @@ export function AgreementsTable({ rows, loading }: { rows: RentAgreement[]; load
   const lang = useLang();
   const COLS = 8;
   return (
-    <div className="rounded-md border overflow-x-auto">
+    <div className="overflow-x-auto rounded-lg border bg-white">
       <Table>
         <TableHeader className="bg-gray-100">
           <TableRow>
@@ -201,8 +202,8 @@ export function AgreementsTable({ rows, loading }: { rows: RentAgreement[]; load
             <TableSkeleton cols={COLS} />
           ) : rows.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={COLS} className="text-center py-12 text-muted-foreground">
-                No agreements found
+              <TableCell colSpan={COLS}>
+                <EmptyState title="No agreements found" text="Try another status or building, or create a new agreement." />
               </TableCell>
             </TableRow>
           ) : (
@@ -269,7 +270,7 @@ export function InvoicesTable({
   const selectable = !!onSelect;
   const all = selectable && rows.length > 0 && rows.every((r) => selected?.includes(r.id));
   return (
-    <div className="rounded-md border overflow-x-auto">
+    <div className="overflow-x-auto rounded-lg border bg-white">
       <Table>
         <TableHeader className="bg-gray-100">
           <TableRow>
@@ -294,8 +295,8 @@ export function InvoicesTable({
             <TableSkeleton cols={selectable ? 10 : 9} />
           ) : rows.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={10} className="text-center py-12 text-muted-foreground">
-                No invoices found
+              <TableCell colSpan={10}>
+                <EmptyState title="No invoices found" text="Nothing matches these filters. Widen the date range or clear the filters." />
               </TableCell>
             </TableRow>
           ) : (
@@ -362,7 +363,7 @@ export function PaymentsTable({ rows, loading, onChanged }: { rows: RentPayment[
   const [refundDate, setRefundDate] = useState(todayIso());
   return (
     <>
-      <div className="rounded-md border overflow-x-auto">
+      <div className="overflow-x-auto rounded-lg border bg-white">
         <Table>
           <TableHeader className="bg-gray-100">
             <TableRow>
@@ -380,9 +381,9 @@ export function PaymentsTable({ rows, loading, onChanged }: { rows: RentPayment[
               <TableSkeleton cols={7} />
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
-                  No payments found
-                </TableCell>
+                <TableCell colSpan={7}>
+                <EmptyState title="No payments found" text="There are no payments with this status yet." />
+              </TableCell>
               </TableRow>
             ) : (
               rows.map((p) => {
