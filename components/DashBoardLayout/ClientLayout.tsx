@@ -6,6 +6,7 @@ import { Provider } from "react-redux";
 import { Toaster } from "sonner";
 import { store } from "@/redux/store";
 import { PermissionsProvider } from "@/components/finance/permissions";
+import { PageTitleProvider } from "@/components/DashBoardLayout/PageTitle";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -37,6 +38,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   return (
      <Provider store={store}>
     <PermissionsProvider>
+    <PageTitleProvider>
     <SidebarProvider>
       <Toaster richColors position="bottom-right" />
       <div className="flex h-screen w-screen">
@@ -44,6 +46,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
         <main className="flex-1 overflow-auto" >{children}</main>
       </div>
     </SidebarProvider>
+    </PageTitleProvider>
     </PermissionsProvider>
     </Provider>
   );

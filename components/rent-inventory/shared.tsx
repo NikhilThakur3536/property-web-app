@@ -1,5 +1,6 @@
 'use client';
 
+import { usePageTitle } from '@/components/DashBoardLayout/PageTitle';
 import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/redux/store';
@@ -400,7 +401,9 @@ export function useOptions(kind: 'building' | 'property' | 'tenant', filter?: { 
   }));
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
+/** `inTopbar`: also show the title (e.g. a reference number) in the top bar, for detail pages. */
+export function PageHeader({ title, subtitle, actions, inTopbar }: { title: string; subtitle?: string; actions?: React.ReactNode; inTopbar?: boolean }) {
+  usePageTitle(inTopbar ? title : null);
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>

@@ -83,6 +83,7 @@ export default function InvoiceDetailPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
+        inTopbar
         title={`Invoice ${inv.invoiceNumber || inv.id.slice(0, 8)}`}
         subtitle={`${unitName(inv.property ?? inv.agreement?.property, lang)} · ${personName(inv.tenant ?? inv.agreement?.tenant, lang)}`}
         actions={

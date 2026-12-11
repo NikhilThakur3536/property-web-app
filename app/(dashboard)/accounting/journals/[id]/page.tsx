@@ -33,6 +33,7 @@ export default function JournalDetailPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
+        inTopbar
         title={`Journal ${j.voucherNo}`}
         subtitle={j.narration}
         actions={

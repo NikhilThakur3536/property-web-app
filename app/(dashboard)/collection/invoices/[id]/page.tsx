@@ -39,6 +39,7 @@ export default function CollectionInvoicePage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
+        inTopbar
         title={`Invoice ${inv.invoiceNumber}`}
         subtitle={`${lookups.buildingName(inv.buildingId)} · ${payer.name} (${inv.payerType.toLowerCase()})`}
         actions={

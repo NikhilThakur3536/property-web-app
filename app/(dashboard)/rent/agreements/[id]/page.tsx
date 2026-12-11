@@ -85,6 +85,7 @@ export default function AgreementDetailPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
+        inTopbar
         title={`Agreement ${a.agreementNumber || a.id.slice(0, 8)}`}
         subtitle={`${unitName(a.property, lang, a.propertyId)} · ${personName(a.tenant, lang)}`}
         actions={
@@ -123,8 +124,8 @@ export default function AgreementDetailPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="border-0 shadow-sm lg:col-span-1">
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Card className="border-0 shadow-sm lg:col-span-3">
           <CardHeader>
             <CardTitle className="text-base flex items-center justify-between">
               Details <StatusBadge status={a.status} />
@@ -148,26 +149,27 @@ export default function AgreementDetailPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm lg:col-span-2">
+        <Card className="border-0 shadow-sm self-start lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-base">Charges</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             {(a.charges ?? []).length === 0 && <p className="text-muted-foreground">No charges</p>}
             {(a.charges ?? []).map((c, i) => (
-              <div key={c.id ?? i} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 last:border-0">
-                <div>
-                  <span className="font-medium">{tr(c.name, lang)}</span>
-                  <span className="ml-2 text-xs text-muted-foreground">
+              <div key={c.id ?? i} className="flex items-start justify-between gap-4 border-b pb-3 last:border-0 last:pb-0">
+                <div className="min-w-0">
+                  <div className="font-medium">{tr(c.name, lang)}</div>
+                  <div className="text-xs text-muted-foreground">
                     {humanize(c.chargeType)}
                     {c.isTaxable ? ' · taxable' : ''}
                     {c.effectiveFrom ? ` · from ${fmtDate(c.effectiveFrom)}` : ''}
                     {c.effectiveTo ? ` · until ${fmtDate(c.effectiveTo)}` : ''}
-                  </span>
+                  </div>
                 </div>
-                <span className="font-semibold">
-                  {c.calcType === 'PERCENT' ? `${c.percent}% of ${humanize(c.percentBase)}` : money(c.amount, cur)}
-                </span>
+                <div className="shrink-0 text-right">
+                  <div className="font-semibold tabular-nums">{c.calcType === 'PERCENT' ? `${c.percent}%` : money(c.amount, cur)}</div>
+                  {c.calcType === 'PERCENT' && <div className="text-xs text-muted-foreground">of {humanize(c.percentBase)}</div>}
+                </div>
               </div>
             ))}
           </CardContent>

@@ -33,6 +33,7 @@ export default function ContractDetailPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
+        inTopbar
         title={`${c.contractNumber} · ${c.title}`}
         subtitle={`${lookups.vendorName(c.vendorId)} · ${lookups.categoryName(c.expenseCategoryId)}`}
         actions={

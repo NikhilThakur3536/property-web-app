@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Nestly - Domain Dashboard",
+  title: "Property Management",
   description: "Admin dashboard for domain management",
 };
 

@@ -20,10 +20,25 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { formatDistanceToNow } from "date-fns";
 
+import { useTopbarTitle } from "@/components/DashBoardLayout/PageTitle";
+
 export default function Topbar() {
   const pathname = usePathname();
-  const rawTitle = pathname.split("/").filter(Boolean).pop()?.replace(/-/g, " ") || "Dashboard";
-  const title = rawTitle === "useractivity" ? "User Activity" : rawTitle;
+  const segments = pathname.split("/").filter(Boolean)
+  const looksLikeId = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) || /^\d+$/.test(v)
+  const singular = (v: string) => v.replace(/-/g, " ").replace(/ies$/, "y").replace(/s$/, "")
+  const last = segments[segments.length - 1] ?? ""
+  const parent = segments[segments.length - 2] ?? ""
+  // detail pages (/rent/invoices/<uuid>) get "Invoice Details" and /new pages "New Agreement", never the raw id
+  const rawTitle = !last
+    ? "Dashboard"
+    : looksLikeId(last)
+      ? `${singular(parent)} details`
+      : last === "new" && parent
+        ? `new ${singular(parent)}`
+        : last.replace(/-/g, " ")
+  const pageTitle = useTopbarTitle()
+  const title = pageTitle ?? (rawTitle === "useractivity" ? "User Activity" : rawTitle)
   const router = useRouter();
 
   const dispatch = useDispatch<AppDispatch>();

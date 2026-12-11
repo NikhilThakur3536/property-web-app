@@ -70,6 +70,7 @@ export default function ExpenseBillPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
+        inTopbar
         title={`Bill ${bill.billNumber}`}
         subtitle={`${lookups.vendorName(bill.vendorId)} · ${bill.vendorInvoiceNumber ?? 'supplier invoice no. not entered'}`}
         actions={

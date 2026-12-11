@@ -135,7 +135,8 @@ export default function ChecklistDetailPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title={`${humanize(c.checklistType)} checklist`}
+        inTopbar
+        title={`${humanize(c.checklistType)} checklist${c.checklistNumber ? ` ${c.checklistNumber}` : ""}`}
         subtitle={`${unitName(c.property, lang, c.propertyId)} · ${personName(c.tenant, lang)} · v${c.version ?? 1}`}
         actions={
           <>
