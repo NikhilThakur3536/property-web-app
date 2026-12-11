@@ -213,19 +213,19 @@ const categoryToDelete = deleteId
   };
 
   return (
-    <div className="space-y-8 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-6">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Total Categories</span>
-              <span className="text-4xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading.list ? <Skeleton className="h-10 w-24" /> : totalCount}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-indigo-100">
-              <FolderOpen className="h-8 w-8 text-indigo-700" />
+            <div className="p-2.5 rounded-xl bg-indigo-100">
+              <FolderOpen className="h-6 w-6 text-indigo-700" />
             </div>
           </CardContent>
         </Card>
@@ -234,12 +234,12 @@ const categoryToDelete = deleteId
           <CardContent className="flex items-center justify-between p-6">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Active</span>
-              <span className="text-4xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading.list ? <Skeleton className="h-10 w-20" /> : categories.filter(c => c.status === 'ACTIVE').length}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-emerald-100">
-              <CheckCircle className="h-8 w-8 text-emerald-700" />
+            <div className="p-2.5 rounded-xl bg-emerald-100">
+              <CheckCircle className="h-6 w-6 text-emerald-700" />
             </div>
           </CardContent>
         </Card>
@@ -248,12 +248,12 @@ const categoryToDelete = deleteId
           <CardContent className="flex items-center justify-between p-6">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Inactive</span>
-              <span className="text-4xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading.list ? <Skeleton className="h-10 w-20" /> : categories.filter(c => c.status === 'INACTIVE').length}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-red-100">
-              <CircleX className="h-8 w-8 text-red-700" />
+            <div className="p-2.5 rounded-xl bg-red-100">
+              <CircleX className="h-6 w-6 text-red-700" />
             </div>
           </CardContent>
         </Card>
@@ -262,7 +262,7 @@ const categoryToDelete = deleteId
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl font-bold">Report Categories</CardTitle>
+            <CardTitle className="text-lg font-semibold">Report Categories</CardTitle>
             <div className="flex items-center gap-4">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -362,7 +362,7 @@ const categoryToDelete = deleteId
                   ))
                 ) : categories.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center py-16 text-muted-foreground">
+                    <TableCell colSpan={3} className="text-center py-10 text-muted-foreground">
                       No report categories found
                     </TableCell>
                   </TableRow>

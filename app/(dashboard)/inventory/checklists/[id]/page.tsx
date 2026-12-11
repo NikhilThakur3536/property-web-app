@@ -133,7 +133,7 @@ export default function ChecklistDetailPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         inTopbar
         title={`${humanize(c.checklistType)} checklist${c.checklistNumber ? ` ${c.checklistNumber}` : ""}`}
@@ -193,7 +193,7 @@ export default function ChecklistDetailPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card className="border-0 shadow-sm">
           <CardHeader>
             <CardTitle className="text-base flex items-center justify-between">

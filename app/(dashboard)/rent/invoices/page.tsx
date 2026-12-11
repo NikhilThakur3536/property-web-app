@@ -7,8 +7,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { AppDispatch, RootState } from '@/redux/store';
-import { exportRentInvoices, listRentInvoices, sendRentReminder } from '@/redux/actions/domain/rent';
-import { ActionDialog, NativeSelect, Pager, useOptions, useRun } from '@/components/rent-inventory/shared';
+import { exportRentInvoices, getRentSummary, listRentInvoices, sendRentReminder } from '@/redux/actions/domain/rent';
+import { ActionDialog, NativeSelect, Pager, money, useOptions, useRun } from '@/components/rent-inventory/shared';
 import { INVOICE_STATUSES, INVOICE_TYPES, InvoicesTable, OPEN_INVOICE } from '@/components/rent-inventory/rent-components';
 import { FilterBar, RentShell, StatusPills } from '@/components/rent-inventory/rent-ui';
 
@@ -20,11 +20,16 @@ export default function RentInvoicesPage() {
   const run = useRun();
   const buildings = useOptions('building');
   const { rows, count, loading } = useSelector((s: RootState) => s.rent.invoices);
+  const { summary, summaryLoading } = useSelector((s: RootState) => s.rent);
   const [page, setPage] = useState(1);
   const [f, setF] = useState(EMPTY);
   const [selected, setSelected] = useState<string[]>([]);
   const [remindOpen, setRemindOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    dispatch(getRentSummary({ month: new Date().toISOString().slice(0, 7), buildingId: f.buildingId || undefined }));
+  }, [dispatch, f.buildingId]);
 
   // a link such as /rent/invoices?status=OVERDUE opens pre-filtered
   useEffect(() => {
@@ -54,11 +59,18 @@ export default function RentInvoicesPage() {
 
   const openSelected = rows.filter((r) => selected.includes(r.id) && OPEN_INVOICE.includes(r.status)).map((r) => r.id);
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }));
+  const cur = summary?.currencyCode || 'AED';
   const rangeInvalid = !!f.dueFrom && !!f.dueTo && f.dueFrom > f.dueTo;
 
   return (
     <RentShell
       title="Invoices"
+      stats={[
+        { label: 'Expected this month', value: money(summary?.expected, cur), loading: summaryLoading },
+        { label: 'Collected', value: money(summary?.collected, cur), tone: 'text-emerald-700', loading: summaryLoading },
+        { label: 'Outstanding', value: money(summary?.outstanding, cur), loading: summaryLoading },
+        { label: 'Overdue', value: money(summary?.overdueAmount, cur), hint: `${summary?.overdueCount ?? 0} invoice(s)`, tone: 'text-red-600', loading: summaryLoading },
+      ]}
       subtitle={loading ? 'Loading…' : `${count} invoice${count === 1 ? '' : 's'}`}
       actions={
         <Button

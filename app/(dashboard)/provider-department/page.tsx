@@ -205,17 +205,17 @@ export default function ServiceProviderDepartmentsTable() {
   const isDeleteConfirmed = confirmText.trim() === targetConfirmationText.trim();
 
   return (
-    <div className="space-y-8 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-6">
             <div>
               <p className="text-sm text-muted-foreground">Total Departments</p>
-              <p className="text-4xl font-bold">{loading ? <Skeleton className="h-10 w-20" /> : totalCount}</p>
+              <p className="text-2xl font-bold">{loading ? <Skeleton className="h-10 w-20" /> : totalCount}</p>
             </div>
-            <div className="p-3 rounded-xl bg-blue-100">
-              <AlertCircle className="h-8 w-8 text-blue-700" />
+            <div className="p-2.5 rounded-xl bg-blue-100">
+              <AlertCircle className="h-6 w-6 text-blue-700" />
             </div>
           </CardContent>
         </Card>
@@ -224,12 +224,12 @@ export default function ServiceProviderDepartmentsTable() {
           <CardContent className="flex items-center justify-between p-6">
             <div>
               <p className="text-sm text-muted-foreground">Active</p>
-              <p className="text-4xl font-bold">
+              <p className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-20" /> : departments.filter(d => d.status === 'ACTIVE').length}
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-green-100">
-              <CheckCircle className="h-8 w-8 text-green-700" />
+            <div className="p-2.5 rounded-xl bg-green-100">
+              <CheckCircle className="h-6 w-6 text-green-700" />
             </div>
           </CardContent>
         </Card>
@@ -238,12 +238,12 @@ export default function ServiceProviderDepartmentsTable() {
           <CardContent className="flex items-center justify-between p-6">
             <div>
               <p className="text-sm text-muted-foreground">Inactive</p>
-              <p className="text-4xl font-bold">
+              <p className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-20" /> : departments.filter(d => d.status === 'INACTIVE').length}
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-red-100">
-              <CircleX className="h-8 w-8 text-red-700" />
+            <div className="p-2.5 rounded-xl bg-red-100">
+              <CircleX className="h-6 w-6 text-red-700" />
             </div>
           </CardContent>
         </Card>
@@ -252,7 +252,7 @@ export default function ServiceProviderDepartmentsTable() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl font-bold">Service Provider Departments</CardTitle>
+            <CardTitle className="text-lg font-semibold">Service Provider Departments</CardTitle>
 
             <div className="flex items-center gap-4">
               <div className="relative">
@@ -364,7 +364,7 @@ export default function ServiceProviderDepartmentsTable() {
                   ))
                 ) : departments.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
                       No departments found
                     </TableCell>
                   </TableRow>
@@ -408,7 +408,7 @@ export default function ServiceProviderDepartmentsTable() {
           </div>
 
           {/* Pagination */}
-          <div className="mt-6 flex justify-center">
+          <div className="mt-4 flex justify-center">
             <Pagination>
               <PaginationContent>
                 <PaginationItem>

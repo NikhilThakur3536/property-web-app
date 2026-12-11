@@ -41,7 +41,7 @@ export default function SupplierPaymentsPage() {
   const overdue = open.filter((b) => b.dueDate < lookups.today).reduce((a, b) => a + b.balanceAmount, 0);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Supplier payments"
         subtitle="Money paid out to suppliers, allocated to their bills"

@@ -31,7 +31,7 @@ export default function JournalDetailPage() {
   const src = j.sourceType && j.sourceId && SOURCE_LINK[j.sourceType]?.(j.sourceId);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         inTopbar
         title={`Journal ${j.voucherNo}`}
@@ -70,7 +70,7 @@ export default function JournalDetailPage() {
           <Lock className="h-4 w-4" /> Created automatically by {humanize(j.sourceType)}. To change it, change the source document; the journal is reversed and re-posted for you.
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Panel
           title={
             <span className="flex items-center justify-between w-full">

@@ -129,11 +129,11 @@ export default function CollectionPage() {
   const openSelected = invoices.filter((i) => selected.includes(i.id) && i.invoiceType !== 'RENT' && OPEN_COLLECTION.includes(i.invoiceStatus));
 
   return (
-    <div className="space-y-4 p-4 sm:p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold leading-tight">Collection invoices</h1>
-          <p className="text-xs text-muted-foreground">Rent and building charges billed to tenants and landlords</p>
+          <h1 className="sr-only">Collection invoices</h1>
+          <p className="text-sm text-muted-foreground">Rent and building charges billed to tenants and landlords</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="ghost" asChild title="Building charges">

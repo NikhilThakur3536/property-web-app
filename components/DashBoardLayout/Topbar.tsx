@@ -20,7 +20,7 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { formatDistanceToNow } from "date-fns";
 
-import { useTopbarTitle } from "@/components/DashBoardLayout/PageTitle";
+import { useTopbarSlotRef, useTopbarSubtitle, useTopbarTitle } from "@/components/DashBoardLayout/PageTitle";
 
 export default function Topbar() {
   const pathname = usePathname();
@@ -38,6 +38,8 @@ export default function Topbar() {
         ? `new ${singular(parent)}`
         : last.replace(/-/g, " ")
   const pageTitle = useTopbarTitle()
+  const subtitle = useTopbarSubtitle()
+  const setSlot = useTopbarSlotRef()
   const title = pageTitle ?? (rawTitle === "useractivity" ? "User Activity" : rawTitle)
   const router = useRouter();
 
@@ -102,12 +104,18 @@ export default function Topbar() {
 
   return (
     <div className="w-full px-4 bg-white">
-      <div className="w-full border-b flex items-center justify-between h-16 relative">
+      <div className="w-full border-b flex items-center justify-between h-14 relative">
 
         <div className="flex min-w-0 items-center gap-2">
           <SidebarTrigger aria-label="Open menu" className="md:hidden shrink-0" />
-          <div className="truncate text-lg sm:text-xl font-semibold capitalize">{title}</div>
+          <div className="min-w-0">
+            <div className="truncate text-lg sm:text-xl font-semibold leading-tight capitalize">{title}</div>
+            {subtitle && <div className="hidden truncate text-xs leading-tight text-muted-foreground md:block">{subtitle}</div>}
+          </div>
         </div>
+
+        {/* a page's primary actions (Create, Export, …) are placed here */}
+        <div ref={setSlot} className="ml-auto mr-3 hidden min-w-0 items-center justify-end gap-2 md:flex" />
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-6">
 

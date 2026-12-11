@@ -37,7 +37,6 @@ import {
   Field,
   NativeSelect,
   PageHeader,
-  StatCard,
   StatusBadge,
   humanize,
   money,
@@ -46,6 +45,9 @@ import {
   useOptions,
   useRun,
 } from '@/components/rent-inventory/shared';
+import { FilterBar } from '@/components/rent-inventory/rent-ui';
+import { StatStrip } from '@/components/finance/ui';
+import { TopbarActions } from '@/components/DashBoardLayout/PageTitle';
 import { CATEGORIES, CONDITIONS, ROOM_AREAS, groupByRoom } from '@/components/rent-inventory/inventory-components';
 
 type Draft = {
@@ -151,41 +153,48 @@ export default function UnitInventoryPage() {
   const set = (p: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...p } : d));
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Unit Inventory"
         subtitle="Furniture, appliances and fixtures for each unit. New checklists start from this list."
       />
 
       {/* ---------- unit picker ---------- */}
-      <Card className="border-0 shadow-sm py-0 gap-0">
-        <CardContent className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
-          <Field label="Building">
-            <NativeSelect
-              value={buildingId}
-              options={buildings}
-              placeholder="All buildings"
-              onChange={(v) => {
-                setBuildingId(v);
-                setPropertyId('');
-              }}
-            />
-          </Field>
-          <Field label="Unit">
-            <NativeSelect value={propertyId} options={units} placeholder="Select a unit" onChange={setPropertyId} />
-          </Field>
-          {propertyId && (
-            <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-1">
-              <Button variant="outline" onClick={() => setApplyOpen(true)}>
-                <LayoutTemplate className="h-4 w-4 mr-2" /> Apply template
-              </Button>
-              <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDraft(toDraft())}>
-                <Plus className="h-4 w-4 mr-2" /> Add item
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {propertyId && (
+        <TopbarActions>
+          <Button variant="outline" onClick={() => setApplyOpen(true)}>
+            <LayoutTemplate className="h-4 w-4 mr-2" /> Apply template
+          </Button>
+          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDraft(toDraft())}>
+            <Plus className="h-4 w-4 mr-2" /> Add item
+          </Button>
+        </TopbarActions>
+      )}
+      <FilterBar>
+        <NativeSelect
+          value={buildingId}
+          options={buildings}
+          placeholder="All buildings"
+          onChange={(v) => {
+            setBuildingId(v);
+            setPropertyId('');
+          }}
+          className="sm:w-64"
+        />
+        <NativeSelect value={propertyId} options={units} placeholder="Select a unit" onChange={setPropertyId} className="sm:w-72" />
+        {propertyId && (
+          <div className="relative w-full sm:ml-auto sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input className="pl-10" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+        )}
+        {propertyId && (
+          <label className="flex items-center gap-2 text-sm whitespace-nowrap">
+            <input type="checkbox" className="h-4 w-4" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />
+            Show removed items
+          </label>
+        )}
+      </FilterBar>
 
       {!propertyId ? (
         <EmptyState
@@ -196,31 +205,19 @@ export default function UnitInventoryPage() {
       ) : (
         <>
           {/* ---------- summary ---------- */}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Items" value={stats.items} icon={Package} loading={unitItemsLoading} />
-            <StatCard label="Rooms" value={stats.rooms} icon={DoorOpen} tone="bg-sky-100 text-sky-700" loading={unitItemsLoading} />
-            <StatCard label="Replacement value" value={money(stats.value)} icon={Wallet} tone="bg-emerald-100 text-emerald-700" loading={unitItemsLoading} />
-            <StatCard
-              label="Needs attention"
-              value={stats.attention}
-              hint="Poor, damaged or missing"
-              icon={AlertTriangle}
-              tone="bg-amber-100 text-amber-700"
-              loading={unitItemsLoading}
-            />
-          </div>
+          <StatStrip
+            loading={unitItemsLoading}
+            items={[
+              { label: 'Items', value: stats.items },
+              { label: 'Rooms', value: stats.rooms },
+              { label: 'Replacement value', value: money(stats.value), tone: 'text-emerald-700' },
+              { label: 'Needs attention', value: stats.attention, hint: 'Poor, damaged or missing', tone: stats.attention ? 'text-amber-600' : undefined },
+            ]}
+          />
 
-          {/* ---------- toolbar ---------- */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative w-full sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input className="pl-10" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <label className="flex items-center gap-2 text-sm whitespace-nowrap">
-              <input type="checkbox" className="h-4 w-4" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />
-              Show removed items
-            </label>
-            {selected.length > 0 && (
+          {/* ---------- selection actions ---------- */}
+          {selected.length > 0 && (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="flex items-center gap-2 sm:ml-auto">
                 <span className="text-sm text-muted-foreground">{selected.length} selected</span>
                 <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
@@ -230,8 +227,8 @@ export default function UnitInventoryPage() {
                   <Trash2 className="h-4 w-4 mr-1" /> Remove
                 </Button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* ---------- rooms ---------- */}
           {unitItemsLoading ? (

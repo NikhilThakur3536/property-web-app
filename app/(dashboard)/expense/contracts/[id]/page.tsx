@@ -31,7 +31,7 @@ export default function ContractDetailPage() {
   const contractBills = (bills ?? []).filter((b) => b.expenseContractId === c.id);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         inTopbar
         title={`${c.contractNumber} · ${c.title}`}
@@ -61,7 +61,7 @@ export default function ContractDetailPage() {
           </>
         }
       />
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Panel
           title={
             <span className="flex items-center justify-between w-full">

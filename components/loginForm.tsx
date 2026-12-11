@@ -88,7 +88,7 @@ export function LoginForm() {
 
       <div className="relative z-20 w-full flex justify-center">
         <Card className="w-full max-w-md p-6 shadow-2xl border-0 bg-white/90 backdrop-blur-md">
-          <div className="mb-8">
+          <div className="mb-4">
             <h1 className="text-3xl font-bold text-foreground mb-2 text-center">Welcome</h1>
             <p className="text-muted-foreground text-center">Sign in to your account</p>
           </div>
@@ -149,7 +149,7 @@ export function LoginForm() {
               )}
             </div>
 
-            <Button type="submit" disabled={loading} className="w-full h-10 mt-8">
+            <Button type="submit" disabled={loading} className="w-full h-10 mt-4">
               {loading ? "Signing in..." : "Sign In"}
             </Button>
           </form>

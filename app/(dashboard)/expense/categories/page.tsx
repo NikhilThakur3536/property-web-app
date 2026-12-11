@@ -22,7 +22,7 @@ export default function ExpenseCategoriesPage() {
   const canEdit = can('EXPENSE_CATEGORY', 'UPDATE') && domainWide;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Expense categories"
         subtitle="One list for both sides: what you spend on and what you collect for (e.g. Security spent vs Security collected)"

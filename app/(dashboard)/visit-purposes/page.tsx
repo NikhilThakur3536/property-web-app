@@ -200,18 +200,18 @@ export default function VisitPurposesTable() {
   };
 
   return (
-    <div className="space-y-8 p-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div className="space-y-4 p-4 sm:p-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Total Purposes</span>
-              <span className="text-4xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-24" /> : count}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-indigo-100">
-              <CheckCircle2 className="h-8 w-8 text-indigo-700" />
+            <div className="p-2.5 rounded-xl bg-indigo-100">
+              <CheckCircle2 className="h-6 w-6 text-indigo-700" />
             </div>
           </CardContent>
         </Card>
@@ -220,12 +220,12 @@ export default function VisitPurposesTable() {
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Active</span>
-              <span className="text-4xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-24" /> : activeCount}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-teal-100">
-              <CheckCircle2 className="h-8 w-8 text-teal-700" />
+            <div className="p-2.5 rounded-xl bg-teal-100">
+              <CheckCircle2 className="h-6 w-6 text-teal-700" />
             </div>
           </CardContent>
         </Card>
@@ -234,21 +234,21 @@ export default function VisitPurposesTable() {
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Auto-Approval</span>
-              <span className="text-4xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-24" /> : purposes.filter((p: any) => p.autoApproval).length}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-amber-100">
-              <CheckCircle2 className="h-8 w-8 text-amber-700" />
+            <div className="p-2.5 rounded-xl bg-amber-100">
+              <CheckCircle2 className="h-6 w-6 text-amber-700" />
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card className="p-4">
+      <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl font-bold">Visit Purposes</CardTitle>
+            <CardTitle className="text-lg font-semibold">Visit Purposes</CardTitle>
             <div className="flex items-center gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -340,7 +340,7 @@ export default function VisitPurposesTable() {
                   ))
                 ) : purposes.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
                       No visit purposes found
                     </TableCell>
                   </TableRow>

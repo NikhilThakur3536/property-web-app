@@ -1,6 +1,6 @@
 'use client';
 
-import { usePageTitle } from '@/components/DashBoardLayout/PageTitle';
+import { TopbarActions, usePageTitle } from '@/components/DashBoardLayout/PageTitle';
 import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/redux/store';
@@ -167,14 +167,14 @@ export function StatCard({
 }) {
   return (
     <Card className="border-0 shadow-sm py-0 gap-0">
-      <CardContent className="flex items-center justify-between gap-3 p-4">
+      <CardContent className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="flex flex-col min-w-0 gap-0.5">
           <span className="text-sm text-muted-foreground">{label}</span>
-          <span className="text-xl sm:text-2xl font-bold leading-tight break-words tabular-nums">{loading ? <Skeleton className="h-8 w-28" /> : value}</span>
+          <span className="text-xl font-bold leading-tight break-words tabular-nums">{loading ? <Skeleton className="h-8 w-28" /> : value}</span>
           {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
         </div>
-        <div className={cn('p-3 rounded-xl shrink-0', tone)}>
-          <Icon className="h-7 w-7" />
+        <div className={cn('p-2.5 rounded-xl shrink-0', tone)}>
+          <Icon className="h-5 w-5" />
         </div>
       </CardContent>
     </Card>
@@ -401,16 +401,20 @@ export function useOptions(kind: 'building' | 'property' | 'tenant', filter?: { 
   }));
 }
 
-/** `inTopbar`: also show the title (e.g. a reference number) in the top bar, for detail pages. */
+/** The title is shown in the top bar (e.g. a reference number on a detail page). */
 export function PageHeader({ title, subtitle, actions, inTopbar }: { title: string; subtitle?: string; actions?: React.ReactNode; inTopbar?: boolean }) {
-  usePageTitle(inTopbar ? title : null);
+  usePageTitle(title, subtitle);
+  // the title, subtitle and actions live in the top bar (actions fall back to an inline row on narrow screens)
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
-        {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
-      </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </div>
+    <>
+      <h1 className="sr-only">{title}</h1>
+      {actions &&
+        (inTopbar ? (
+          // detail pages carry several actions: keep them in a compact row in the page
+          <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>
+        ) : (
+          <TopbarActions>{actions}</TopbarActions>
+        ))}
+    </>
   );
 }

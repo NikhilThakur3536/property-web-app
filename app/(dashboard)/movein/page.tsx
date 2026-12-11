@@ -155,19 +155,19 @@
 //   };
 
 //   return (
-//     <div className="space-y-8 p-6">
+//     <div className="space-y-4 p-4 sm:p-5">
 //       {/* Stats Cards - 3 Cards like Landlords */}
-//       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+//       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 //         <Card className="border-0 shadow-sm">
 //           <CardContent className="flex items-center justify-between p-4">
 //             <div className="flex flex-col">
 //               <span className="text-sm text-muted-foreground">Total Requests</span>
-//               <span className="text-4xl font-bold">
+//               <span className="text-2xl font-bold">
 //                 {loading ? <Skeleton className="h-10 w-24" /> : count}
 //               </span>
 //             </div>
-//             <div className="p-3 rounded-xl bg-blue-100">
-//               <Home className="h-8 w-8 text-blue-700" />
+//             <div className="p-2.5 rounded-xl bg-blue-100">
+//               <Home className="h-6 w-6 text-blue-700" />
 //             </div>
 //           </CardContent>
 //         </Card>
@@ -176,12 +176,12 @@
 //           <CardContent className="flex items-center justify-between p-4">
 //             <div className="flex flex-col">
 //               <span className="text-sm text-muted-foreground">Pending</span>
-//               <span className="text-4xl font-bold">
+//               <span className="text-2xl font-bold">
 //                 {loading ? <Skeleton className="h-10 w-24" /> : pendingCount}
 //               </span>
 //             </div>
-//             <div className="p-3 rounded-xl bg-orange-100">
-//               <CheckCircle className="h-8 w-8 text-orange-700" />
+//             <div className="p-2.5 rounded-xl bg-orange-100">
+//               <CheckCircle className="h-6 w-6 text-orange-700" />
 //             </div>
 //           </CardContent>
 //         </Card>
@@ -190,21 +190,21 @@
 //           <CardContent className="flex items-center justify-between p-4">
 //             <div className="flex flex-col">
 //               <span className="text-sm text-muted-foreground">Processed</span>
-//               <span className="text-4xl font-bold">
+//               <span className="text-2xl font-bold">
 //                 {loading ? <Skeleton className="h-10 w-24" /> : approvedCount + rejectedCount}
 //               </span>
 //             </div>
-//             <div className="p-3 rounded-xl bg-teal-100">
-//               <CheckCircle className="h-8 w-8 text-teal-700" />
+//             <div className="p-2.5 rounded-xl bg-teal-100">
+//               <CheckCircle className="h-6 w-6 text-teal-700" />
 //             </div>
 //           </CardContent>
 //         </Card>
 //       </div>
 
-//       <Card className="p-4">
+//       <Card>
 //         <CardHeader>
 //           <div className="flex items-center justify-between">
-//             <CardTitle className="text-2xl font-bold">Move-In Requests</CardTitle>
+//             <CardTitle className="text-lg font-semibold">Move-In Requests</CardTitle>
 //             <div className="flex items-center gap-3">
 //               <div className="relative">
 //                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -260,7 +260,7 @@
 //                   ))
 //                 ) : moveIns.length === 0 ? (
 //                   <TableRow>
-//                     <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+//                     <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
 //                       No move-in requests found
 //                     </TableCell>
 //                   </TableRow>
@@ -554,14 +554,14 @@ export default function MoveInsTable() {
   };
 
   return (
-    <div className="space-y-8 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-0 shadow-sm bg-gradient-to-br from-blue-50 to-white">
           <CardContent className="flex items-center justify-between p-6">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Total Requests</span>
-              <span className="text-4xl font-bold text-blue-700">
+              <span className="text-2xl font-bold text-blue-700">
                 {loading ? <Skeleton className="h-10 w-24" /> : count}
               </span>
             </div>
@@ -575,7 +575,7 @@ export default function MoveInsTable() {
           <CardContent className="flex items-center justify-between p-6">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Pending</span>
-              <span className="text-4xl font-bold text-orange-700">
+              <span className="text-2xl font-bold text-orange-700">
                 {loading ? <Skeleton className="h-10 w-24" /> : pendingCount}
               </span>
             </div>
@@ -589,7 +589,7 @@ export default function MoveInsTable() {
           <CardContent className="flex items-center justify-between p-6">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Processed</span>
-              <span className="text-4xl font-bold text-teal-700">
+              <span className="text-2xl font-bold text-teal-700">
                 {loading ? <Skeleton className="h-10 w-24" /> : approvedCount + rejectedCount}
               </span>
             </div>
@@ -603,7 +603,7 @@ export default function MoveInsTable() {
       <Card className="p-4 shadow-sm border border-gray-100">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl font-bold tracking-tight">Move-In Requests</CardTitle>
+            <CardTitle className="text-lg font-semibold">Move-In Requests</CardTitle>
             <div className="flex items-center gap-4">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -662,7 +662,7 @@ export default function MoveInsTable() {
                   ))
                 ) : moveIns.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-16 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-10 text-muted-foreground">
                       No move-in requests found
                     </TableCell>
                   </TableRow>

@@ -81,7 +81,7 @@ export default function InvoiceDetailPage() {
   const agreementId = inv.rentAgreementId ?? inv.agreement?.id;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         inTopbar
         title={`Invoice ${inv.invoiceNumber || inv.id.slice(0, 8)}`}
@@ -129,7 +129,7 @@ export default function InvoiceDetailPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card className="border-0 shadow-sm">
           <CardHeader>
             <CardTitle className="text-base flex items-center justify-between">

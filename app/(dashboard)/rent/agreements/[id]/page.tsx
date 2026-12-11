@@ -73,7 +73,7 @@ export default function AgreementDetailPage() {
 
   if (!a || a.id !== id) {
     return (
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 p-4 sm:p-5">
         {agreementLoading ? <Skeleton className="h-64 w-full" /> : <p className="text-muted-foreground">Agreement not found.</p>}
       </div>
     );
@@ -83,7 +83,7 @@ export default function AgreementDetailPage() {
   const live = a.status === 'ACTIVE' || a.status === 'ON_HOLD';
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         inTopbar
         title={`Agreement ${a.agreementNumber || a.id.slice(0, 8)}`}
@@ -124,7 +124,7 @@ export default function AgreementDetailPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid gap-4 lg:grid-cols-5">
         <Card className="border-0 shadow-sm lg:col-span-3">
           <CardHeader>
             <CardTitle className="text-base flex items-center justify-between">

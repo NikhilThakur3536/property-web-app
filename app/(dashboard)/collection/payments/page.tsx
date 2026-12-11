@@ -46,7 +46,7 @@ export default function CollectionPaymentsPage() {
   const canRefund = (p: CollectionPayment) => domainWide && can(p.source === 'RENT' ? 'RENT_PAYMENT' : 'COLLECTION_PAYMENT', 'UPDATE');
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Collection payments"
         subtitle="Every payment received for rent and building charges: online, by uploaded proof or recorded by staff"

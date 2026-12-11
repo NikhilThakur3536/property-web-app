@@ -46,6 +46,8 @@ import {
   useOptions,
   useRun,
 } from '@/components/rent-inventory/shared';
+import { EmptyState, FilterBar, StatusPills } from '@/components/rent-inventory/rent-ui';
+import { TopbarActions } from '@/components/DashBoardLayout/PageTitle';
 import { CHECKLIST_STATUSES, ROOM_AREAS } from '@/components/rent-inventory/inventory-components';
 
 const PER_PAGE = 10;
@@ -54,22 +56,32 @@ export default function InventoryPage() {
   const isAdmin = useIsAdmin();
   const [tab, setTab] = useState('checklists');
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader title="Inventory Checklists" subtitle="Move-in and move-out condition reports, signed by the tenant" />
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="checklists">Checklists</TabsTrigger>
-          <TabsTrigger value="templates">Templates</TabsTrigger>
-          {isAdmin && <TabsTrigger value="settings">Settings</TabsTrigger>}
+        <TabsList className="h-auto w-full justify-start gap-1 rounded-none border-b bg-transparent p-0">
+          {[
+            ['checklists', 'Checklists'],
+            ['templates', 'Templates'],
+            ...(isAdmin ? [['settings', 'Settings']] : []),
+          ].map(([v, l]) => (
+            <TabsTrigger
+              key={v}
+              value={v}
+              className="-mb-px flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 py-2.5 text-muted-foreground shadow-none data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent data-[state=active]:text-emerald-700 data-[state=active]:shadow-none"
+            >
+              {l}
+            </TabsTrigger>
+          ))}
         </TabsList>
-        <TabsContent value="checklists" className="pt-4">
+        <TabsContent value="checklists" className="pt-3">
           <Checklists />
         </TabsContent>
-        <TabsContent value="templates" className="pt-4">
+        <TabsContent value="templates" className="pt-3">
           {tab === 'templates' && <Templates isAdmin={isAdmin} />}
         </TabsContent>
         {isAdmin && (
-          <TabsContent value="settings" className="pt-4">
+          <TabsContent value="settings" className="pt-3">
             {tab === 'settings' && <SettingsPanel />}
           </TabsContent>
         )}
@@ -111,19 +123,23 @@ function Checklists() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col lg:flex-row gap-3 lg:items-center">
-        <NativeSelect value={f.buildingId} options={buildings} placeholder="All buildings" onChange={(v) => setF({ ...f, buildingId: v })} className="lg:w-56" />
-        <NativeSelect value={f.checklistType} options={['MOVE_IN', 'MOVE_OUT']} placeholder="Move-in and move-out" onChange={(v) => setF({ ...f, checklistType: v })} className="lg:w-48" />
-        <NativeSelect value={f.status} options={CHECKLIST_STATUSES} placeholder="All statuses" onChange={(v) => setF({ ...f, status: v })} className="lg:w-48" />
+      <TopbarActions>
+        <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setCreateOpen(true)}>
+          <Plus className="h-4 w-4 mr-1" /> New checklist
+        </Button>
+      </TopbarActions>
+      <FilterBar active={!!(f.buildingId || f.checklistType || f.status || f.includeHistory)} onClear={() => setF({ buildingId: '', checklistType: '', status: '', includeHistory: false })}>
+        <NativeSelect value={f.buildingId} options={buildings} placeholder="All buildings" onChange={(v) => setF({ ...f, buildingId: v })} className="sm:w-56" />
+        <NativeSelect value={f.checklistType} options={['MOVE_IN', 'MOVE_OUT']} placeholder="Move-in and move-out" onChange={(v) => setF({ ...f, checklistType: v })} className="sm:w-52" />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={f.includeHistory} onChange={(e) => setF({ ...f, includeHistory: e.target.checked })} />
           Include older versions
         </label>
-        <Button className="bg-emerald-600 hover:bg-emerald-700 lg:ml-auto" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4 mr-1" /> New checklist
-        </Button>
-      </div>
-      <div className="rounded-md border overflow-x-auto">
+        <div className="w-full">
+          <StatusPills value={f.status} onChange={(v) => setF({ ...f, status: v })} options={CHECKLIST_STATUSES} allLabel="All checklists" />
+        </div>
+      </FilterBar>
+      <div className="overflow-x-auto rounded-lg border bg-white">
         <Table>
           <TableHeader className="bg-gray-100">
             <TableRow>
@@ -142,8 +158,8 @@ function Checklists() {
               <TableSkeleton cols={8} />
             ) : checklists.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
-                  No checklists found
+                <TableCell colSpan={8}>
+                  <EmptyState title="No checklists found" text="Create a checklist for a unit, or change the filters." />
                 </TableCell>
               </TableRow>
             ) : (
@@ -271,16 +287,15 @@ function Templates({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <div className="space-y-4">
-      {isAdmin ? (
-        <div className="flex justify-end">
+      {isAdmin && (
+        <TopbarActions>
           <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => openEdit()}>
             <Plus className="h-4 w-4 mr-1" /> New template
           </Button>
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">Templates are managed by your domain admin.</p>
+        </TopbarActions>
       )}
-      <div className="rounded-md border overflow-x-auto">
+      {!isAdmin && <p className="text-sm text-muted-foreground">Templates are managed by your domain admin.</p>}
+      <div className="overflow-x-auto rounded-lg border bg-white">
         <Table>
           <TableHeader className="bg-gray-100">
             <TableRow>
@@ -297,8 +312,8 @@ function Templates({ isAdmin }: { isAdmin: boolean }) {
               <TableSkeleton cols={isAdmin ? 6 : 5} />
             ) : templates.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
-                  No templates yet
+                <TableCell colSpan={6}>
+                  <EmptyState title="No templates yet" text="Templates pre-fill the item list of new checklists." />
                 </TableCell>
               </TableRow>
             ) : (

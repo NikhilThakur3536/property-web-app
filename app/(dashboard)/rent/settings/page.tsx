@@ -66,7 +66,7 @@ export default function RentSettingsPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Rent Settings"
         subtitle={isAdmin ? 'Defaults for new agreements, invoicing, reminders and late fees' : 'Read only. Ask your domain admin to change these.'}
@@ -81,7 +81,7 @@ export default function RentSettingsPage() {
       {settingsLoading && !settings ? (
         <Skeleton className="h-96 w-full" />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Card className="border-0 shadow-sm">
             <CardHeader>
               <CardTitle className="text-base">Billing</CardTitle>

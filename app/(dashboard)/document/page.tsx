@@ -227,19 +227,19 @@ export default function DomainDocumentsPage() {
   };
 
   return (
-    <div className="space-y-8 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-6">
             <div>
               <p className="text-sm text-muted-foreground">Total Documents</p>
-              <span className="text-4xl font-bold mt-2">
+              <span className="text-2xl font-bold mt-2">
                 {loading ? <Skeleton className="h-10 w-24" /> : documents.length}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-indigo-100">
-              <FileText className="h-8 w-8 text-indigo-700" />
+            <div className="p-2.5 rounded-xl bg-indigo-100">
+              <FileText className="h-6 w-6 text-indigo-700" />
             </div>
           </CardContent>
         </Card>
@@ -248,12 +248,12 @@ export default function DomainDocumentsPage() {
           <CardContent className="flex items-center justify-between p-6">
             <div>
               <p className="text-sm text-muted-foreground">Required</p>
-              <span className="text-4xl font-bold mt-2">
+              <span className="text-2xl font-bold mt-2">
                 {loading ? <Skeleton className="h-10 w-20" /> : requiredCount}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-teal-100">
-              <CheckCircle2 className="h-8 w-8 text-teal-700" />
+            <div className="p-2.5 rounded-xl bg-teal-100">
+              <CheckCircle2 className="h-6 w-6 text-teal-700" />
             </div>
           </CardContent>
         </Card>
@@ -262,12 +262,12 @@ export default function DomainDocumentsPage() {
           <CardContent className="flex items-center justify-between p-6">
             <div>
               <p className="text-sm text-muted-foreground">Optional</p>
-              <span className="text-4xl font-bold mt-2">
+              <span className="text-2xl font-bold mt-2">
                 {loading ? <Skeleton className="h-10 w-24" /> : totalDocuments - requiredCount}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-amber-100">
-              <XCircle className="h-8 w-8 text-amber-700" />
+            <div className="p-2.5 rounded-xl bg-amber-100">
+              <XCircle className="h-6 w-6 text-amber-700" />
             </div>
           </CardContent>
         </Card> */}
@@ -277,7 +277,7 @@ export default function DomainDocumentsPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl font-bold">Domain Documents</CardTitle>
+            <CardTitle className="text-lg font-semibold">Domain Documents</CardTitle>
             <div className="flex items-center gap-4">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -303,7 +303,7 @@ export default function DomainDocumentsPage() {
                     </DialogTitle>
                   </DialogHeader>
 
-                  <div className="grid gap-6 py-4">
+                  <div className="grid gap-4 py-4">
                     {/* Name */}
                     <div className="grid grid-cols-2 gap-4">
                       <div className="grid gap-2">
@@ -351,7 +351,7 @@ export default function DomainDocumentsPage() {
                     </div>
 
                     {/* Type & Switches */}
-                    <div className="grid grid-cols-2 gap-6">
+                    <div className="grid grid-cols-2 gap-4">
                       <div className="grid gap-2">
                         <Label>Type *</Label>
                         <select
@@ -446,14 +446,14 @@ export default function DomainDocumentsPage() {
     ) : !Array.isArray(documents) ? (
       // ── Safety guard: data is broken ────────────────
       <TableRow>
-        <TableCell colSpan={5} className="text-center py-12 text-red-600 font-medium">
+        <TableCell colSpan={5} className="text-center py-8 text-red-600 font-medium">
           Data error: documents is not an array
         </TableCell>
       </TableRow>
     ) : documents.length === 0 ? (
       // ── Empty state ──────────────────────────────────
       <TableRow>
-        <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
+        <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
           No documents found
         </TableCell>
       </TableRow>
@@ -503,7 +503,7 @@ export default function DomainDocumentsPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="mt-6 flex justify-center">
+            <div className="mt-4 flex justify-center">
               <Pagination>
                 <PaginationContent>
                   <PaginationItem>

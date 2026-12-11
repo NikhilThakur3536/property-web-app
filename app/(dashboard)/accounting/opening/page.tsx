@@ -83,14 +83,14 @@ export default function OpeningBalancesPage() {
 
   if (ready && !allowed)
     return (
-      <div className="space-y-6 p-6">
+      <div className="space-y-4 p-4 sm:p-5">
         <PageHeader title="Opening balances" />
         <p className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">Opening balances need journal approval rights for the whole domain.</p>
       </div>
     );
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Opening balances"
         subtitle={state?.goLiveDate ? `Balances at the go-live date, ${fmtDate(state.goLiveDate)}` : 'Balances at the go-live date'}

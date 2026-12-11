@@ -285,11 +285,11 @@ export default function AdvertisementsPage() {
   }, [error]);
 
   return (
-    <div className="space-y-8 p-6 w-full mx-auto">
+    <div className="space-y-4 p-4 sm:p-5 w-full mx-auto">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Advertisements</h1>
-          <p className="text-muted-foreground">Manage promotional banners and ads</p>
+          <h1 className="text-2xl font-bold tracking-tight">Advertisements</h1>
+          <p className="text-sm text-muted-foreground">Manage promotional banners and ads</p>
         </div>
 
         <div className="flex items-center gap-4 w-full sm:w-auto">
@@ -327,17 +327,17 @@ export default function AdvertisementsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-6">
             <div>
               <p className="text-sm text-muted-foreground">Total</p>
-              <span className="text-4xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading && advertisements.length === 0 ? <Skeleton className="h-10 w-20" /> : totalCount}
               </span>
             </div>
             <div className="p-4 rounded-xl bg-purple-100">
-              <Megaphone className="h-8 w-8 text-purple-700" />
+              <Megaphone className="h-6 w-6 text-purple-700" />
             </div>
           </CardContent>
         </Card>
@@ -346,10 +346,10 @@ export default function AdvertisementsPage() {
           <CardContent className="flex items-center justify-between p-6">
             <div>
               <p className="text-sm text-muted-foreground">Active</p>
-              <p className="text-4xl font-bold text-green-600">{activeCount}</p>
+              <p className="text-2xl font-bold text-green-600">{activeCount}</p>
             </div>
             <div className="p-4 rounded-xl bg-green-100">
-              <Megaphone className="h-8 w-8 text-green-700" />
+              <Megaphone className="h-6 w-6 text-green-700" />
             </div>
           </CardContent>
         </Card>
@@ -358,16 +358,16 @@ export default function AdvertisementsPage() {
           <CardContent className="flex items-center justify-between p-6">
             <div>
               <p className="text-sm text-muted-foreground">Inactive</p>
-              <p className="text-4xl font-bold text-gray-500">{totalCount - activeCount}</p>
+              <p className="text-2xl font-bold text-gray-500">{totalCount - activeCount}</p>
             </div>
             <div className="p-4 rounded-xl bg-gray-100">
-              <Megaphone className="h-8 w-8 text-gray-600" />
+              <Megaphone className="h-6 w-6 text-gray-600" />
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {loading && advertisements.length === 0 ? (
           Array.from({ length: 6 }).map((_, i) => (
             <Card key={i} className="overflow-hidden">
@@ -568,7 +568,7 @@ export default function AdvertisementsPage() {
                   ) : (
                     <div>
                       <div className="mx-auto w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mb-4">
-                        <ImageIcon className="h-8 w-8 text-gray-500" />
+                        <ImageIcon className="h-6 w-6 text-gray-500" />
                       </div>
                       <p className="text-sm text-muted-foreground">
                         {mediaLoading ? 'Uploading...' : 'Click to upload image'}

@@ -72,7 +72,7 @@ export default function ExpenseBillsPage() {
   const selectedDrafts = bills.filter((b) => selected.includes(b.id) && b.billStatus === 'DRAFT');
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Expenses"
         subtitle="Supplier bills, split per building and unit"

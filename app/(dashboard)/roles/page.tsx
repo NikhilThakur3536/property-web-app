@@ -43,7 +43,7 @@ export default function RolesPage() {
   const current = staffRoles.find((r) => r.id === selectedId) ?? staffRoles[0];
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Roles & permissions"
         subtitle="Staff roles decide what each staff login can see and do. The domain owner always has full access."
@@ -55,7 +55,7 @@ export default function RolesPage() {
           )
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
         <Panel title="Staff roles" className="self-start">
           {loading && !roles ? (
             <Skeleton className="h-40 w-full" />

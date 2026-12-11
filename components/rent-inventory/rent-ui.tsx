@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Inbox, LayoutDashboard, FileSignature, Receipt, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { PageHeader, humanize } from './shared';
+import { TopbarActions, usePageTitle } from '@/components/DashBoardLayout/PageTitle';
+import { humanize } from './shared';
 
 const NAV = [
   { href: '/rent', label: 'Overview', icon: LayoutDashboard },
@@ -16,34 +18,58 @@ const NAV = [
   { href: '/rent/payments', label: 'Payments', icon: Wallet },
 ];
 
-/** Page frame for the rent module: header, section navigation, content. */
-export function RentShell({ title, subtitle, actions, children }: { title: string; subtitle?: string; actions?: React.ReactNode; children: React.ReactNode }) {
+export type RentStat = { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: string; loading?: boolean };
+
+/**
+ * Page frame for the rent module. The section nav, the record count and the page actions share one row
+ * (the top bar already shows the page name), and an optional stat strip fills the width below it.
+ */
+export function RentShell({ title, subtitle, actions, stats, children }: { title: string; subtitle?: string; actions?: React.ReactNode; stats?: RentStat[]; children: React.ReactNode }) {
   const pathname = usePathname();
+  usePageTitle(title, subtitle);
   return (
-    <div className="space-y-5 p-4 sm:p-6">
-      <PageHeader title={title} subtitle={subtitle} actions={actions} />
-      <nav aria-label="Rent sections" className="-mx-1 overflow-x-auto border-b">
-        <ul className="flex min-w-max gap-1 px-1">
-          {NAV.map((n) => {
-            const active = n.href === '/rent' ? pathname === '/rent' : pathname === n.href || pathname.startsWith(`${n.href}/`);
-            return (
-              <li key={n.href}>
-                <Link
-                  href={n.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    '-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors',
-                    active ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-muted-foreground hover:border-gray-300 hover:text-foreground'
-                  )}
-                >
-                  <n.icon className="h-4 w-4" />
-                  {n.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+    <div className="space-y-4 p-4 sm:p-5">
+      <h1 className="sr-only">{title}</h1>
+      <div className="flex flex-col gap-2 border-b lg:flex-row lg:items-end lg:justify-between">
+        <nav aria-label="Rent sections" className="-mx-1 overflow-x-auto">
+          <ul className="flex min-w-max gap-1 px-1">
+            {NAV.map((n) => {
+              const active = n.href === '/rent' ? pathname === '/rent' : pathname === n.href || pathname.startsWith(`${n.href}/`);
+              return (
+                <li key={n.href}>
+                  <Link
+                    href={n.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      '-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors',
+                      active ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-muted-foreground hover:border-gray-300 hover:text-foreground'
+                    )}
+                  >
+                    <n.icon className="h-4 w-4" />
+                    {n.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        {actions && (
+          <div className="pb-2 lg:hidden">
+            <TopbarActions>{actions}</TopbarActions>
+          </div>
+        )}
+      </div>
+      {stats && stats.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {stats.map((st) => (
+            <div key={st.label} className="rounded-lg border bg-white px-4 py-2.5">
+              <div className="text-xs text-muted-foreground">{st.label}</div>
+              <div className={cn('text-lg font-semibold tabular-nums leading-snug', st.tone)}>{st.loading ? <Skeleton className="mt-1 h-5 w-24" /> : st.value}</div>
+              {st.hint && <div className="text-xs text-muted-foreground">{st.hint}</div>}
+            </div>
+          ))}
+        </div>
+      )}
       {children}
     </div>
   );
@@ -162,5 +188,20 @@ export function Section({ title, action, children, className }: { title: string;
       </div>
       <CardContent className="p-0">{children}</CardContent>
     </Card>
+  );
+}
+
+/** Underlined tab strip, matching the rent section nav. */
+export function UnderlineTabsList({ children }: { children: React.ReactNode }) {
+  return <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b bg-transparent p-0">{children}</TabsList>;
+}
+export function UnderlineTab({ value, children }: { value: string; children: React.ReactNode }) {
+  return (
+    <TabsTrigger
+      value={value}
+      className="-mb-px flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 py-2.5 text-muted-foreground shadow-none data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent data-[state=active]:text-emerald-700 data-[state=active]:shadow-none"
+    >
+      {children}
+    </TabsTrigger>
   );
 }

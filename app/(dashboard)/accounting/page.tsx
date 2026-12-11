@@ -36,7 +36,7 @@ export default function AccountingOverviewPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Accounting"
         subtitle="The books under rent, expense and collection. Entries are posted automatically."
@@ -59,7 +59,7 @@ export default function AccountingOverviewPage() {
         <StatCard label="Posting problems" value={problems} hint={queue ? `${queue.needsAttention} need a person to fix` : 'Failed or stuck postings'} icon={AlertOctagon} tone="bg-red-100 text-red-700" loading={!queue} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Panel
           title="Setup"
           actions={

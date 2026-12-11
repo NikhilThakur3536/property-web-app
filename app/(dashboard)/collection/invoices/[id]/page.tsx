@@ -37,7 +37,7 @@ export default function CollectionInvoicePage() {
   const byUnit = [...new Set(inv.items.map((i) => i.propertyId))];
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         inTopbar
         title={`Invoice ${inv.invoiceNumber}`}
@@ -93,7 +93,7 @@ export default function CollectionInvoicePage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Panel
           title={
             <span className="flex items-center justify-between w-full">
@@ -180,7 +180,7 @@ export default function CollectionInvoicePage() {
         </Table>
       </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Payments">
           <Table>
             <TableHeader className="bg-gray-100">

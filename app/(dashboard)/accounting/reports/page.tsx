@@ -20,14 +20,14 @@ export default function AccountingReportsPage() {
   const { can, domainWide, ready } = usePermissions();
   if (ready && !can('ACCOUNTING_REPORT')) {
     return (
-      <div className="space-y-6 p-6">
+      <div className="space-y-4 p-4 sm:p-5">
         <PageHeader title="Accounting reports" />
         <p className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">Your role cannot see accounting reports. Ask the owner to give it Accounting report access.</p>
       </div>
     );
   }
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader title="Accounting reports" subtitle="Live from the ledger. Every report downloads as CSV or Excel with the filters you set." />
       <Tabs defaultValue={domainWide ? 'tb' : 'pl'}>
         <TabsList className="flex-wrap h-auto">
@@ -415,7 +415,7 @@ function BalanceSheet() {
           </TableBody>
         </Table>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Table>
             <TableBody>
               <TreeRows section={data.assets} cols={cols} />

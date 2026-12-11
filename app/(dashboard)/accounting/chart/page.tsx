@@ -11,31 +11,34 @@ import { accountingApi, lookups } from '@/lib/finance/api';
 import type { Account, AccountType, CostCenter, PostingMapping } from '@/lib/finance/types';
 import { ActionDialog, BuildingSelect, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Panel, TableSkeleton, attempt, humanize, useQuery, usePaged } from '@/components/finance/ui';
 import { usePermissions } from '@/components/finance/permissions';
+import { TopbarActions } from '@/components/DashBoardLayout/PageTitle';
+import { FilterBar, StatusPills, UnderlineTab, UnderlineTabsList } from '@/components/rent-inventory/rent-ui';
+import { StatStrip } from '@/components/finance/ui';
 
 const TYPES: AccountType[] = ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE'];
 type Category = Awaited<ReturnType<typeof accountingApi.listAccountCategories>>[number];
 
 export default function ChartOfAccountsPage() {
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader title="Chart of accounts" subtitle="Accounts grouped by category, posting roles and building cost centers" />
       <Tabs defaultValue="accounts">
-        <TabsList>
-          <TabsTrigger value="accounts">Accounts</TabsTrigger>
-          <TabsTrigger value="categories">Categories</TabsTrigger>
-          <TabsTrigger value="mappings">Posting mappings</TabsTrigger>
-          <TabsTrigger value="cost-centers">Cost centers</TabsTrigger>
-        </TabsList>
-        <TabsContent value="accounts" className="pt-4">
+        <UnderlineTabsList>
+          <UnderlineTab value="accounts">Accounts</UnderlineTab>
+          <UnderlineTab value="categories">Categories</UnderlineTab>
+          <UnderlineTab value="mappings">Posting mappings</UnderlineTab>
+          <UnderlineTab value="cost-centers">Cost centers</UnderlineTab>
+        </UnderlineTabsList>
+        <TabsContent value="accounts" className="pt-3">
           <Accounts />
         </TabsContent>
-        <TabsContent value="categories" className="pt-4">
+        <TabsContent value="categories" className="pt-3">
           <Categories />
         </TabsContent>
-        <TabsContent value="mappings" className="pt-4">
+        <TabsContent value="mappings" className="pt-3">
           <Mappings />
         </TabsContent>
-        <TabsContent value="cost-centers" className="pt-4">
+        <TabsContent value="cost-centers" className="pt-3">
           <CostCenters />
         </TabsContent>
       </Tabs>
@@ -54,6 +57,7 @@ function Accounts() {
   const [moving, setMoving] = useState<Account | null>(null);
   const [deleting, setDeleting] = useState<Account | null>(null);
   const [q, setQ] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
   const accounts = useMemo(() => {
     const all = data ?? [];
     const term = q.trim().toLowerCase();
@@ -66,13 +70,13 @@ function Accounts() {
   // type -> categories (in code order) -> accounts
   const groups = useMemo(
     () =>
-      TYPES.map((t) => {
+      TYPES.filter((t) => !typeFilter || t === typeFilter).map((t) => {
         const typeCats = (cats ?? []).filter((c) => c.type === t).sort((a, b) => a.code.localeCompare(b.code));
         const byCat = typeCats.map((c) => ({ cat: c, accounts: accounts.filter((a) => a.categoryId === c.id).sort((a, b) => a.code.localeCompare(b.code)) })).filter((g) => g.accounts.length);
         const orphans = accounts.filter((a) => a.type === t && !typeCats.some((c) => c.id === a.categoryId));
         return { type: t, byCat, orphans, count: byCat.reduce((s, g) => s + g.accounts.length, 0) + orphans.length };
       }),
-    [accounts, cats]
+    [accounts, cats, typeFilter]
   );
 
   const row = (a: Account) => (
@@ -110,24 +114,34 @@ function Accounts() {
     </TableRow>
   );
 
+  const countOf = (t: AccountType) => (data ?? []).filter((x) => x.type === t).length;
+
   return (
-    <Panel
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code" aria-label="Search accounts" className="h-9 w-56" />
-          {canCreate && (
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => setStandardOpen(true)} title="Adds any standard accounts missing from your chart">
-              <Library className="h-4 w-4 mr-1" /> Add standard accounts
-            </Button>
-            <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setAdding(true)}>
-              <Plus className="h-4 w-4 mr-1" /> Add account
-            </Button>
-          </div>
-          )}
-        </div>
-      }
-    >
+    <div className="space-y-3">
+      {canCreate && (
+        <TopbarActions>
+          <Button variant="outline" onClick={() => setStandardOpen(true)} title="Adds any standard accounts missing from your chart">
+            <Library className="h-4 w-4 mr-1" /> Add standard accounts
+          </Button>
+          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setAdding(true)}>
+            <Plus className="h-4 w-4 mr-1" /> Add account
+          </Button>
+        </TopbarActions>
+      )}
+      <StatStrip
+        loading={loading}
+        items={[
+          { label: 'Accounts', value: (data ?? []).length, hint: `${(data ?? []).filter((x) => !x.isActive).length} inactive` },
+          { label: 'Assets', value: countOf('ASSET') },
+          { label: 'Liabilities & equity', value: countOf('LIABILITY') + countOf('EQUITY') },
+          { label: 'Revenue & expenses', value: countOf('REVENUE') + countOf('EXPENSE') },
+        ]}
+      />
+      <FilterBar active={!!(q || typeFilter)} onClear={() => { setQ(''); setTypeFilter(''); }}>
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code" aria-label="Search accounts" className="h-9 w-full sm:w-64" />
+        <StatusPills value={typeFilter} onChange={setTypeFilter} options={TYPES} allLabel="All types" />
+      </FilterBar>
+      <div className="overflow-x-auto rounded-lg border bg-white">
       <Table>
         <TableHeader className="bg-gray-100">
           <TableRow>
@@ -173,6 +187,7 @@ function Accounts() {
           )}
         </TableBody>
       </Table>
+      </div>
       <AddAccountDialog open={adding} onOpenChange={setAdding} categories={cats ?? []} onSaved={(a) => setData((d) => [...(d ?? []), a])} />
       <EditAccountDialog account={editing} onOpenChange={(o) => !o && setEditing(null)} onSaved={(a) => setData((d) => (d ?? []).map((x) => (x.id === a.id ? a : x)))} />
       <MoveAccountDialog account={moving} accounts={accounts} categories={cats ?? []} onOpenChange={(o) => !o && setMoving(null)} onSaved={reload} />
@@ -202,7 +217,7 @@ function Accounts() {
           reload();
         }}
       />
-    </Panel>
+    </div>
   );
 }
 
@@ -404,16 +419,14 @@ function CostCenters() {
     setF({ code: c?.code ?? '', name: c?.name ?? '' });
   };
   return (
-    <Panel
-      actions={
-        can('COST_CENTER', 'CREATE') &&
-        domainWide && (
-          <Button size="sm" variant="outline" onClick={() => open(null)}>
+    <Panel>
+      {can('COST_CENTER', 'CREATE') && domainWide && (
+        <TopbarActions>
+          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => open(null)}>
             <Plus className="h-4 w-4 mr-1" /> Add cost center
           </Button>
-        )
-      }
-    >
+        </TopbarActions>
+      )}
       <p className="mb-3 text-sm text-muted-foreground">Every building is a cost center, created automatically when the building is added. You can add others, e.g. for head-office costs.</p>
       <Table>
         <TableHeader className="bg-gray-100">
@@ -573,15 +586,14 @@ function Categories() {
   const parent = cats.find((c) => c.id === f.parentId);
 
   return (
-    <Panel
-      actions={
-        canCreate && (
-          <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => open(null)}>
+    <Panel>
+      {canCreate && (
+        <TopbarActions>
+          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => open(null)}>
             <Plus className="h-4 w-4 mr-1" /> Add category
           </Button>
-        )
-      }
-    >
+        </TopbarActions>
+      )}
       <p className="mb-3 text-sm text-muted-foreground">Categories group accounts. The five top-level types are fixed; a sub-category takes its parent&apos;s type. Accounts sit only in categories without sub-categories.</p>
       <Table>
         <TableHeader className="bg-gray-100">

@@ -54,7 +54,7 @@ export default function AccountingSettingsPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Accounting settings"
         subtitle="One set per domain"
@@ -73,7 +73,7 @@ export default function AccountingSettingsPage() {
           )
         }
       />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="General">
           <div className="space-y-4">
             <KV

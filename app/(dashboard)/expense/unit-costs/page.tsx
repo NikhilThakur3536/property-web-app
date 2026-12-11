@@ -49,7 +49,7 @@ export default function UnitCostsPage() {
         );
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader title="Unit costs" subtitle="What each unit costs, split from approved supplier bills" />
       <StatStrip
         loading={loading}

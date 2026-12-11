@@ -60,7 +60,7 @@ export default function BuildingChargesPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Building charges"
         subtitle="What each building collects on top of rent, how it is billed and who pays"

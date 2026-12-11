@@ -230,14 +230,14 @@ export default function VisitsTable() {
   };
 
   return (
-    <div className="space-y-8 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-sm text-muted-foreground">Total Visits</p>
-              <span className="text-3xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-9 w-20" /> : count ?? 0}
               </span>
             </div>
@@ -248,7 +248,7 @@ export default function VisitsTable() {
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-sm text-muted-foreground">Pending</p>
-              <span className="text-3xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-9 w-20" /> : visits?.filter(v => v.approvalStatus === 'PENDING').length ?? 0}
               </span>
             </div>
@@ -259,7 +259,7 @@ export default function VisitsTable() {
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-sm text-muted-foreground">Approved</p>
-              <span className="text-3xl font-bold text-green-600">
+              <span className="text-2xl font-bold text-green-600">
                 {loading ? <Skeleton className="h-9 w-20" /> : visits?.filter(v => v.approvalStatus === 'APPROVED').length ?? 0}
               </span>
             </div>
@@ -270,7 +270,7 @@ export default function VisitsTable() {
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-sm text-muted-foreground">Rejected</p>
-              <span className="text-3xl font-bold text-red-600">
+              <span className="text-2xl font-bold text-red-600">
                 {loading ? <Skeleton className="h-9 w-20" /> : visits?.filter(v => v.approvalStatus === 'REJECTED').length ?? 0}
               </span>
             </div>
@@ -281,7 +281,7 @@ export default function VisitsTable() {
       <Card>
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <CardTitle className="text-2xl font-bold">Visitor Logs</CardTitle>
+            <CardTitle className="text-lg font-semibold">Visitor Logs</CardTitle>
 
             <div className="flex items-center gap-3">
               <div className="relative">
@@ -310,7 +310,7 @@ export default function VisitsTable() {
                     </DialogDescription>
                   </DialogHeader>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 py-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 py-4">
                     {/* From Date */}
                     <div className="space-y-2">
                       <Label>Date From</Label>
@@ -512,7 +512,7 @@ export default function VisitsTable() {
                   ))
                 ) : !visits || visits.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                       No visits found
                     </TableCell>
                   </TableRow>
@@ -593,7 +593,7 @@ export default function VisitsTable() {
 
           {/* Pagination */}
           {!loading && totalPages > 1 && (
-            <div className="mt-6 flex justify-center">
+            <div className="mt-4 flex justify-center">
               <Pagination>
                 <PaginationContent>
                   <PaginationItem>

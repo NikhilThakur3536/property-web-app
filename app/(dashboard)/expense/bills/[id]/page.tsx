@@ -68,7 +68,7 @@ export default function ExpenseBillPage() {
   const payable = ['APPROVED', 'PARTIALLY_PAID'].includes(bill.billStatus);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         inTopbar
         title={`Bill ${bill.billNumber}`}
@@ -111,7 +111,7 @@ export default function ExpenseBillPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Panel
           title={
             <span className="flex items-center justify-between w-full">

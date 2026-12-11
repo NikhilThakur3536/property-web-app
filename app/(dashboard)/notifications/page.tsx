@@ -167,19 +167,19 @@ export default function NotificationsTable() {
   };
 
   return (
-    <div className="space-y-8 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Total Notifications</span>
-              <span className="text-4xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-24" /> : total}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-blue-100">
-              <Bell className="h-8 w-8 text-blue-700" />
+            <div className="p-2.5 rounded-xl bg-blue-100">
+              <Bell className="h-6 w-6 text-blue-700" />
             </div>
           </CardContent>
         </Card>
@@ -188,12 +188,12 @@ export default function NotificationsTable() {
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Unread</span>
-              <span className="text-4xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-24" /> : unreadCount}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-red-100">
-              <CircleX className="h-8 w-8 text-red-600" />
+            <div className="p-2.5 rounded-xl bg-red-100">
+              <CircleX className="h-6 w-6 text-red-600" />
             </div>
           </CardContent>
         </Card>
@@ -202,22 +202,22 @@ export default function NotificationsTable() {
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Read</span>
-              <span className="text-4xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-24" /> : total - unreadCount}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-teal-100">
-              <CheckCircle className="h-8 w-8 text-teal-700" />
+            <div className="p-2.5 rounded-xl bg-teal-100">
+              <CheckCircle className="h-6 w-6 text-teal-700" />
             </div>
           </CardContent>
         </Card>
       </div>
 
       {/* Main Table Card */}
-      <Card className="p-4">
+      <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl font-bold">Notifications</CardTitle>
+            <CardTitle className="text-lg font-semibold">Notifications</CardTitle>
             <div className="flex items-center gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -392,7 +392,7 @@ export default function NotificationsTable() {
                   ))
                 ) : notifications.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-16 text-muted-foreground">
+                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
                       <div className="flex flex-col items-center gap-3">
                         <Bell className="h-12 w-12 text-gray-300" />
                         <p>No notifications yet</p>
@@ -444,7 +444,7 @@ export default function NotificationsTable() {
           </div>
 
           {/* Pagination */}
-          <div className="mt-6 flex justify-center">
+          <div className="mt-4 flex justify-center">
             <Pagination>
               <PaginationContent>
                 <PaginationItem>

@@ -30,7 +30,7 @@ export default function ExpenseContractsPage() {
   const monthly = active.reduce((a, c) => a + c.amountPerCycle / ({ MONTHLY: 1, QUARTERLY: 3, HALF_YEARLY: 6, YEARLY: 12 }[c.billingCycle] ?? 1), 0);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Supplier contracts"
         subtitle="Recurring supplier costs and how they split across buildings"

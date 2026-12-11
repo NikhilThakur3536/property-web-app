@@ -38,7 +38,7 @@ export default function DepositsPage() {
   const released = (txns ?? []).filter((t) => t.txnDate >= yearStart && !IN_TYPES.includes(t.txnType)).reduce((a, t) => a + (t.isReversal ? -t.amount : t.amount), 0);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader title="Security deposits" subtitle="Deposits held per agreement, and every collection, deduction, refund and forfeit" />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Held by domain" value={money(held)} hint="Security Deposit Liability" icon={ShieldCheck} loading={loading} />

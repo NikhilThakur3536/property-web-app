@@ -360,17 +360,17 @@ export default function PaymentsTable() {
 
 
   return (
-    <div className="space-y-8 p-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div className="space-y-4 p-4 sm:p-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Total Payments</span>
-              <span className="text-3xl font-bold">
+              <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-20" /> : totalCount}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-indigo-100">
+            <div className="p-2.5 rounded-xl bg-indigo-100">
               <CreditCard className="h-7 w-7 text-indigo-700" />
             </div>
           </CardContent>
@@ -380,11 +380,11 @@ export default function PaymentsTable() {
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Completed</span>
-              <span className="text-3xl font-bold text-green-600">
+              <span className="text-2xl font-bold text-green-600">
                 {loading ? <Skeleton className="h-10 w-20" /> : completedCount}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-green-100">
+            <div className="p-2.5 rounded-xl bg-green-100">
               <CreditCard className="h-7 w-7 text-green-700" />
             </div>
           </CardContent>
@@ -394,11 +394,11 @@ export default function PaymentsTable() {
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Pending</span>
-              <span className="text-3xl font-bold text-amber-600">
+              <span className="text-2xl font-bold text-amber-600">
                 {loading ? <Skeleton className="h-10 w-20" /> : pendingCount}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-amber-100">
+            <div className="p-2.5 rounded-xl bg-amber-100">
               <CreditCard className="h-7 w-7 text-amber-700" />
             </div>
           </CardContent>
@@ -408,7 +408,7 @@ export default function PaymentsTable() {
       <Card>
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <CardTitle className="text-2xl font-bold">Payments History</CardTitle>
+            <CardTitle className="text-lg font-semibold">Payments History</CardTitle>
 
             <div className="flex flex-col sm:flex-row gap-3">
               <Select 
@@ -637,7 +637,7 @@ export default function PaymentsTable() {
                   ))
                 ) : payments.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-12 text-muted-foreground text-lg">
+                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground text-lg">
                       No payments found
                     </TableCell>
                   </TableRow>
@@ -699,7 +699,7 @@ export default function PaymentsTable() {
           </div>
 
           {totalPages > 1 && (
-            <div className="mt-6 flex justify-center">
+            <div className="mt-4 flex justify-center">
               <Pagination>
                 <PaginationContent>
                   <PaginationItem>
@@ -842,7 +842,7 @@ export default function PaymentsTable() {
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <Card className="flex flex-col">
                     <CardHeader className="items-center pb-4">
                       <CardTitle>Payment Overview</CardTitle>
@@ -877,7 +877,7 @@ export default function PaymentsTable() {
                                 const cy = height / 2;
                                 return (
                                   <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle">
-                                    <tspan x={cx} y={cy - 15} className="fill-foreground text-3xl font-bold">
+                                    <tspan x={cx} y={cy - 15} className="fill-foreground text-2xl font-bold">
                                       AED {summary.totalOutstanding.toFixed(2)}
                                     </tspan>
                                     <tspan x={cx} y={cy + 15} className="fill-muted-foreground text-sm">
@@ -907,7 +907,7 @@ export default function PaymentsTable() {
                     </CardFooter>
                   </Card>
 
-                  <div className="grid grid-cols-2 gap-6">
+                  <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Card className="relative h-40 p-6 rounded-xl border border-indigo-100 bg-linear-to-br from-indigo-50 to-white shadow-sm hover:shadow-md transition-all">
                         <div className="flex items-start justify-between">
@@ -916,7 +916,7 @@ export default function PaymentsTable() {
                               <span className="w-2 h-2 rounded-full bg-indigo-600"></span>
                               Total Amount
                             </p>
-                            <p className="text-3xl font-bold text-indigo-600 mt-3">
+                            <p className="text-2xl font-bold text-indigo-600 mt-3">
                               AED {(summary.totalAmount + summary.totalHomeServiceCharges).toFixed(2)}
                             </p>
                           </div>
@@ -938,7 +938,7 @@ export default function PaymentsTable() {
                               <span className="w-2 h-2 rounded-full bg-green-600"></span>
                               Total Paid
                             </p>
-                            <p className="text-3xl font-bold text-green-600 mt-3">
+                            <p className="text-2xl font-bold text-green-600 mt-3">
                               AED {summary.totalPaidAmount.toFixed(2)}
                             </p>
                             <p className="text-sm text-green-600 mt-1">
@@ -963,7 +963,7 @@ export default function PaymentsTable() {
                               <span className="w-2 h-2 rounded-full bg-red-600"></span>
                               Total Unpaid
                             </p>
-                            <p className="text-3xl font-bold text-red-600 mt-3">
+                            <p className="text-2xl font-bold text-red-600 mt-3">
                               AED {summary.totalUnpaidAmount.toFixed(2)}
                             </p>
                             <p className="text-sm text-red-600 mt-1">
@@ -988,7 +988,7 @@ export default function PaymentsTable() {
                               <span className="w-2 h-2 rounded-full bg-orange-600"></span>
                               Outstanding
                             </p>
-                            <p className="text-4xl font-bold text-orange-600 mt-3">
+                            <p className="text-2xl font-bold text-orange-600 mt-3">
                               AED {summary.totalOutstanding.toFixed(2)}
                             </p>
                           </div>
@@ -1005,7 +1005,7 @@ export default function PaymentsTable() {
                 </div>
               </div>
             ) : (
-              <div className="text-center py-12 text-muted-foreground">
+              <div className="text-center py-8 text-muted-foreground">
                 No payment summary available for the selected date range.
               </div>
             )}

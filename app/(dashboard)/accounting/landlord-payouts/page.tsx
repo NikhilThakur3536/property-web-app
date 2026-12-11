@@ -33,7 +33,7 @@ export default function LandlordPayoutsPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Landlord payouts"
         subtitle="Rent collected on landlord-payee leases is owed to the landlord, not income. Prepare a payout, approve it, then mark it paid."

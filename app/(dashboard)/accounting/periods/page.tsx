@@ -17,7 +17,7 @@ export default function PeriodsPage() {
   const canCreate = can('FISCAL_YEAR', 'CREATE') && domainWide;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader
         title="Fiscal years & periods"
         subtitle="Each fiscal year has 12 monthly periods. Years are also created automatically when the first entry falls in them."

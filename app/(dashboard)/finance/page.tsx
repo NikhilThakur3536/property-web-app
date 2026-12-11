@@ -27,7 +27,7 @@ const lastDay = (month: string) => {
 
 export default function FinanceReportsPage() {
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 p-4 sm:p-5">
       <PageHeader title="Finance reports" subtitle="Building cost, collections and profit per building" />
       <Tabs defaultValue="pnl">
         <TabsList className="flex-wrap h-auto">
@@ -215,7 +215,7 @@ function CollectionSummary() {
             )}
           </TableBody>
         </Table>
-        <Table className="mt-6">
+        <Table className="mt-4">
           <TableHeader className="bg-gray-100">
             <TableRow>
               <TableHead>Charge category</TableHead>

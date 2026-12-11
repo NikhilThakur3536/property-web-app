@@ -137,13 +137,13 @@ const DashboardLayout = () => {
 
   if (dashLoading) {
     return (
-      <div className="p-6 space-y-8 bg-gray-50 min-h-screen">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="p-4 sm:p-5 space-y-4 bg-gray-50 min-h-screen">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
             <Skeleton key={i} className="h-32 rounded-xl" />
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Skeleton className="h-96 rounded-xl" />
           <Skeleton className="h-96 rounded-xl" />
         </div>
@@ -194,8 +194,8 @@ const DashboardLayout = () => {
   if (!dashboardData) return null;
 
   return (
-    <div className="p-6 space-y-8 min-h-screen">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+    <div className="p-4 sm:p-5 space-y-4 min-h-screen">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden h-32">
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
@@ -205,7 +205,7 @@ const DashboardLayout = () => {
             </div>
             <div className="flex items-center justify-center pr-6">
               <div className="bg-emerald-100 p-5 rounded-3xl">
-                <DollarSign className="h-8 w-8 text-green-600" />
+                <DollarSign className="h-6 w-6 text-green-600" />
               </div>
             </div>
           </div>
@@ -220,7 +220,7 @@ const DashboardLayout = () => {
             </div>
             <div className="flex items-center justify-center pr-6">
               <div className="bg-blue-100 p-5 rounded-3xl">
-                <Home className="h-8 w-8 text-blue-600" />
+                <Home className="h-6 w-6 text-blue-600" />
               </div>
             </div>
           </div>
@@ -235,7 +235,7 @@ const DashboardLayout = () => {
             </div>
             <div className="flex items-center justify-center pr-6">
               <div className="bg-purple-100 p-5 rounded-3xl">
-                <Calendar className="h-8 w-8 text-purple-600" />
+                <Calendar className="h-6 w-6 text-purple-600" />
               </div>
             </div>
           </div>
@@ -250,14 +250,14 @@ const DashboardLayout = () => {
             </div>
             <div className="flex items-center justify-center pr-6">
               <div className="bg-orange-100 p-5 rounded-3xl">
-                <FileText className="h-8 w-8 text-orange-600" />
+                <FileText className="h-6 w-6 text-orange-600" />
               </div>
             </div>
           </div>
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="max-h-[390px]">
           <CardHeader>
             <CardTitle className="text-xl">Booking Trends</CardTitle>
@@ -557,7 +557,7 @@ const DashboardLayout = () => {
                   ))
                 ) : payments.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                       No recent payments
                     </TableCell>
                   </TableRow>
@@ -614,7 +614,7 @@ const DashboardLayout = () => {
         </CardContent>
       </Card>
 
-      <Card className="col-span-full mt-8">
+      <Card className="col-span-full mt-4">
   <CardHeader className="flex flex-row items-center justify-between">
     <div>
       <CardTitle className="text-2xl">Recent Bookings</CardTitle>
@@ -748,7 +748,7 @@ const DashboardLayout = () => {
           {!dashLoading && 
            [...dashboardData.homeServiceBookings, ...dashboardData.amenityBookings].length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
+              <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                 No recent bookings
               </TableCell>
             </TableRow>
