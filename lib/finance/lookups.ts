@@ -2,8 +2,6 @@
  * Live name lookups for the finance screens: buildings, units, tenants, landlords, suppliers,
  * expense categories and accounts. Loaded once from the existing list APIs (see loadLookups)
  * and topped up from the objects the finance APIs embed in their responses.
- *
- * Screens that still run on sample data use `sampleLookups` (lib/mock) instead.
  */
 import type { Building, PartyType, Person, Unit } from './types';
 import { fullName, listAll, loc, type LocalizedName } from './http';

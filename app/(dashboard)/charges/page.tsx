@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Upload, Search, Edit } from 'lucide-react';
+import { Upload, Search } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -288,7 +288,6 @@ export default function UserChargesTable() {
                   <TableHead>Charge (AED)</TableHead>
                   <TableHead>Period</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -304,7 +303,7 @@ export default function UserChargesTable() {
                   ))
                 ) : charges.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
                       No user charges found
                     </TableCell>
                   </TableRow>
@@ -335,19 +334,6 @@ export default function UserChargesTable() {
                         <Badge variant={effectiveStatus(charge) === 'ACTIVE' ? 'default' : 'secondary'}>
                           {effectiveStatus(charge)}
                         </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
-                          onClick={() => {
-                            // TODO: Open edit modal when implemented
-                            toast.info('Edit functionality coming soon');
-                          }}
-                        >
-                          <Edit className="h-4 w-4 text-white" />
-                        </Button>
                       </TableCell>
                     </TableRow>
                   ))

@@ -166,58 +166,8 @@ export default function HomeServiceBookingsTable() {
   },[editDialogOpen])
 
 
-  const STATIC_DEPARTMENTS = [
-    { id: '1', name: { en: 'Maintenance Team', ar: 'فريق الصيانة' } },
-    { id: '2', name: { en: 'Cleaning Services', ar: 'خدمات التنظيف' } },
-    { id: '3', name: { en: 'Pest Control', ar: 'مكافحة الآفات' } },
-    { id: '4', name: { en: 'Electrical Team', ar: 'فريق الكهرباء' } },
-    { id: '5', name: { en: 'Plumbing Team', ar: 'فريق السباكة' } },
-  ];
-
-  const STATIC_USERS_BY_DEPARTMENT: Record<
-  string,
-  Array<{
-    id: string;
-    firstName: { en: string; ar: string };
-    lastName: { en: string; ar: string };
-  }>
-> = {
-  '1': [ 
-    { id: 'u101', firstName: { en: 'Ali', ar: 'علي' }, lastName: { en: 'Hassan', ar: 'حسن' } },
-    { id: 'u102', firstName: { en: 'Mohammed', ar: 'محمد' }, lastName: { en: 'Salem', ar: 'سالم' } },
-    { id: 'u103', firstName: { en: 'Omar', ar: 'عمر' }, lastName: { en: 'Khan', ar: 'خان' } },
-  ],
-  '2': [ 
-    { id: 'u201', firstName: { en: 'Fatima', ar: 'فاطمة' }, lastName: { en: 'Ahmed', ar: 'أحمد' } },
-    { id: 'u202', firstName: { en: 'Aisha', ar: 'عائشة' }, lastName: { en: 'Rahman', ar: 'رحمن' } },
-    { id: 'u203', firstName: { en: 'Mariam', ar: 'مريم' }, lastName: { en: 'Youssef', ar: 'يوسف' } },
-    { id: 'u204', firstName: { en: 'Sara', ar: 'سارة' }, lastName: { en: 'Ibrahim', ar: 'إبراهيم' } },
-  ],
-  '3': [ 
-    { id: 'u301', firstName: { en: 'Khaled', ar: 'خالد' }, lastName: { en: 'Mansour', ar: 'منصور' } },
-    { id: 'u302', firstName: { en: 'Youssef', ar: 'يوسف' }, lastName: { en: 'Farid', ar: 'فريد' } },
-  ],
-  '4': [ 
-    { id: 'u401', firstName: { en: 'Ibrahim', ar: 'إبراهيم' }, lastName: { en: 'Nasser', ar: 'ناصر' } },
-    { id: 'u402', firstName: { en: 'Hassan', ar: 'حسن' }, lastName: { en: 'Tarek', ar: 'طارق' } },
-    { id: 'u403', firstName: { en: 'Amr', ar: 'عمرو' }, lastName: { en: 'Mostafa', ar: 'مصطفى' } },
-  ],
-  '5': [ 
-    { id: 'u501', firstName: { en: 'Mahmoud', ar: 'محمود' }, lastName: { en: 'Abdel', ar: 'عبد' } },
-    { id: 'u502', firstName: { en: 'Karim', ar: 'كريم' }, lastName: { en: 'Sayed', ar: 'سيد' } },
-    { id: 'u503', firstName: { en: 'Ahmed', ar: 'أحمد' }, lastName: { en: 'Reda', ar: 'رضا' } },
-  ],
-};
-  
-  const [departmentUsers, setDepartmentUsers] = useState<typeof STATIC_USERS_BY_DEPARTMENT[string]>([]);
-
   useEffect(() => {
-    if (selectedDepartmentId) {
-      setDepartmentUsers(STATIC_USERS_BY_DEPARTMENT[selectedDepartmentId] || []);
-      setSelectedUserId('');
-    } else {
-      setDepartmentUsers([]);
-    }
+    setSelectedUserId('');
   }, [selectedDepartmentId]);
 
   useEffect(() => {
@@ -318,30 +268,6 @@ export default function HomeServiceBookingsTable() {
     }
   };
 
-  const handleAssignBooking = async () => {
-    if (!assigningBooking || !selectedUserId) {
-      toast.error('Please select a department and team member');
-      return;
-    }
-
-    await new Promise(resolve => setTimeout(resolve, 800));
-
-    const user = departmentUsers.find(u => u.id === selectedUserId);
-    const userName = user ? `${getName(user.firstName)} ${getName(user.lastName)}` : 'Unknown';
-
-    toast.success(
-      <div>
-        Booking assigned to <strong>{userName}</strong>
-        <br />
-        <small>Priority: <strong className={selectedPriority === 'URGENT' ? 'text-red-600' : 'text-blue-600'}>
-          {selectedPriority}
-        </strong></small>
-      </div>
-    );
-
-    setAssignDialogOpen(false);
-  };
-
   const handleDownloadReport = async () => {
     const params: any = {
       fromDate: reportFilters.fromDate || undefined,
@@ -390,7 +316,7 @@ export default function HomeServiceBookingsTable() {
 
   useEffect(()=>{
     if(selectedDepartmentId){
-      dispatch(listServiceProviders({limit:20,offset:0}))
+      dispatch(listServiceProviders({limit:100,offset:0,departmentId:selectedDepartmentId}))
     }
   },[selectedDepartmentId])
 
@@ -851,13 +777,8 @@ export default function HomeServiceBookingsTable() {
     }
 
     if (selectedUserId && hasProviderChanged) {
-      const user = departmentUsers.find(u => u.id === selectedUserId) ||
-                   provider.find(p => p.id === selectedUserId);
-      const userName = user
-        ? 'name' in user
-          ? user.name?.[currentLang] || 'Team Member'
-          : `${getName(user.firstName)} ${getName(user.lastName)}`
-        : 'Team Member';
+      const user = provider.find(p => p.id === selectedUserId);
+      const userName = user?.name?.[currentLang] || 'Team Member';
 
       toast.success(
         <div>

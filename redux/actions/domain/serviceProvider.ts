@@ -75,7 +75,7 @@ export interface ApiResponse<T> {
 
 export const listServiceProviders = createAsyncThunk<
   ServiceProviderListResponse,
-  { serviceId?: string; offset?: number; limit?: number,searchKey?: string },
+  { serviceId?: string; departmentId?: string; offset?: number; limit?: number,searchKey?: string },
   { rejectValue: string }
 >('serviceProvider/list', async (params, { rejectWithValue }) => {
   try {

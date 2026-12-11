@@ -7,14 +7,7 @@
  *
  * reportsApi (./reports) calls /accounting/report/*.
  *
- * sampleApi still serves sample data for screens whose backend is not built yet
- * (deposits, landlord payouts, finance dashboard, event queue, period close).
  */
-import * as common from '@/lib/mock/finance/common';
-import * as exp from '@/lib/mock/finance/expense';
-import * as col from '@/lib/mock/finance/collection';
-import * as acc from '@/lib/mock/finance/accounting';
-import * as rep from '@/lib/mock/finance/reports';
 import { rentRequest } from '@/redux/actions/domain/rent';
 import type {
   Account,
@@ -25,6 +18,7 @@ import type {
   CollectionPayment,
   CostCenter,
   ExpenseBill,
+  ExpenseBillLine,
   ExpenseCategory,
   ExpenseContract,
   ExpensePayment,
@@ -51,7 +45,7 @@ import {
   rememberVendor,
 } from './lookups';
 
-export const CURRENCY = common.CURRENCY;
+export const CURRENCY = 'AED';
 export { loadLookups, reloadLookups, RENT_CATEGORY_ID } from './lookups';
 export { FinanceApiError, uploadMedia } from './http';
 export { reportsApi, financeReportsApi } from './reports';
@@ -238,6 +232,40 @@ export type BillWrite = {
 };
 
 /* Expense: /expense/* */
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Contract total split per building (what the server resolves the contract buildings to). */
+function contractBuildingAmounts(c: { amountPerCycle: number; buildings: { buildingId: string; allocationType: string; amount?: number | null; percent?: number | null }[] }): Record<string, number> {
+  const out: Record<string, number> = {};
+  const equal = c.buildings.filter((b) => b.allocationType === 'EQUAL');
+  let fixed = 0;
+  for (const b of c.buildings) {
+    if (b.allocationType === 'FIXED') out[b.buildingId] = Number(b.amount ?? 0);
+    if (b.allocationType === 'PERCENT') out[b.buildingId] = round2((c.amountPerCycle * Number(b.percent ?? 0)) / 100);
+    if (b.allocationType !== 'EQUAL') fixed += out[b.buildingId];
+  }
+  const rest = Math.max(0, c.amountPerCycle - fixed);
+  equal.forEach((b) => (out[b.buildingId] = round2(rest / equal.length)));
+  return out;
+}
+
+/** Unit cost split for one bill line, over the live units (preview; the server recomputes on approval). */
+function allocateLine(line: Pick<ExpenseBillLine, 'id' | 'buildingId' | 'totalAmount' | 'unitAllocationMethod'>): UnitAllocation[] {
+  if (line.unitAllocationMethod === 'NONE') return [];
+  let units = lookups.unitsOf(line.buildingId);
+  if (line.unitAllocationMethod === 'OCCUPIED_EQUAL') units = units.filter((u) => u.tenantId);
+  if (!units.length) return [];
+  const basis = units.map((u) => (line.unitAllocationMethod === 'AREA' ? u.area : 1));
+  const total = basis.reduce((a, b) => a + b, 0);
+  if (!total) return [];
+  let left = line.totalAmount;
+  return units.map((u, i) => {
+    const amount = i === units.length - 1 ? round2(left) : round2((line.totalAmount * basis[i]) / total);
+    left -= amount;
+    return { lineId: line.id, buildingId: line.buildingId, propertyId: u.id, basisValue: basis[i], amount };
+  });
+}
+
 export const expenseApi = {
   listCategories: async () => (await listAll<any>('/expense/category/list')).map(mapCategory),
   saveCategory: async (c: CategoryWrite) => mapCategory(await post(c.id ? '/expense/category/update' : '/expense/category/create', c)),
@@ -309,8 +337,8 @@ export const expenseApi = {
     post<{ fromMonth: string; toMonth: string; rows: any[]; totals: { buildingCost: number; taxAmount: number } }>('/expense/report/building-expense-summary', f),
 
   /* client-side previews (the server recomputes on save) */
-  allocateLine: exp.allocateLine,
-  contractBuildingAmounts: exp.contractBuildingAmounts,
+  allocateLine,
+  contractBuildingAmounts,
 };
 
 /* ======================================================================= collection */
@@ -1075,69 +1103,3 @@ export const landlordPayoutApi = {
   markPaid: async (b: { payoutId: string; payoutDate: string; paymentMethod: string; reference?: string }) => mapPayout(await post('/landlord/payout/mark-paid', b)),
   void: async (payoutId: string, reason: string) => mapPayout(await post('/landlord/payout/void', { payoutId, reason })),
 };
-
-/* ======================================================================= sample data (no backend yet) */
-
-/** Lookups over the sample tables, for the screens that still run on sample data. */
-export const sampleLookups = {
-  buildings: common.BUILDINGS,
-  units: common.UNITS,
-  landlords: common.LANDLORDS,
-  tenants: common.TENANTS,
-  buildingName: common.buildingName,
-  unitLabel: common.unitLabel,
-  unitById: common.unitById,
-  unitsOf: common.unitsOf,
-  personName: common.personName,
-  personById: common.personById,
-  categoryName: rep.categoryName,
-  collectionCategoryName: rep.collectionCategoryName,
-  vendorName: (id: string | null | undefined) => exp.EXPENSE_VENDORS.find((v) => v.id === id)?.name ?? '—',
-  accountName: acc.accountName,
-  partyName: (type: PartyType | null | undefined, id: string | null | undefined) =>
-    !id ? '—' : type === 'VENDOR' ? exp.EXPENSE_VENDORS.find((v) => v.id === id)?.name ?? id : common.personName(id),
-  partyOptions: rep.partyOptions,
-  get today() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  },
-};
-
-const LATENCY = 250;
-const respond = <T>(v: T): Promise<T> => new Promise((r) => setTimeout(() => r(structuredClone(v)), LATENCY));
-
-export const sampleApi = {
-  /* finance dashboard */
-  buildingExpenseSummary: (month: string, buildingId?: string) => respond(rep.buildingExpenseSummary(month, buildingId)),
-  collectionSummary: (month: string, buildingId?: string) => respond(rep.collectionSummary(month, buildingId)),
-  buildingPnl: (from: string, to: string) => respond(rep.buildingPnl(from, to)),
-  vendorOutstanding: (asOf?: string) => respond(rep.vendorOutstanding(asOf)),
-  payerStatement: (type: PartyType, id: string, from: string, to: string) => respond(rep.partyStatement(type, id, from, to)),
-  /* accounting */
-  listAccounts: () => respond(acc.ACCOUNTS),
-  listJournals: () => respond(acc.JOURNALS),
-  listEvents: () => respond(acc.ACCOUNTING_EVENTS),
-  listFiscalYears: () => respond(acc.FISCAL_YEARS),
-  listDepositTxns: () => respond(acc.DEPOSIT_TXNS),
-  depositRegister: () => respond(rep.depositRegister()),
-  listLandlordPayouts: () => respond(acc.LANDLORD_PAYOUTS),
-  trialBalance: (from: string, to: string, buildingId?: string) => respond(rep.trialBalance(from, to, buildingId)),
-  generalLedger: (code: string, from: string, to: string, f?: { buildingId?: string; partyId?: string }) => respond(rep.generalLedger(code, from, to, f)),
-  profitLoss: (from: string, to: string, buildingId?: string) => respond(rep.profitLoss(from, to, buildingId)),
-  balanceSheet: (asOf: string) => respond(rep.balanceSheet(asOf)),
-  partyStatement: (type: PartyType, id: string, from: string, to: string) => respond(rep.partyStatement(type, id, from, to)),
-  arAging: (asOf?: string, buildingId?: string) => respond(rep.arAging(asOf, buildingId)),
-  arReconciliation: (asOf?: string) => respond(rep.arReconciliation(asOf)),
-  landlordBalances: () =>
-    respond(
-      common.LANDLORDS.map((l) => {
-        const gl = rep.generalLedger('LANDLORD_PAYABLE', '1900-01-01', '2999-12-31', { partyId: l.id });
-        const credited = gl.rows.reduce((a, r) => a + r.credit, 0);
-        const paid = gl.rows.reduce((a, r) => a + r.debit, 0);
-        return { landlordId: l.id, collected: Math.round(credited * 100) / 100, paidOut: Math.round(paid * 100) / 100, payable: gl.closing };
-      })
-    ),
-};
-
-/** collection-category usage on sample data (kept for the sample finance dashboard) */
-export const sampleCollection = { categoryUsage: () => respond(rep.collectionCategoryUsage()), listCategories: () => respond(col.COLLECTION_CATEGORIES) };

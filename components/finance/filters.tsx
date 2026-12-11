@@ -39,7 +39,7 @@ const parse = (s: string) => {
 };
 const shift = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
 
-/** Resolve a preset to concrete dates. "Today" is the app's current date (demo date while on mock data). */
+/** Resolve a preset to concrete dates. "Today" is the current date. */
 export function rangeFor(preset: DatePreset, todayStr = lookups.today): { from: string; to: string } {
   const t = parse(todayStr);
   switch (preset) {

@@ -204,7 +204,6 @@ export default function PropertiesTable() {
 
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
 
-  const mockTenants = [{ id: 'none', name: 'None' }, { id: '2', name: 'Omar Hassan' }];
 
   const fetchProperties = useCallback(
     (currentPage: number, search?: string) => {

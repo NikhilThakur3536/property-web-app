@@ -1,7 +1,7 @@
 /**
  * Types for the Expense, Collection and Accounting modules.
  * Field names follow the backend design (2026-12-01 expense-collection design, §4)
- * so the mock layer in lib/finance/api.ts can be swapped for real API calls.
+ * as returned by the backend (see lib/finance/api.ts).
  */
 
 export type PayerType = 'TENANT' | 'LANDLORD';
@@ -79,7 +79,7 @@ export interface ExpenseVendor {
   taxRegistrationNumber?: string;
   paymentTermsDays: number;
   bankDetails?: { bankName?: string; iban?: string; accountName?: string; swift?: string } | null;
-  /** not stored by the backend; kept optional for sample data */
+  /** not stored by the backend */
   categoryIds?: string[];
   status: 'ACTIVE' | 'INACTIVE';
   notes?: string;
@@ -145,7 +145,7 @@ export interface ExpenseBill {
   balanceAmount: number;
   billStatus: BillStatus;
   attachmentMediaId?: string | null;
-  /** sample data only */
+  /** not returned by the backend */
   attachmentName?: string | null;
   vendorName?: string;
   approvedAt: string | null;
@@ -173,7 +173,7 @@ export interface ExpensePayment {
   paymentMethod: PaymentMethod;
   transactionReference?: string;
   chequeNumber?: string;
-  /** sample data only */
+  /** not returned by the backend */
   paidFromAccountCode?: string;
   proofMediaId?: string | null;
   chequeDate?: string | null;

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { FlaskConical } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,7 +13,7 @@ import { lookups } from '@/lib/finance/api';
 
 export { money, fmtDate, humanize, StatCard, PageHeader, Field, NativeSelect, ActionDialog, Pager, TableSkeleton } from '@/components/rent-inventory/shared';
 
-/** Loads data from lib/finance/api.ts. setData lets pages apply demo actions locally. */
+/** Loads data from lib/finance/api.ts. setData lets pages update the loaded rows locally. */
 export function useQuery<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,16 +47,6 @@ export async function attempt<T>(fn: () => Promise<T>, success?: string): Promis
     toast.error(e?.message || 'Something went wrong');
     return false;
   }
-}
-
-/** Small label for screens whose backend is not built yet. */
-export function SampleNotice({ what = 'This screen' }: { what?: string }) {
-  return (
-    <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
-      <FlaskConical className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-      <span>{what} shows sample data. It will switch to live figures when its backend API is released.</span>
-    </div>
-  );
 }
 
 export const PER_PAGE = 15;
@@ -214,7 +203,7 @@ export function BuildingSelect({
   onChange: (v: string) => void;
   className?: string;
   placeholder?: string;
-  /** defaults to the live buildings; sample-data screens pass their own */
+  /** defaults to the live buildings */
   buildings?: { id: string; name: string }[];
 }) {
   return <NativeSelect value={value} onChange={onChange} options={(buildings ?? lookups.buildings).map((b) => ({ value: b.id, label: b.name }))} placeholder={placeholder} className={cn('sm:w-52', className)} />;
