@@ -438,13 +438,13 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon" className="w-[250px] bg-white border-r">
       <SidebarHeader className="p-3 border-b bg-gray-50">
-        <div className="flex items-center gap-3 w-full group-data-[state=collapsed]:justify-center">
-          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white text-lg font-bold flex items-center justify-center shrink-0 group-data-[state=collapsed]:hidden" aria-hidden="true">
+        <div className="flex items-center gap-2 w-full group-data-[state=collapsed]:justify-center">
+          <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white text-lg font-bold flex items-center justify-center shrink-0 group-data-[state=collapsed]:hidden" aria-hidden="true">
             N
           </div>
-          <div className="flex flex-col gap-[0.1rem] items-start justify-center transform -translate-y-1 group-data-[state=collapsed]:hidden">
-            <span className="text-lg font-semibold">Nestly</span>
-            <span className="text-[.6rem] text-muted-foreground">Domain Dashboard</span>
+          <div className="flex min-w-0 flex-col gap-[0.1rem] items-start justify-center group-data-[state=collapsed]:hidden">
+            <span className="whitespace-nowrap text-[13px] font-semibold leading-tight">Property Management</span>
+            <span className="text-[.6rem] text-muted-foreground">Dashboard</span>
           </div>
           <div className="ml-auto">
             <SidebarTrigger />
