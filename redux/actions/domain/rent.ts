@@ -246,13 +246,27 @@ export const terminateRentAgreement = thunk<unknown, { rentAgreementId: string; 
 
 /* ---------------- Invoices ---------------- */
 
+/** The API names these invoiceStatus / paidAmount / balanceAmount (its `status` is the record flag, always ACTIVE). */
+export const normalizeInvoice = <T extends Record<string, any>>(i: T): T =>
+  i && typeof i === 'object'
+    ? {
+        ...i,
+        status: i.invoiceStatus ?? i.status,
+        amountPaid: i.paidAmount ?? i.amountPaid,
+        balanceDue: i.balanceAmount ?? i.balanceDue,
+      }
+    : i;
+
 export const listRentInvoices = thunk<
   ListResponse<RentInvoice>,
   ListParams & { status?: InvoiceStatus | ''; invoiceType?: string; dueFrom?: string; dueTo?: string; rentAgreementId?: string }
->('rent/invoice/list', (p) => rentRequest('post', '/rent/invoice/list', clean({ limit: 10, offset: 0, ...p })));
+>('rent/invoice/list', async (p) => {
+  const r = await rentRequest<ListResponse<RentInvoice>>('post', '/rent/invoice/list', clean({ limit: 10, offset: 0, ...p }));
+  return { ...r, rows: (r.rows ?? []).map(normalizeInvoice) };
+});
 
-export const getRentInvoice = thunk<RentInvoice, string>('rent/invoice/get', (id) =>
-  rentRequest('get', `/rent/invoice/${encodeURIComponent(id)}`)
+export const getRentInvoice = thunk<RentInvoice, string>('rent/invoice/get', async (id) =>
+  normalizeInvoice(await rentRequest<RentInvoice>('get', `/rent/invoice/${encodeURIComponent(id)}`))
 );
 
 /** Idempotent: `created:false` when the period already has an invoice. */

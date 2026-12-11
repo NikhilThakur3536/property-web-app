@@ -82,8 +82,8 @@ export const num = (v: unknown): number => {
 
 export const dateOnly = (v: unknown): string => (v ? String(v).slice(0, 10) : '');
 
-export const fullName = (u: { firstName?: string; lastName?: string; name?: LocalizedName; email?: string } | null | undefined) =>
-  !u ? '' : [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || loc(u.name) || u.email || '';
+export const fullName = (u: { firstName?: LocalizedName; lastName?: LocalizedName; name?: LocalizedName; email?: string } | null | undefined) =>
+  !u ? '' : [loc(u.firstName), loc(u.lastName)].filter(Boolean).join(' ').trim() || loc(u.name) || u.email || '';
 
 /** Uploads one file through the existing /media/upload endpoint and returns its media id and url. */
 export async function uploadMedia(file: File): Promise<{ id: string; url: string }> {

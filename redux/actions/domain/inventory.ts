@@ -181,6 +181,12 @@ export const removeUnitItems = thunk<unknown, { propertyId: string; itemIds: str
 
 /* ---------------- Checklists ---------------- */
 
+/** The API names the state checklistStatus (its `status` is the record flag, always ACTIVE). */
+export const normalizeChecklist = <T extends Record<string, any>>(c: T): T =>
+  c && typeof c === 'object'
+    ? { ...c, status: c.checklistStatus ?? c.status, hasBaseline: c.hasBaseline ?? !!c.baselineChecklistId }
+    : c;
+
 export const listChecklists = thunk<
   ListResponse<Checklist>,
   {
@@ -192,10 +198,13 @@ export const listChecklists = thunk<
     status?: ChecklistStatus | '';
     includeHistory?: boolean;
   }
->('inventory/checklist/list', (p) => rentRequest('post', '/inventory/checklist/list', clean({ limit: 10, offset: 0, ...p })));
+>('inventory/checklist/list', async (p) => {
+  const r = await rentRequest<ListResponse<Checklist>>('post', '/inventory/checklist/list', clean({ limit: 10, offset: 0, ...p }));
+  return { ...r, rows: (r.rows ?? []).map(normalizeChecklist) };
+});
 
-export const getChecklist = thunk<Checklist, string>('inventory/checklist/get', (id) =>
-  rentRequest('get', `/inventory/checklist/${encodeURIComponent(id)}`)
+export const getChecklist = thunk<Checklist, string>('inventory/checklist/get', async (id) =>
+  normalizeChecklist(await rentRequest<Checklist>('get', `/inventory/checklist/${encodeURIComponent(id)}`))
 );
 
 export const createChecklist = thunk<

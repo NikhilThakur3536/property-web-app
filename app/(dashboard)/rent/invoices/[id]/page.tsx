@@ -140,11 +140,14 @@ export default function InvoiceDetailPage() {
               ['Type', humanize(inv.invoiceType)],
               ['Period', inv.periodStart ? `${fmtDate(inv.periodStart)} – ${fmtDate(inv.periodEnd)}` : '—'],
               ['Due date', fmtDate(inv.dueDate)],
+              ['Issued', fmtDate(inv.issueDate)],
+              ['Subtotal', money(inv.subtotal, cur)],
               ['Discount', money(inv.discountAmount, cur)],
               ['Tax', money(inv.taxAmount, cur)],
               ['Late fee', money(inv.lateFeeAmount, cur)],
               ['Total', money(inv.totalAmount, cur)],
               ['Paid', money(inv.amountPaid, cur)],
+              ...(Number(inv.writtenOffAmount) > 0 ? [['Written off', money(inv.writtenOffAmount, cur)]] : []),
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4">
                 <span className="text-muted-foreground">{k}</span>

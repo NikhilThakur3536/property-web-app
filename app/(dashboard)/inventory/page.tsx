@@ -127,20 +127,22 @@ function Checklists() {
         <Table>
           <TableHeader className="bg-gray-100">
             <TableRow>
+              <TableHead>Checklist</TableHead>
               <TableHead>Unit</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Tenant</TableHead>
               <TableHead>Inspection</TableHead>
+              <TableHead>Tenant response</TableHead>
               <TableHead>Version</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {checklistsLoading ? (
-              <TableSkeleton cols={6} />
+              <TableSkeleton cols={8} />
             ) : checklists.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
                   No checklists found
                 </TableCell>
               </TableRow>
@@ -148,13 +150,32 @@ function Checklists() {
               checklists.map((c: Checklist) => (
                 <TableRow key={c.id}>
                   <TableCell>
-                    <Link href={`/inventory/checklists/${c.id}`} className="font-medium text-emerald-700 hover:underline">
-                      {unitName(c.property, lang, c.propertyId)}
+                    <Link href={`/inventory/checklists/${c.id}`} className="font-medium text-emerald-700 hover:underline whitespace-nowrap">
+                      {c.checklistNumber || c.id.slice(0, 8)}
                     </Link>
                   </TableCell>
+                  <TableCell>
+                    <div className="font-medium">{unitName(c.property, lang, c.propertyId)}</div>
+                    <div className="text-xs text-muted-foreground">{[c.property?.unit ? `Unit ${c.property.unit}` : '', c.building ? tr(c.building.name, lang) : ''].filter(Boolean).join(' · ')}</div>
+                  </TableCell>
                   <TableCell>{humanize(c.checklistType)}</TableCell>
-                  <TableCell>{personName(c.tenant, lang)}</TableCell>
-                  <TableCell>{fmtDate(c.inspectionDate)}</TableCell>
+                  <TableCell>
+                    <div>{personName(c.tenant, lang)}</div>
+                    <div className="text-xs text-muted-foreground">{c.tenant?.email ?? ''}</div>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">{fmtDate(c.inspectionDate)}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {c.tenantRespondedAt ? (
+                      fmtDate(c.tenantRespondedAt)
+                    ) : c.sentToTenantAt ? (
+                      <>
+                        Awaiting
+                        {c.tenantResponseDueAt && <div className="text-xs text-muted-foreground">due {fmtDate(c.tenantResponseDueAt)}</div>}
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </TableCell>
                   <TableCell>v{c.version ?? 1}</TableCell>
                   <TableCell>
                     <StatusBadge status={c.status} />
@@ -223,7 +244,7 @@ function Templates({ isAdmin }: { isAdmin: boolean }) {
   const run = useRun();
   const lang = useLang();
   const { templates, templatesLoading } = useSelector((s: RootState) => s.inventory);
-  const buildings = useOptions('building', undefined, isAdmin);
+  const buildings = useOptions('building');
   const [edit, setEdit] = useState<{ id?: string; name: string; nameAr: string; buildingId: string; isDefault: boolean; items: TemplateItem[] } | null>(null);
   const [remove, setRemove] = useState<InventoryTemplate | null>(null);
 
@@ -264,28 +285,35 @@ function Templates({ isAdmin }: { isAdmin: boolean }) {
           <TableHeader className="bg-gray-100">
             <TableRow>
               <TableHead>Name</TableHead>
+              <TableHead>Description</TableHead>
               <TableHead>Scope</TableHead>
-              <TableHead>Items</TableHead>
+              <TableHead>Created</TableHead>
               <TableHead>Default</TableHead>
               {isAdmin && <TableHead className="text-right">Actions</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {templatesLoading ? (
-              <TableSkeleton cols={isAdmin ? 5 : 4} />
+              <TableSkeleton cols={isAdmin ? 6 : 5} />
             ) : templates.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
                   No templates yet
                 </TableCell>
               </TableRow>
             ) : (
               templates.map((t) => (
                 <TableRow key={t.id}>
-                  <TableCell className="font-medium">{tr(t.name, lang)}</TableCell>
-                  <TableCell>{t.buildingId ? tr(t.building?.name, lang) || 'One building' : 'All buildings'}</TableCell>
-                  <TableCell>{t.items?.length ?? t.itemCount ?? '—'}</TableCell>
-                  <TableCell>{t.isDefault ? <StatusBadge status="ACTIVE" /> : '—'}</TableCell>
+                  <TableCell>
+                    <div className="font-medium">{tr(t.name, lang) || '—'}</div>
+                    {t.name?.ar && t.name.ar !== t.name.en && lang !== 'ar' && <div className="text-xs text-muted-foreground" dir="rtl">{t.name.ar}</div>}
+                  </TableCell>
+                  <TableCell className="max-w-xs truncate text-muted-foreground">{tr(t.description, lang) || '—'}</TableCell>
+                  <TableCell>
+                    {t.buildingId ? buildings.find((b) => b.value === t.buildingId)?.label || 'One building' : 'All buildings'}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">{fmtDate(t.createdAt)}</TableCell>
+                  <TableCell>{t.isDefault ? <span className="inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">Default</span> : '—'}</TableCell>
                   {isAdmin && (
                     <TableCell className="text-right space-x-1">
                       <Button size="icon" variant="ghost" onClick={() => openEdit(t)}>

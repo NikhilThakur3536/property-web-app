@@ -218,15 +218,16 @@ export default function CollectionPage() {
                 <TableHead>Period</TableHead>
                 <TableHead>Due</TableHead>
                 <TableHead className="text-right">Total (AED)</TableHead>
+                <TableHead className="text-right">Paid</TableHead>
                 <TableHead className="text-right">Balance</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableSkeleton cols={10} />
+                <TableSkeleton cols={11} />
               ) : pageRows.length === 0 ? (
-                <EmptyRow cols={10} text="No invoices match these filters." />
+                <EmptyRow cols={11} text="No invoices match these filters." />
               ) : (
                 pageRows.map((i) => (
                   <TableRow key={i.id}>
@@ -235,7 +236,7 @@ export default function CollectionPage() {
                     </TableCell>
                     <TableCell>
                       <RowLink href={i.href ?? `/collection/invoices/${i.id}`}>{i.invoiceNumber}</RowLink>
-                      <div className="text-xs text-muted-foreground">{humanize(i.invoiceType)}</div>
+                      <div className="text-xs text-muted-foreground">{humanize(i.invoiceType)}{i.billingCycle && i.invoiceType === 'RECURRING' ? ` · ${humanize(i.billingCycle)}` : ''}</div>
                       <div className="mt-1 flex flex-wrap gap-1">
                         {[...new Set(i.items.map((x) => x.collectionCategoryId))].map((c) => (
                           <span key={c ?? 'none'} className="rounded-full bg-emerald-50 px-1.5 py-0 text-[10px] font-medium text-emerald-700">
@@ -246,6 +247,7 @@ export default function CollectionPage() {
                     </TableCell>
                     <TableCell>
                       {payer(i)}
+                      {i.payerContact && <div className="text-xs text-muted-foreground">{i.payerContact}</div>}
                       <div className="mt-0.5">
                         <FinBadge status={i.payerType} className="text-[10px] px-1.5 py-0" />
                       </div>
@@ -257,11 +259,13 @@ export default function CollectionPage() {
                       <UnitList labels={units(i)} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{fmtDate(i.periodStart).slice(3)}</TableCell>
-                    <TableCell className={`whitespace-nowrap ${i.invoiceStatus === 'OVERDUE' ? 'text-red-600 font-medium' : ''}`}>{fmtDate(i.dueDate)}</TableCell>
+                    <TableCell className={`whitespace-nowrap ${i.invoiceStatus === 'OVERDUE' ? 'text-red-600 font-medium' : ''}`}>{fmtDate(i.dueDate)}<div className="text-xs font-normal text-muted-foreground">Issued {fmtDate(i.issueDate)}</div></TableCell>
                     <TableCell className="text-right tabular-nums">{amt(i.totalAmount)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{amt(i.balanceAmount)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{amt(i.paidAmount)}</TableCell>
+                    <TableCell className="text-right tabular-nums font-semibold">{amt(i.balanceAmount)}</TableCell>
                     <TableCell>
                       <FinBadge status={i.invoiceStatus} />
+                      {i.lastReminderAt && <div className="mt-0.5 text-[10px] text-muted-foreground">Reminded {fmtDate(i.lastReminderAt)}</div>}
                     </TableCell>
                   </TableRow>
                 ))

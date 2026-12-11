@@ -264,6 +264,8 @@ export interface CollectionInvoice {
   items: CollectionInvoiceItem[];
   /** payer / unit names embedded by the API (list rows have no items) */
   payerName?: string;
+  payerContact?: string;
+  billingCycle?: string;
   unitLabels?: string[];
   cancelReason?: string | null;
   notes?: string | null;

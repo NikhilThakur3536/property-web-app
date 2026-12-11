@@ -38,9 +38,9 @@ import {
   useRun,
 } from './shared';
 
-export const AGREEMENT_STATUSES = ['DRAFT', 'ACTIVE', 'ON_HOLD', 'TERMINATED'] as const;
+export const AGREEMENT_STATUSES = ['DRAFT', 'ACTIVE', 'ON_HOLD', 'ENDED', 'TERMINATED'] as const;
 export const INVOICE_STATUSES = ['UPCOMING', 'DUE', 'OVERDUE', 'PARTIALLY_PAID', 'PAID', 'CANCELLED', 'WAIVED'] as const;
-export const INVOICE_TYPES = ['RECURRING', 'ONE_OFF', 'PRORATED', 'FINAL', 'DAMAGE'] as const;
+export const INVOICE_TYPES = ['RECURRING', 'ONE_OFF', 'FINAL_SETTLEMENT'] as const;
 export const PAYMENT_STATUSES = ['PENDING', 'PENDING_VERIFICATION', 'COMPLETED', 'FAILED', 'REJECTED', 'REFUNDED'] as const;
 export const OFFLINE_METHODS = ['CASH', 'CHEQUE', 'BANK_TRANSFER', 'OTHER'] as const;
 
@@ -180,6 +180,7 @@ export function chargesForApi(charges: RentCharge[], onlyChanges = false): RentC
 
 export function AgreementsTable({ rows, loading }: { rows: RentAgreement[]; loading?: boolean }) {
   const lang = useLang();
+  const COLS = 8;
   return (
     <div className="rounded-md border overflow-x-auto">
       <Table>
@@ -188,17 +189,19 @@ export function AgreementsTable({ rows, loading }: { rows: RentAgreement[]; load
             <TableHead>Agreement</TableHead>
             <TableHead>Unit</TableHead>
             <TableHead>Tenant</TableHead>
+            <TableHead>Landlord</TableHead>
             <TableHead>Period</TableHead>
             <TableHead>Billing</TableHead>
+            <TableHead className="text-right">Deposit</TableHead>
             <TableHead>Status</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {loading ? (
-            <TableSkeleton cols={6} />
+            <TableSkeleton cols={COLS} />
           ) : rows.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+              <TableCell colSpan={COLS} className="text-center py-12 text-muted-foreground">
                 No agreements found
               </TableCell>
             </TableRow>
@@ -206,20 +209,41 @@ export function AgreementsTable({ rows, loading }: { rows: RentAgreement[]; load
             rows.map((a) => (
               <TableRow key={a.id}>
                 <TableCell>
-                  <Link href={`/rent/agreements/${a.id}`} className="font-medium text-emerald-700 hover:underline">
+                  <Link href={`/rent/agreements/${a.id}`} className="font-medium text-emerald-700 hover:underline whitespace-nowrap">
                     {a.agreementNumber || a.id.slice(0, 8)}
                   </Link>
                 </TableCell>
-                <TableCell>{unitName(a.property, lang, a.propertyId)}</TableCell>
-                <TableCell>{personName(a.tenant, lang)}</TableCell>
                 <TableCell>
+                  <div className="font-medium">{unitName(a.property, lang, a.propertyId)}</div>
+                  <div className="text-xs text-muted-foreground">{a.building ? tr(a.building.name, lang) : ''}</div>
+                </TableCell>
+                <TableCell>
+                  <div>{personName(a.tenant, lang)}</div>
+                  <div className="text-xs text-muted-foreground">{a.tenant?.phoneNumber ?? a.tenant?.email ?? ''}</div>
+                  {a.payerType === 'LANDLORD' && <div className="text-xs text-muted-foreground">Landlord pays</div>}
+                </TableCell>
+                <TableCell>
+                  <div>{personName(a.landlord, lang)}</div>
+                  <div className="text-xs text-muted-foreground">Rent to {a.payeeType === 'LANDLORD' ? 'landlord' : 'domain'}</div>
+                </TableCell>
+                <TableCell className="whitespace-nowrap">
                   {fmtDate(a.startDate)} – {a.endDate ? fmtDate(a.endDate) : 'open'}
                 </TableCell>
                 <TableCell>
                   {humanize(a.billingCycle)} · day {a.dueDay ?? '—'}
+                  {a.firstPeriodMode && <div className="text-xs text-muted-foreground">First period {humanize(a.firstPeriodMode)}</div>}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {money(a.securityDeposit)}
+                  {a.depositStatus && a.depositStatus !== 'NONE' && (
+                    <div className="text-xs text-muted-foreground">
+                      {humanize(a.depositStatus)}
+                      {a.depositHeldAmount !== undefined && ` · held ${money(a.depositHeldAmount)}`}
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell>
-                  <StatusBadge status={a.status} />
+                  <StatusBadge status={a.status ?? a.agreementStatus} />
                 </TableCell>
               </TableRow>
             ))
@@ -260,16 +284,17 @@ export function InvoicesTable({
             <TableHead>Period</TableHead>
             <TableHead>Due</TableHead>
             <TableHead className="text-right">Total</TableHead>
+            <TableHead className="text-right">Paid</TableHead>
             <TableHead className="text-right">Balance</TableHead>
             <TableHead>Status</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {loading ? (
-            <TableSkeleton cols={selectable ? 9 : 8} />
+            <TableSkeleton cols={selectable ? 10 : 9} />
           ) : rows.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+              <TableCell colSpan={10} className="text-center py-12 text-muted-foreground">
                 No invoices found
               </TableCell>
             </TableRow>
@@ -297,12 +322,27 @@ export function InvoicesTable({
                       <span className="ml-2 text-xs text-muted-foreground">{humanize(inv.invoiceType)}</span>
                     )}
                   </TableCell>
-                  <TableCell>{unitName(inv.property ?? inv.agreement?.property, lang, inv.agreement?.propertyId)}</TableCell>
-                  <TableCell>{personName(inv.tenant ?? inv.agreement?.tenant, lang)}</TableCell>
-                  <TableCell>{inv.periodStart ? `${fmtDate(inv.periodStart)} – ${fmtDate(inv.periodEnd)}` : '—'}</TableCell>
-                  <TableCell>{fmtDate(inv.dueDate)}</TableCell>
-                  <TableCell className="text-right">{money(inv.totalAmount, cur)}</TableCell>
-                  <TableCell className="text-right font-semibold">{money(invoiceBalance(inv), cur)}</TableCell>
+                  <TableCell>
+                    <div className="font-medium">{unitName(inv.property ?? inv.agreement?.property, lang, inv.propertyId ?? inv.agreement?.propertyId)}</div>
+                    <div className="text-xs text-muted-foreground">{inv.building ? tr(inv.building.name, lang) : ''}</div>
+                  </TableCell>
+                  <TableCell>
+                    <div>{personName(inv.tenant ?? inv.agreement?.tenant, lang)}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {inv.payerType === 'LANDLORD' ? 'Landlord pays · ' : ''}Rent to {inv.payeeType === 'LANDLORD' ? 'landlord' : 'domain'}
+                    </div>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">{inv.periodStart ? `${fmtDate(inv.periodStart)} – ${fmtDate(inv.periodEnd)}` : '—'}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {fmtDate(inv.dueDate)}
+                    {inv.issueDate && <div className="text-xs text-muted-foreground">Issued {fmtDate(inv.issueDate)}</div>}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {money(inv.totalAmount, cur)}
+                    {Number(inv.lateFeeAmount) > 0 && <div className="text-xs text-muted-foreground">incl. late fee {money(inv.lateFeeAmount, cur)}</div>}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{money(inv.amountPaid, cur)}</TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">{money(invoiceBalance(inv), cur)}</TableCell>
                   <TableCell>
                     <StatusBadge status={inv.status} />
                   </TableCell>
