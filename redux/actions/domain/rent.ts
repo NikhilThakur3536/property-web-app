@@ -11,7 +11,7 @@ export type Bilingual = { en: string; ar?: string };
 export type AgreementStatus = 'DRAFT' | 'ACTIVE' | 'ON_HOLD' | 'TERMINATED' | 'ENDED';
 export type InvoiceStatus = 'UPCOMING' | 'DUE' | 'OVERDUE' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELLED' | 'WAIVED';
 export type PaymentStatus = 'PENDING' | 'PENDING_VERIFICATION' | 'COMPLETED' | 'FAILED' | 'REJECTED' | 'REFUNDED';
-export type PaymentMethod = 'CASH' | 'CHEQUE' | 'BANK_TRANSFER' | 'OTHER';
+export type PaymentMethod = 'CASH' | 'CHEQUE' | 'BANK_TRANSFER' | 'UPI' | 'CARD' | 'OTHER';
 export type ChargeType = 'BASE_RENT' | 'PARKING' | 'AMENITY' | 'SERVICE_CHARGE' | 'UTILITY' | 'TAX' | 'DAMAGE' | 'OTHER';
 
 export interface RentCharge {
@@ -314,6 +314,10 @@ export const recordRentPayment = thunk<
     transactionReference?: string;
     paymentDate?: string;
     proofMediaId?: string;
+    bankName?: string;
+    bankAccountRef?: string;
+    chequeNumber?: string;
+    chequeDate?: string;
     notes?: string;
     /** cash or bank account that received the money (default: the method's default account) */
     depositAccountId?: string | null;
@@ -360,7 +364,6 @@ export async function openRentDocument(path: string) {
   }
 }
 export const openInvoiceDocument = (id: string) => openRentDocument(`/rent/invoice/${encodeURIComponent(id)}/pdf`);
-export const openPaymentReceipt = (id: string) => openRentDocument(`/rent/payment/${encodeURIComponent(id)}/receipt`);
 
 /** Downloads the invoices .xlsx export. */
 export async function exportRentInvoices(filters: Record<string, any>) {

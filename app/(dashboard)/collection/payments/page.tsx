@@ -1,5 +1,7 @@
 'use client';
 
+import { DownloadButton } from '@/components/finance/download-button';
+import { download, downloadFile } from '@/lib/finance/http';
 import { useMemo, useState } from 'react';
 import { Check, Clock, Paperclip, Plus, Receipt, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +10,7 @@ import { RENT_CATEGORY_ID, collectionApi, lookups } from '@/lib/finance/api';
 import { usePermissions } from '@/components/finance/permissions';
 import type { CollectionPayment } from '@/lib/finance/types';
 import { ActionDialog, BuildingSelect, EmptyRow, FinBadge, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, attempt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { PaymentInfoText } from '@/components/finance/payment-details';
 import { RecordCollectionPaymentDialog } from '@/components/finance/collection-dialogs';
 
 const PER_PAGE = 10;
@@ -51,11 +54,14 @@ export default function CollectionPaymentsPage() {
         title="Collection payments"
         subtitle="Every payment received for rent and building charges: online, by uploaded proof or recorded by staff"
         actions={
-          can('COLLECTION_PAYMENT', 'CREATE') && (
-            <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setOpen(true)}>
-              <Plus className="h-4 w-4 mr-1" /> Record payment
-            </Button>
-          )
+          <>
+            <DownloadButton label="Export" run={() => download('/collection/payment/export', { buildingId: f.buildingId, paymentStatus: f.status }, `collection-payments-${lookups.today}.xlsx`)} />
+            {can('COLLECTION_PAYMENT', 'CREATE') && (
+              <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setOpen(true)}>
+                <Plus className="h-4 w-4 mr-1" /> Record payment
+              </Button>
+            )}
+          </>
         }
       />
       <div className="grid gap-4 sm:grid-cols-3">
@@ -67,7 +73,7 @@ export default function CollectionPaymentsPage() {
         <div className="space-y-4 pt-2">
           <div className="flex flex-col sm:flex-row gap-3">
             <NativeSelect value={f.status} onChange={(v) => { setF({ ...f, status: v }); setPage(1); }} options={['PENDING', 'PENDING_VERIFICATION', 'COMPLETED', 'FAILED', 'REJECTED', 'REFUNDED']} placeholder="All statuses" className="sm:w-56" />
-            <NativeSelect value={f.method} onChange={(v) => { setF({ ...f, method: v }); setPage(1); }} options={['STRIPE', 'BANK_TRANSFER', 'CHEQUE', 'CASH', 'OTHER']} placeholder="All methods" className="sm:w-44" />
+            <NativeSelect value={f.method} onChange={(v) => { setF({ ...f, method: v }); setPage(1); }} options={['STRIPE', 'BANK_TRANSFER', 'CHEQUE', 'CASH', 'UPI', 'CARD', 'OTHER']} placeholder="All methods" className="sm:w-44" />
             <NativeSelect value={f.categoryId} onChange={(v) => { setF({ ...f, categoryId: v }); setPage(1); }} options={SOURCES} placeholder="All categories" className="sm:w-48" />
             <BuildingSelect value={f.buildingId} onChange={(v) => { setF({ ...f, buildingId: v }); setPage(1); }} />
           </div>
@@ -114,6 +120,7 @@ export default function CollectionPaymentsPage() {
                     <TableCell>
                       {humanize(p.method)}
                       <div className="text-xs text-muted-foreground">by {p.recordedByType.toLowerCase().replace('_', ' ')}</div>
+                      <PaymentInfoText info={p} />
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col">
@@ -136,7 +143,16 @@ export default function CollectionPaymentsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-1">
-                        {p.proofMediaId && (
+                        {p.paymentStatus === 'COMPLETED' && p.source !== 'DIRECT' && (
+                          <DownloadButton
+                            size="icon"
+                            variant="ghost"
+                            title="Receipt PDF"
+                            icon={<Receipt className="h-4 w-4" />}
+                            run={() => downloadFile(p.source === 'RENT' ? `/rent/payment/${p.id}/receipt/download` : `/collection/payment/${p.id}/receipt-pdf`, `receipt-${p.receiptNumber}.pdf`)}
+                          />
+                        )}
+                        {p.proofMediaId && !p.proofUrl && (
                           <span className="inline-flex h-9 w-9 items-center justify-center text-muted-foreground" title="Proof uploaded">
                             <Paperclip className="h-4 w-4" />
                           </span>

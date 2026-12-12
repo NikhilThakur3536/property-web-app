@@ -5,10 +5,9 @@ import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { expenseApi, lookups } from '@/lib/finance/api';
-import type { ExpenseBill, ExpensePayment, ExpenseVendor, PaymentMethod } from '@/lib/finance/types';
+import type { ExpenseBill, ExpensePayment, ExpenseVendor } from '@/lib/finance/types';
 import { ActionDialog, EmptyRow, Field, NativeSelect, amt, attempt, fmtDate, money } from './ui';
-
-const METHODS: PaymentMethod[] = ['BANK_TRANSFER', 'CHEQUE', 'CASH', 'CARD', 'OTHER'];
+import { PAYMENT_METHODS, PaymentDetailFields, emptyPaymentDetails, resolvePaymentDetails, type PaymentDetailsState } from './payment-details';
 
 /**
  * Record a payment to a supplier and allocate it across that supplier's open bills
@@ -33,7 +32,8 @@ export function RecordSupplierPaymentDialog({
   onSaved: (p: ExpensePayment) => void;
 }) {
   const [vendorId, setVendorId] = useState(fixedVendorId ?? '');
-  const [form, setForm] = useState({ amount: '', paymentDate: lookups.today, paymentMethod: 'BANK_TRANSFER', reference: '', chequeNumber: '', chequeDate: '', notes: '' });
+  const [form, setForm] = useState({ amount: '', paymentDate: lookups.today, paymentMethod: 'BANK_TRANSFER', reference: '', notes: '' });
+  const [details, setDetails] = useState<PaymentDetailsState>(emptyPaymentDetails);
   const [alloc, setAlloc] = useState<Record<string, string>>({});
 
   const openBills = useMemo(
@@ -47,7 +47,8 @@ export function RecordSupplierPaymentDialog({
   useEffect(() => {
     if (!open) return;
     setVendorId(fixedVendorId ?? '');
-    setForm((f) => ({ ...f, amount: '', reference: '', chequeNumber: '', chequeDate: '', notes: '' }));
+    setForm((f) => ({ ...f, amount: '', reference: '', notes: '' }));
+    setDetails(emptyPaymentDetails);
     setAlloc({});
   }, [open, fixedVendorId]);
 
@@ -109,15 +110,14 @@ export function RecordSupplierPaymentDialog({
           return false;
         }
         const saved = await attempt(
-          () =>
+          async () =>
             expenseApi.recordPayment({
               vendorId,
               paymentDate: form.paymentDate,
               amount,
               paymentMethod: form.paymentMethod,
               transactionReference: form.reference || undefined,
-              chequeNumber: form.chequeNumber || undefined,
-              chequeDate: form.chequeDate || null,
+              ...(await resolvePaymentDetails(form.paymentMethod, details)),
               notes: form.notes || undefined,
               allocations,
             }),
@@ -138,23 +138,13 @@ export function RecordSupplierPaymentDialog({
           <Input type="date" max={lookups.today} value={form.paymentDate} onChange={(e) => set('paymentDate')(e.target.value)} />
         </Field>
         <Field label="Method">
-          <NativeSelect value={form.paymentMethod} onChange={set('paymentMethod')} options={METHODS} />
+          <NativeSelect value={form.paymentMethod} onChange={set('paymentMethod')} options={PAYMENT_METHODS} />
         </Field>
-        {form.paymentMethod === 'CHEQUE' ? (
-          <>
-            <Field label="Cheque number">
-              <Input value={form.chequeNumber} onChange={(e) => set('chequeNumber')(e.target.value)} />
-            </Field>
-            <Field label="Cheque date">
-              <Input type="date" value={form.chequeDate} onChange={(e) => set('chequeDate')(e.target.value)} />
-            </Field>
-          </>
-        ) : (
-          <Field label="Transaction reference">
-            <Input value={form.reference} onChange={(e) => set('reference')(e.target.value)} />
-          </Field>
-        )}
+        <Field label="Transaction reference">
+          <Input value={form.reference} onChange={(e) => set('reference')(e.target.value)} />
+        </Field>
       </div>
+      <PaymentDetailFields method={form.paymentMethod} value={details} onChange={setDetails} />
       <div className="rounded-md border">
         <Table>
           <TableHeader className="bg-gray-100">

@@ -1,5 +1,8 @@
 'use client';
 
+import { DownloadButton } from '@/components/finance/download-button';
+import { downloadFile } from '@/lib/finance/http';
+import { AgreementDocuments } from '@/components/rent-inventory/agreement-documents';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -95,6 +98,7 @@ export default function AgreementDetailPage() {
                 <ArrowLeft className="h-4 w-4 mr-1" /> Back
               </Link>
             </Button>
+            <DownloadButton label="PDF" run={() => downloadFile(`/rent/agreement/${a.id}/pdf`, `agreement-${a.agreementNumber || a.id}.pdf`)} />
             {a.status !== 'TERMINATED' && a.status !== 'ENDED' && (
               <Button variant="outline" onClick={() => setEditOpen(true)}>
                 <Pencil className="h-4 w-4 mr-1" /> Edit
@@ -194,6 +198,8 @@ export default function AgreementDetailPage() {
           <InvoicesTable rows={invoices.rows} loading={invoices.loading} />
         </CardContent>
       </Card>
+
+      <AgreementDocuments agreementId={a.id} />
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">

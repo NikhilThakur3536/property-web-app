@@ -1,5 +1,7 @@
 'use client';
 
+import { DownloadButton } from '@/components/finance/download-button';
+import { downloadFile } from '@/lib/finance/http';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -96,6 +98,7 @@ export default function InvoiceDetailPage() {
             <Button variant="outline" onClick={() => openInvoiceDocument(inv.id).catch((e) => toast.error(e.message))}>
               <FileText className="h-4 w-4 mr-1" /> Document
             </Button>
+            <DownloadButton label="PDF" run={() => downloadFile(`/rent/invoice/${inv.id}/download`, `${inv.invoiceNumber || 'invoice'}.pdf`)} />
             {open && (
               <>
                 <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setDialog('pay')}>

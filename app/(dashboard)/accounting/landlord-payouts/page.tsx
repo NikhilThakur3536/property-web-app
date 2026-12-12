@@ -1,5 +1,6 @@
 'use client';
 
+import { PAYMENT_METHODS, PaymentDetailFields, PaymentInfoText, emptyPaymentDetails, resolvePaymentDetails, type PaymentDetailsState } from '@/components/finance/payment-details';
 import { useState } from 'react';
 import { Banknote, HandCoins, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -15,6 +16,7 @@ export default function LandlordPayoutsPage() {
   const { data: balances, loading, reload: reloadBalances } = useQuery(() => landlordPayoutApi.balances());
   const { data: payouts, loading: pl, reload: reloadPayouts } = useQuery(() => landlordPayoutApi.list());
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [details, setDetails] = useState<PaymentDetailsState>(emptyPaymentDetails);
   const [f, setF] = useState({ amount: '', from: `${lookups.today.slice(0, 7)}-01`, to: lookups.today, date: lookups.today, method: 'BANK_TRANSFER', reference: '' });
 
   const { pageRows: balanceRows, pager: balancePager } = usePaged(balances ?? []);
@@ -116,7 +118,10 @@ export default function LandlordPayoutsPage() {
                   <TableCell>{nameOf(p.landlordId)}</TableCell>
                   <TableCell>{p.payoutDate ? fmtDate(p.payoutDate) : '—'}</TableCell>
                   <TableCell>{p.paymentMethod ? humanize(p.paymentMethod) : '—'}</TableCell>
-                  <TableCell>{p.reference || '—'}</TableCell>
+                  <TableCell>
+                    {p.reference || '—'}
+                    <PaymentInfoText info={p} />
+                  </TableCell>
                   <TableCell>
                     <FinBadge status={p.status} />
                     {p.voidReason && <div className="text-xs text-muted-foreground">{p.voidReason}</div>}
@@ -140,6 +145,7 @@ export default function LandlordPayoutsPage() {
                         variant="outline"
                         onClick={() => {
                           setF((x) => ({ ...x, date: lookups.today, reference: '' }));
+                          setDetails(emptyPaymentDetails);
                           setDialog({ kind: 'pay', payout: p });
                         }}
                       >
@@ -209,7 +215,11 @@ export default function LandlordPayoutsPage() {
             toast.error('Choose a payment date that is not in the future');
             return false;
           }
-          const r = await attempt(() => landlordPayoutApi.markPaid({ payoutId: dialog.payout.id, payoutDate: f.date, paymentMethod: f.method, reference: f.reference.trim() || undefined }), 'Payout recorded');
+          const r = await attempt(
+            async () =>
+              landlordPayoutApi.markPaid({ payoutId: dialog.payout.id, payoutDate: f.date, paymentMethod: f.method, reference: f.reference.trim() || undefined, ...(await resolvePaymentDetails(f.method, details)) }),
+            'Payout recorded'
+          );
           if (!r) return false;
           refresh();
         }}
@@ -219,12 +229,13 @@ export default function LandlordPayoutsPage() {
             <Input type="date" max={lookups.today} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
           </Field>
           <Field label="Method">
-            <NativeSelect value={f.method} onChange={(v) => setF({ ...f, method: v })} options={['BANK_TRANSFER', 'CHEQUE', 'CASH']} />
+            <NativeSelect value={f.method} onChange={(v) => setF({ ...f, method: v })} options={PAYMENT_METHODS.filter((m) => m !== 'OTHER')} />
           </Field>
         </div>
         <Field label="Reference">
           <Input maxLength={100} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
         </Field>
+        <PaymentDetailFields method={f.method} value={details} onChange={setDetails} />
       </ActionDialog>
 
       <ActionDialog

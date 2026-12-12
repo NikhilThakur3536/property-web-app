@@ -742,3 +742,97 @@ export const financeReportsApi = {
   },
   buildingPnl: async (f: CashPnlFilter) => parseCashPnl(await post<Any>('/finance/report/building-pnl', f)),
 };
+
+/* ------------------------------------------------------------------ unit view + unit statement */
+
+export type UnitRentStatus = 'NO_RENT' | 'PENDING' | 'COMPLETE';
+
+export interface UnitMoney {
+  rentBilled: number;
+  rentPaid: number;
+  rentOutstanding: number;
+  chargesBilled: number;
+  chargesPaid: number;
+  chargesOutstanding: number;
+  expense: number;
+  net: number;
+}
+
+export interface UnitViewRow extends UnitMoney {
+  propertyId: string;
+  unit: string;
+  building: string;
+  tenant: string;
+  rentStatus: string;
+}
+
+const unitMoney = (o: Any): UnitMoney => ({
+  rentBilled: n(o, 'rentBilled', 'rent.billed'),
+  rentPaid: n(o, 'rentPaid', 'rent.paid'),
+  rentOutstanding: n(o, 'rentOutstanding', 'rent.outstanding'),
+  chargesBilled: n(o, 'chargesBilled', 'chargeBilled', 'buildingChargesBilled', 'charges.billed', 'buildingCharges.billed'),
+  chargesPaid: n(o, 'chargesPaid', 'chargePaid', 'buildingChargesPaid', 'charges.paid', 'buildingCharges.paid'),
+  chargesOutstanding: n(o, 'chargesOutstanding', 'chargeOutstanding', 'buildingChargesOutstanding', 'charges.outstanding', 'buildingCharges.outstanding'),
+  expense: n(o, 'expenseAllocated', 'allocatedExpense', 'expense', 'expenses'),
+  net: n(o, 'net', 'netAmount'),
+});
+
+const person = (p: Any) => (typeof p === 'string' ? p : p ? [loc(p.firstName), loc(p.lastName)].filter(Boolean).join(' ') || loc(p.name) || p.email || '' : '');
+
+const unitViewRow = (r: Any): UnitViewRow => {
+  const propertyId = String(first(r, 'propertyId', 'property.id', 'unitId', 'id') ?? '');
+  const buildingId = first(r, 'buildingId', 'building.id', 'property.buildingId');
+  return {
+    ...unitMoney(r),
+    propertyId,
+    unit: String(first(r, 'unit', 'unitNumber', 'property.unit') ?? '') || loc(first(r, 'unitName', 'propertyName', 'property.name')) || liveLookups.unitLabel(propertyId),
+    building: loc(first(r, 'buildingName', 'building.name')) || (buildingId ? liveLookups.buildingName(buildingId) : '—'),
+    tenant: loc(first(r, 'tenantName')) || person(first(r, 'tenant')) || '',
+    rentStatus: String(first(r, 'rentStatus') ?? 'NO_RENT'),
+  };
+};
+
+export interface UnitStatementLine {
+  key: string;
+  reference: string;
+  description: string;
+  date: string;
+  status: string;
+  billed: number;
+  paid: number;
+  outstanding: number;
+}
+
+const statementLine = (r: Any, i: number): UnitStatementLine => ({
+  key: String(first(r, 'id', 'invoiceId', 'billId') ?? i) + `-${i}`,
+  reference: String(first(r, 'invoiceNumber', 'billNumber', 'reference', 'invoice.invoiceNumber', 'bill.billNumber') ?? ''),
+  description: loc(first(r, 'description', 'name', 'chargeName', 'categoryName', 'category.name', 'expenseCategory.name')) || String(first(r, 'invoiceType', 'chargeType') ?? ''),
+  date: String(first(r, 'periodStart', 'date', 'billDate', 'month', 'dueDate', 'issueDate') ?? ''),
+  status: String(first(r, 'invoiceStatus', 'billStatus', 'status') ?? ''),
+  billed: n(r, 'billed', 'totalAmount', 'allocatedAmount', 'amount', 'total'),
+  paid: n(r, 'paid', 'paidAmount'),
+  outstanding: n(r, 'outstanding', 'balanceAmount', 'balance'),
+});
+
+export const unitReportsApi = {
+  view: async (f: { fromMonth?: string; toMonth?: string; buildingId?: string; rentStatus?: string; search?: string; limit: number; offset: number }) => {
+    const raw: Any = await post('/finance/report/unit-view', f);
+    const rows = arr(raw, 'rows', 'units', 'data').map(unitViewRow);
+    const totals = first(raw, 'totals', 'total');
+    return { rows, count: num(first(raw, 'count', 'totalCount') ?? rows.length), totals: totals ? unitMoney(totals) : null, raw };
+  },
+  exportView: (f: object) => download('/finance/report/unit-view', { ...f, format: 'xlsx' }, 'unit-view.xlsx'),
+  statement: async (propertyId: string, fromMonth: string, toMonth: string) => {
+    const raw: Any = await post('/finance/report/unit-statement', { propertyId, fromMonth, toMonth, format: 'json' });
+    const totals = first(raw, 'totals', 'total');
+    return {
+      rent: arr(raw, 'rentInvoices', 'rent.invoices', 'rent').map(statementLine),
+      charges: arr(raw, 'chargeLines', 'buildingCharges', 'charges.lines', 'charges').map(statementLine),
+      expenses: arr(raw, 'expenseAllocations', 'expenses', 'expense.allocations').map(statementLine),
+      totals: totals ? unitMoney(totals) : null,
+      raw,
+    };
+  },
+  exportStatement: (propertyId: string, fromMonth: string, toMonth: string, format: 'xlsx' | 'pdf') =>
+    download('/finance/report/unit-statement', { propertyId, fromMonth, toMonth, format }, `unit-statement.${format}`),
+};

@@ -1,5 +1,7 @@
 'use client';
 
+import { DownloadButton } from '@/components/finance/download-button';
+import { download } from '@/lib/finance/http';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Banknote, Bell, Download, Loader2, Search, Settings2, Zap } from 'lucide-react';
@@ -142,6 +144,23 @@ export default function CollectionPage() {
               <span className="hidden sm:inline">Charges</span>
             </Link>
           </Button>
+          <DownloadButton
+            size="sm"
+            label="Excel"
+            title="Building-charge invoices for the building, status and month filters (rent invoices are exported from Rent)"
+            run={() =>
+              download(
+                '/collection/invoice/export',
+                {
+                  buildingId: f.buildingId,
+                  invoiceStatus: f.status ? [f.status] : undefined,
+                  fromDate: f.month ? `${f.month}-01` : undefined,
+                  toDate: f.month ? `${f.month}-${String(new Date(Number(f.month.slice(0, 4)), Number(f.month.slice(5, 7)), 0).getDate()).padStart(2, '0')}` : undefined,
+                },
+                `collection-invoices-${lookups.today}.xlsx`
+              )
+            }
+          />
           <Button size="sm" variant="outline" onClick={exportRows} disabled={loading} title={selected.length ? `Export ${selected.length} selected` : 'Export invoices matching the filters (CSV)'}>
             <Download className="h-4 w-4 sm:mr-1" />
             <span className="hidden sm:inline">{selected.length ? `Export (${selected.length})` : 'Export'}</span>

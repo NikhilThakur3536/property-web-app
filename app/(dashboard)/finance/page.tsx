@@ -12,6 +12,7 @@ import type { CashPnlRow } from '@/lib/finance/reports';
 import { usePermissions } from '@/components/finance/permissions';
 import { RawFallback } from '@/components/finance/report-ui';
 import { Statement } from '@/components/finance/statement';
+import { UnitView } from '@/components/finance/unit-view';
 import { BuildingSelect, EmptyRow, NativeSelect, PageHeader, Panel, StatStrip, TableSkeleton, amt, downloadCsv, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
 
 const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((a, r) => a + f(r), 0);
@@ -36,6 +37,7 @@ export default function FinanceReportsPage() {
           <TabsTrigger value="collection">Collection summary</TabsTrigger>
           <TabsTrigger value="vendor">Supplier outstanding</TabsTrigger>
           <TabsTrigger value="statement">Statement</TabsTrigger>
+          <TabsTrigger value="units">Unit view</TabsTrigger>
         </TabsList>
         <TabsContent value="expense" className="pt-4">
           <ExpenseSummary />
@@ -51,6 +53,9 @@ export default function FinanceReportsPage() {
         </TabsContent>
         <TabsContent value="statement" className="pt-4">
           <Statement />
+        </TabsContent>
+        <TabsContent value="units" className="pt-4">
+          <UnitView />
         </TabsContent>
       </Tabs>
     </div>

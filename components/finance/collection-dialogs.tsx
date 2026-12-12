@@ -5,9 +5,10 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { collectionApi, lookups, uploadMedia } from '@/lib/finance/api';
+import { collectionApi, lookups } from '@/lib/finance/api';
 import type { CollectionInvoice, CollectionPayment } from '@/lib/finance/types';
 import { ActionDialog, BuildingSelect, EmptyRow, Field, NativeSelect, amt, attempt, fmtDate, humanize, money } from './ui';
+import { PAYMENT_METHODS, PaymentDetailFields, emptyPaymentDetails, resolvePaymentDetails, type PaymentDetailsState } from './payment-details';
 
 export const OPEN_COLLECTION = ['UPCOMING', 'DUE', 'PARTIALLY_PAID', 'OVERDUE'];
 
@@ -35,7 +36,7 @@ export function RecordCollectionPaymentDialog({
 }) {
   const [key, setKey] = useState('');
   const [f, setF] = useState({ amount: '', date: lookups.today, method: 'BANK_TRANSFER', reference: '', notes: '' });
-  const [proof, setProof] = useState<File | null>(null);
+  const [details, setDetails] = useState<PaymentDetailsState>(emptyPaymentDetails);
   // invoices the user unticked (all open invoices of the payer start ticked)
   const [skipped, setSkipped] = useState<string[]>([]);
 
@@ -55,7 +56,7 @@ export function RecordCollectionPaymentDialog({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset the form each time the dialog opens
     setKey(fixedInvoice ? keyOf(fixedInvoice) : '');
     setF({ amount: fixedInvoice ? String(fixedInvoice.balanceAmount) : '', date: lookups.today, method: 'BANK_TRANSFER', reference: '', notes: '' });
-    setProof(null);
+    setDetails(emptyPaymentDetails);
     setSkipped([]);
   }, [open, fixedInvoice]);
   const picked = useMemo(() => openInv.map((i) => i.id).filter((id) => !skipped.includes(id)), [openInv, skipped]);
@@ -102,14 +103,14 @@ export function RecordCollectionPaymentDialog({
           return false;
         }
         const p = await attempt(async () => {
-          const media = proof ? await uploadMedia(proof) : null;
+          const extra = await resolvePaymentDetails(f.method, details);
           return collectionApi.recordPayment({
             collectionInvoiceIds: openInv.filter((i) => picked.includes(i.id)).map((i) => i.id),
             amount,
             paymentMethod: f.method,
             transactionReference: f.reference || undefined,
             paymentDate: f.date,
-            proofMediaId: media?.id,
+            ...extra,
             notes: f.notes || undefined,
           });
         }, 'Payment recorded');
@@ -128,15 +129,13 @@ export function RecordCollectionPaymentDialog({
           <Input type="date" max={lookups.today} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
         </Field>
         <Field label="Method">
-          <NativeSelect value={f.method} onChange={(v) => setF({ ...f, method: v })} options={['BANK_TRANSFER', 'CHEQUE', 'CASH', 'OTHER']} />
+          <NativeSelect value={f.method} onChange={(v) => setF({ ...f, method: v })} options={PAYMENT_METHODS} />
         </Field>
-        <Field label="Reference / cheque no.">
+        <Field label="Transaction reference">
           <Input value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
         </Field>
-        <Field label="Proof (optional)" hint={proof?.name}>
-          <Input type="file" accept=".pdf,image/*" onChange={(e) => setProof(e.target.files?.[0] ?? null)} />
-        </Field>
       </div>
+      <PaymentDetailFields method={f.method} value={details} onChange={setDetails} />
       <div className="rounded-md border">
         <Table>
           <TableHeader className="bg-gray-100">

@@ -1,5 +1,8 @@
 'use client';
 
+import { DownloadButton } from '@/components/finance/download-button';
+import { downloadFile } from '@/lib/finance/http';
+import { PAYMENT_METHODS, PaymentDetailFields, PaymentInfoText, emptyPaymentDetails, resolvePaymentDetails, type PaymentDetailsState } from '@/components/finance/payment-details';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CheckCircle, FileText, Plus, RotateCcw, Trash2, XCircle } from 'lucide-react';
@@ -9,7 +12,6 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { accountingApi } from '@/lib/finance/api';
 import {
-  openPaymentReceipt,
   recordRentPayment,
   refundRentPayment,
   verifyRentPayment,
@@ -43,7 +45,6 @@ export const AGREEMENT_STATUSES = ['DRAFT', 'ACTIVE', 'ON_HOLD', 'ENDED', 'TERMI
 export const INVOICE_STATUSES = ['UPCOMING', 'DUE', 'OVERDUE', 'PARTIALLY_PAID', 'PAID', 'CANCELLED', 'WAIVED'] as const;
 export const INVOICE_TYPES = ['RECURRING', 'ONE_OFF', 'FINAL_SETTLEMENT'] as const;
 export const PAYMENT_STATUSES = ['PENDING', 'PENDING_VERIFICATION', 'COMPLETED', 'FAILED', 'REJECTED', 'REFUNDED'] as const;
-export const OFFLINE_METHODS = ['CASH', 'CHEQUE', 'BANK_TRANSFER', 'OTHER'] as const;
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -402,7 +403,10 @@ export function PaymentsTable({ rows, loading, onChanged }: { rows: RentPayment[
                       )}
                     </TableCell>
                     <TableCell>{humanize(p.paymentMethod)}</TableCell>
-                    <TableCell>{p.transactionReference || '—'}</TableCell>
+                    <TableCell>
+                      {p.transactionReference || '—'}
+                      <PaymentInfoText info={{ ...p, proofUrl: undefined, proofMedia: undefined }} />
+                    </TableCell>
                     <TableCell className="text-right font-semibold">{money(p.amount, p.currencyCode || 'AED')}</TableCell>
                     <TableCell>
                       <StatusBadge status={status} />
@@ -443,13 +447,13 @@ export function PaymentsTable({ rows, loading, onChanged }: { rows: RentPayment[
                           <Button size="sm" variant="ghost" onClick={() => (setRefundDate(todayIso()), setDialog({ kind: 'refund', p }))}>
                             <RotateCcw className="h-4 w-4 mr-1" /> Refund
                           </Button>
-                          <Button
+                          <DownloadButton
                             size="sm"
                             variant="ghost"
-                            onClick={() => openPaymentReceipt(p.id).catch((e) => toast.error(e.message))}
-                          >
-                            <FileText className="h-4 w-4 mr-1" /> Receipt
-                          </Button>
+                            label="Receipt"
+                            icon={<FileText className="h-4 w-4 mr-1" />}
+                            run={() => downloadFile(`/rent/payment/${p.id}/receipt/download`, `receipt-${p.receiptNumber || p.id.slice(0, 8)}.pdf`)}
+                          />
                         </>
                       )}
                     </TableCell>
@@ -513,7 +517,7 @@ export function RecordPaymentDialog({
   const [method, setMethod] = useState<PaymentMethod>('BANK_TRANSFER');
   const [reference, setReference] = useState('');
   const [date, setDate] = useState('');
-  const [proof, setProof] = useState('');
+  const [details, setDetails] = useState<PaymentDetailsState>(emptyPaymentDetails);
   const [collectedBy, setCollectedBy] = useState<'DOMAIN' | 'LANDLORD'>('DOMAIN');
   const [depositAccountId, setDepositAccountId] = useState('');
   const cashAccounts = useCashAccounts(open);
@@ -522,7 +526,7 @@ export function RecordPaymentDialog({
       setAmount(defaultAmount ? String(defaultAmount) : '');
       setDate(new Date().toISOString().slice(0, 16));
       setReference('');
-      setProof('');
+      setDetails(emptyPaymentDetails);
       setCollectedBy('DOMAIN');
       setDepositAccountId('');
     }
@@ -533,12 +537,19 @@ export function RecordPaymentDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Record offline payment"
-      description="Cash, cheque or bank transfer. Any excess goes to the next unpaid invoice."
+      description="Cash, cheque, bank transfer, UPI or card. Any excess goes to the next unpaid invoice."
       confirmLabel="Record payment"
       reasonLabel="Notes (optional)"
       onConfirm={async (notes) => {
         if (!(Number(amount) > 0)) {
           toast.error('Enter an amount');
+          return false;
+        }
+        let extra;
+        try {
+          extra = await resolvePaymentDetails(method, details);
+        } catch (e: any) {
+          toast.error(e.message || 'Proof upload failed');
           return false;
         }
         const r = await run(
@@ -548,7 +559,7 @@ export function RecordPaymentDialog({
             paymentMethod: method,
             transactionReference: reference || undefined,
             paymentDate: date ? new Date(date).toISOString() : undefined,
-            proofMediaId: proof || undefined,
+            ...extra,
             notes: notes || undefined,
             collectedBy,
             depositAccountId: collectedBy === 'DOMAIN' && depositAccountId ? depositAccountId : undefined,
@@ -564,7 +575,7 @@ export function RecordPaymentDialog({
           <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
         <Field label="Method">
-          <NativeSelect value={method} options={OFFLINE_METHODS} onChange={(v) => setMethod(v as PaymentMethod)} />
+          <NativeSelect value={method} options={PAYMENT_METHODS} onChange={(v) => setMethod(v as PaymentMethod)} />
         </Field>
         <Field label="Reference">
           <Input value={reference} placeholder="TRX-001" onChange={(e) => setReference(e.target.value)} />
@@ -589,10 +600,8 @@ export function RecordPaymentDialog({
         ) : (
           <div />
         )}
-        <Field label="Proof media ID (optional)" className="col-span-2">
-          <Input value={proof} onChange={(e) => setProof(e.target.value)} />
-        </Field>
       </div>
+      <PaymentDetailFields method={method} value={details} onChange={setDetails} />
     </ActionDialog>
   );
 }

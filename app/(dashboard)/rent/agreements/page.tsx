@@ -1,5 +1,7 @@
 'use client';
 
+import { DownloadButton } from '@/components/finance/download-button';
+import { download } from '@/lib/finance/http';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -43,11 +45,14 @@ export default function RentAgreementsPage() {
       title="Agreements"
       subtitle={loading ? 'Loading…' : `${count} agreement${count === 1 ? '' : 's'}`}
       actions={
-        <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
-          <Link href="/rent/agreements/new">
-            <Plus className="mr-1 h-4 w-4" /> New agreement
-          </Link>
-        </Button>
+        <>
+          <DownloadButton label="Export" run={() => download('/rent/agreement/export', { buildingId, status }, `rent-agreements-${new Date().toISOString().slice(0, 10)}.xlsx`)} />
+          <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
+            <Link href="/rent/agreements/new">
+              <Plus className="mr-1 h-4 w-4" /> New agreement
+            </Link>
+          </Button>
+        </>
       }
     >
       <FilterBar

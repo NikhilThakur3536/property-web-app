@@ -103,9 +103,14 @@ export async function uploadMedia(file: File): Promise<{ id: string; url: string
 }
 
 /** POSTs and saves the reply as a file (report exports: format csv / xlsx). */
-export async function download(url: string, body: unknown, filename: string): Promise<void> {
+export const download = (url: string, body: unknown, filename: string) => saveFile('post', url, filename, body);
+
+/** GETs a file endpoint (PDFs) and saves it. */
+export const downloadFile = (url: string, filename: string) => saveFile('get', url, filename);
+
+async function saveFile(method: 'get' | 'post', url: string, filename: string, body?: unknown): Promise<void> {
   try {
-    const res = await api.post(url, clean(body), { responseType: 'blob' });
+    const res = method === 'get' ? await api.get(url, { responseType: 'blob' }) : await api.post(url, clean(body ?? {}), { responseType: 'blob' });
     const blob = res.data as Blob;
     // a JSON error can come back inside the blob
     if (blob.type?.includes('application/json')) {

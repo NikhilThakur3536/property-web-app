@@ -146,9 +146,16 @@ function PaymentDetail({ id, onClose, billNo }: { id: string | null; onClose: ()
                 ['Method', humanize(p.paymentMethod)],
                 ...(p.transactionReference ? [['Reference', p.transactionReference] as [string, string]] : []),
                 ...(p.chequeNumber ? [['Cheque', `${p.chequeNumber}${p.chequeDate ? ` · ${fmtDate(p.chequeDate)}` : ''}`] as [string, string]] : []),
+                ...(p.bankName ? [['Bank', p.bankName] as [string, string]] : []),
+                ...(p.bankAccountRef ? [['Account / IBAN', p.bankAccountRef] as [string, string]] : []),
                 ...(p.notes ? [['Notes', p.notes] as [string, string]] : []),
               ]}
             />
+            {p.proofUrl && (
+              <a href={p.proofUrl} target="_blank" rel="noreferrer" className="text-sm text-emerald-700 underline">
+                View proof
+              </a>
+            )}
             <div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Bills settled</p>
               <Table>

@@ -1,5 +1,7 @@
 'use client';
 
+import { DownloadButton } from '@/components/finance/download-button';
+import { download } from '@/lib/finance/http';
 import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/redux/store';
@@ -25,7 +27,11 @@ export default function RentPaymentsPage() {
   useEffect(load, [load]);
 
   return (
-    <RentShell title="Payments" subtitle="Review uploaded proofs, then verify, reject or refund">
+    <RentShell
+      title="Payments"
+      subtitle="Review uploaded proofs, then verify, reject or refund"
+      actions={<DownloadButton label="Export" run={() => download('/rent/payment/export', { buildingId, paymentStatus: status }, `rent-payments-${new Date().toISOString().slice(0, 10)}.xlsx`)} />}
+    >
       <FilterBar
         active={status !== 'PENDING_VERIFICATION' || !!buildingId}
         onClear={() => {

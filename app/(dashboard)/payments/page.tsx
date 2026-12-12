@@ -1,5 +1,7 @@
 'use client';
 
+import { DownloadButton } from '@/components/finance/download-button';
+import { download } from '@/lib/finance/http';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { PolarRadiusAxis, RadialBar, RadialBarChart, Customized } from "recharts"
@@ -476,6 +478,22 @@ export default function PaymentsTable() {
                   <SelectItem value="REFUNDED">Refunded</SelectItem>
                 </SelectContent>
               </Select>
+              <DownloadButton
+                label="Excel"
+                title="Export the payment history for these filters"
+                run={() =>
+                  download(
+                    '/payment/export',
+                    {
+                      type: selectedType === 'ALL' ? undefined : selectedType,
+                      paymentStatus: selectedStatus === 'ALL' ? undefined : selectedStatus,
+                      buildingId: filterBuildingId,
+                      userId: filterTenantId,
+                    },
+                    `payments-${format(new Date(), 'yyyy-MM-dd')}.xlsx`
+                  )
+                }
+              />
               <Dialog>
                 <DialogTrigger asChild>
                   <Button variant="default" className="flex items-center gap-2">

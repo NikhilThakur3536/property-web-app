@@ -366,6 +366,8 @@ function ChargeDialog({
   }, [open, initial]);
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const third = f.billingMode === 'THIRD_PARTY';
+  // percent-of-rent charges inside the rent invoice can only be paid by the tenant (INCLUDED_IN_RENT_TENANT_ONLY)
+  const tenantOnly = f.billingMode === 'INCLUDED_IN_RENT' && f.calcType === 'PERCENT_OF_RENT';
   const calcOptions = useMemo(() => Object.entries(CALC_TYPE_LABEL).filter(([k]) => f.billingMode === 'SEPARATE_INVOICE' || k !== 'COST_RECOVERY').map(([value, label]) => ({ value, label })), [f.billingMode]);
 
   return (
@@ -393,7 +395,7 @@ function ChargeDialog({
               percent: f.calcType === 'PERCENT_OF_RENT' ? Number(f.percent || 0) : null,
               markupPercent: f.calcType === 'COST_RECOVERY' ? Number(f.markupPercent || 0) : null,
               billingMode: f.billingMode as BillingMode,
-              payerType: (f.billingMode === 'INCLUDED_IN_RENT' ? 'TENANT' : f.payerType) as PayerType,
+              payerType: (tenantOnly ? 'TENANT' : f.payerType) as PayerType,
               vacantPayerType: f.vacantPayerType as BuildingCharge['vacantPayerType'],
               billingCycle: f.billingCycle as BuildingCharge['billingCycle'],
               isTaxable: f.isTaxable,
@@ -407,6 +409,7 @@ function ChargeDialog({
           'Charge saved'
         );
         if (!saved) return false;
+        if (saved.billingMode !== f.billingMode) toast.info('Saved as a separate invoice charge billed to the landlord, because a landlord-paid charge cannot go on the tenant’s rent invoice.');
         onSaved(saved);
       }}
     >
@@ -431,8 +434,11 @@ function ChargeDialog({
         <Field label="How it is billed (Invoice)">
           <NativeSelect value={f.billingMode} onChange={set('billingMode')} options={Object.entries(BILLING_MODE_LABEL).map(([value, label]) => ({ value, label }))} />
         </Field>
-        <Field label="Paid by" hint={f.billingMode === 'INCLUDED_IN_RENT' ? 'Included-in-rent charges are always paid by the tenant' : undefined}>
-          <NativeSelect value={f.billingMode === 'INCLUDED_IN_RENT' ? 'TENANT' : f.payerType} disabled={f.billingMode === 'INCLUDED_IN_RENT'} onChange={set('payerType')} options={['TENANT', 'LANDLORD']} />
+        <Field
+          label="Paid by"
+          hint={tenantOnly ? 'Percent-of-rent charges inside the rent invoice are paid by the tenant' : f.billingMode === 'INCLUDED_IN_RENT' && f.payerType === 'LANDLORD' ? 'Will be saved as a separate invoice billed to the landlord' : undefined}
+        >
+          <NativeSelect value={tenantOnly ? 'TENANT' : f.payerType} disabled={tenantOnly} onChange={set('payerType')} options={['TENANT', 'LANDLORD']} />
         </Field>
         {third ? (
           <Field label="Provider">

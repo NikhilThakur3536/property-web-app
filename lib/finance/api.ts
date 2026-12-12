@@ -8,6 +8,7 @@
  * reportsApi (./reports) calls /accounting/report/*.
  *
  */
+import { paymentInfo, type PaymentInfo } from './payment-info';
 import { rentRequest } from '@/redux/actions/domain/rent';
 import type {
   Account,
@@ -166,9 +167,7 @@ const mapExpensePayment = (p: any): ExpensePayment => {
     amount: num(p.amount),
     paymentMethod: p.paymentMethod,
     transactionReference: p.transactionReference ?? undefined,
-    chequeNumber: p.chequeNumber ?? undefined,
-    chequeDate: p.chequeDate ?? null,
-    proofMediaId: p.proofMediaId ?? null,
+    ...paymentInfo(p),
     notes: p.notes ?? undefined,
     allocations: (p.allocations ?? []).map((a: any) => ({ expenseBillId: a.expenseBillId, amount: num(a.amount) })),
   };
@@ -328,6 +327,9 @@ export const expenseApi = {
     transactionReference?: string;
     chequeNumber?: string;
     chequeDate?: string | null;
+    bankName?: string;
+    bankAccountRef?: string;
+    proofMediaId?: string;
     notes?: string;
     allocations: { expenseBillId: string; amount: number }[];
   }) => mapExpensePayment(await post('/expense/payment/record', p)),
@@ -484,7 +486,7 @@ const mapRentInvoice = (r: any): CollectionInvoice => {
   };
 };
 
-const METHODS = ['STRIPE', 'BANK_TRANSFER', 'CHEQUE', 'CASH', 'OTHER', 'CARD'];
+const METHODS = ['STRIPE', 'BANK_TRANSFER', 'CHEQUE', 'CASH', 'UPI', 'OTHER', 'CARD'];
 const mapIncomingPayment = (p: any, source: 'COLLECTION' | 'RENT'): CollectionPayment => {
   const allocations = (p.allocations ?? []).map((a: any) => ({ collectionInvoiceId: a.collectionInvoiceId ?? a.rentInvoiceId ?? a.invoice?.id, amount: num(a.amount) }));
   if (p.payer) rememberPerson(p.payer);
@@ -501,7 +503,7 @@ const mapIncomingPayment = (p: any, source: 'COLLECTION' | 'RENT'): CollectionPa
     paymentStatus: p.paymentStatus,
     recordedByType: p.recordedByType ?? (p.stripeSessionId ? 'PAYER' : 'DOMAIN'),
     proofName: p.proofMediaId ? 'Proof uploaded' : null,
-    proofMediaId: p.proofMediaId ?? null,
+    ...paymentInfo(p),
     reference: p.transactionReference ?? undefined,
     notes: p.notes ?? null,
     allocations: allocations.length ? allocations : p.refNumber ? [{ collectionInvoiceId: p.refNumber, amount: num(p.amount) }] : [],
@@ -587,7 +589,7 @@ export const collectionApi = {
     );
   },
   getPayment: async (id: string) => mapIncomingPayment(await get(`/collection/payment/${id}`), 'COLLECTION'),
-  recordPayment: async (p: { collectionInvoiceIds: string[]; amount: number; paymentMethod: string; transactionReference?: string; paymentDate?: string; proofMediaId?: string; notes?: string }) =>
+  recordPayment: async (p: { collectionInvoiceIds: string[]; amount: number; paymentMethod: string; transactionReference?: string; paymentDate?: string; bankName?: string; bankAccountRef?: string; chequeNumber?: string; chequeDate?: string; proofMediaId?: string; notes?: string }) =>
     mapIncomingPayment(((r: any) => r?.payment ?? r)(await post<any>('/collection/payment/record', p)), 'COLLECTION'),
   /** approve / reject an uploaded proof; rent proofs go to the rent API */
   verifyPayment: (p: CollectionPayment, approve: boolean, reason?: string) =>
@@ -970,7 +972,7 @@ export interface DepositRegisterRow {
   transferred: number;
   held: number;
 }
-export interface DepositTxnRow {
+export interface DepositTxnRow extends PaymentInfo {
   id: string;
   txnNo: string;
   agreementId: string;
@@ -979,10 +981,14 @@ export interface DepositTxnRow {
   amount: number;
   txnDate: string;
   paymentMethod?: string;
+  reference?: string;
   notes?: string;
 }
 
 const personLabel = (u: any) => [loc(u?.firstName), loc(u?.lastName)].filter(Boolean).join(' ').trim() || u?.email || '—';
+
+/** optional bank, cheque and proof details on money movements */
+type PaymentExtras = { bankName?: string; bankAccountRef?: string; chequeNumber?: string; chequeDate?: string; proofMediaId?: string };
 
 export const depositApi = {
   /** every deposit transaction (newest first) */
@@ -997,6 +1003,8 @@ export const depositApi = {
       txnDate: dateOnly(t.txnDate),
       paymentMethod: t.paymentMethod ?? undefined,
       notes: t.notes ?? t.reason ?? undefined,
+      reference: t.reference ?? t.transactionReference ?? undefined,
+      ...paymentInfo(t),
     })),
   /** the register: one row per agreement with a deposit, totals worked out from its transactions (reversals subtract) */
   register: async (): Promise<{ rows: DepositRegisterRow[]; txns: DepositTxnRow[] }> => {
@@ -1041,9 +1049,9 @@ export const depositApi = {
     (await listAll<any>('/rent/invoice/list', { rentAgreementId: agreementId }))
       .filter((i) => ['UPCOMING', 'DUE', 'PARTIALLY_PAID', 'OVERDUE'].includes(i.invoiceStatus) && num(i.balanceAmount) > 0)
       .map((i) => ({ id: i.id as string, number: (i.invoiceNumber ?? '') as string, balance: num(i.balanceAmount), dueDate: dateOnly(i.dueDate) })),
-  collect: (b: { agreementId: string; amount: number; paymentMethod: string; txnDate?: string; notes?: string }) => post('/rent/deposit/collect', b),
-  refund: (b: { agreementId: string; amount: number; paymentMethod: string; reason: string; txnDate?: string; notes?: string }) => post('/rent/deposit/refund', b),
-  forfeit: (b: { agreementId: string; amount: number; reason: string; txnDate?: string; notes?: string }) => post('/rent/deposit/forfeit', b),
+  collect: (b: { agreementId: string; amount: number; paymentMethod: string; txnDate?: string; notes?: string } & PaymentExtras) => post('/rent/deposit/collect', b),
+  refund: (b: { agreementId: string; amount: number; paymentMethod: string; reason: string; txnDate?: string; notes?: string } & PaymentExtras) => post('/rent/deposit/refund', b),
+  forfeit: (b: { agreementId: string; amount: number; reason: string; txnDate?: string; notes?: string } & PaymentExtras) => post('/rent/deposit/forfeit', b),
   applyInvoice: (b: { agreementId: string; rentInvoiceId: string; amount: number; txnDate?: string; notes?: string }) => post('/rent/deposit/apply-invoice', b),
   /** move-out settlement: damages, then whatever is left is refunded (or forfeited) so the deposit balances exactly */
   settle: (b: { agreementId: string; damagesAmount?: number; refund?: { amount: number; paymentMethod: string }; forfeitAmount?: number; reason: string; txnDate?: string; notes?: string }) =>
@@ -1060,7 +1068,7 @@ export interface LandlordBalanceRow {
   uncollectedAgencyRent: number;
   available: number;
 }
-export interface LandlordPayoutRow {
+export interface LandlordPayoutRow extends PaymentInfo {
   id: string;
   payoutNo: string;
   landlordId: string;
@@ -1084,6 +1092,7 @@ const mapPayout = (p: any): LandlordPayoutRow => ({
   payoutDate: dateOnly(p.payoutDate),
   paymentMethod: p.paymentMethod ?? '',
   reference: p.reference ?? '',
+  ...paymentInfo(p),
   amount: num(p.amount),
   isAdvance: !!p.isAdvance,
   status: p.payoutStatus,
@@ -1104,6 +1113,6 @@ export const landlordPayoutApi = {
   /** creates a DRAFT payout; amount is optional (empty = everything available) */
   prepare: async (b: { landlordId: string; periodFrom: string; periodTo: string; amount?: string }) => mapPayout(await post('/landlord/payout/prepare', b)),
   approve: async (payoutId: string) => mapPayout(await post('/landlord/payout/approve', { payoutId })),
-  markPaid: async (b: { payoutId: string; payoutDate: string; paymentMethod: string; reference?: string }) => mapPayout(await post('/landlord/payout/mark-paid', b)),
+  markPaid: async (b: { payoutId: string; payoutDate: string; paymentMethod: string; reference?: string; bankName?: string; bankAccountRef?: string; chequeNumber?: string; chequeDate?: string; proofMediaId?: string }) => mapPayout(await post('/landlord/payout/mark-paid', b)),
   void: async (payoutId: string, reason: string) => mapPayout(await post('/landlord/payout/void', { payoutId, reason })),
 };

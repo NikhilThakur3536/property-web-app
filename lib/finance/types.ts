@@ -4,6 +4,8 @@
  * as returned by the backend (see lib/finance/api.ts).
  */
 
+import type { PaymentInfo } from './payment-info';
+
 export type PayerType = 'TENANT' | 'LANDLORD';
 export type BillingCycle = 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'YEARLY';
 export type UnitAllocationMethod = 'EQUAL' | 'AREA' | 'OCCUPIED_EQUAL' | 'NONE';
@@ -162,9 +164,9 @@ export interface UnitAllocation {
   amount: number;
 }
 
-export type PaymentMethod = 'BANK_TRANSFER' | 'CHEQUE' | 'CASH' | 'CARD' | 'OTHER';
+export type PaymentMethod = 'BANK_TRANSFER' | 'CHEQUE' | 'CASH' | 'UPI' | 'CARD' | 'OTHER';
 
-export interface ExpensePayment {
+export interface ExpensePayment extends PaymentInfo {
   id: string;
   paymentNumber: string;
   vendorId: string;
@@ -172,11 +174,8 @@ export interface ExpensePayment {
   amount: number;
   paymentMethod: PaymentMethod;
   transactionReference?: string;
-  chequeNumber?: string;
   /** not returned by the backend */
   paidFromAccountCode?: string;
-  proofMediaId?: string | null;
-  chequeDate?: string | null;
   notes?: string;
   allocations: { expenseBillId: string; amount: number }[];
 }
@@ -274,9 +273,9 @@ export interface CollectionInvoice {
 }
 
 export type IncomingPaymentStatus = 'PENDING' | 'PENDING_VERIFICATION' | 'COMPLETED' | 'FAILED' | 'REJECTED' | 'REFUNDED';
-export type IncomingMethod = 'STRIPE' | 'BANK_TRANSFER' | 'CHEQUE' | 'CASH' | 'OTHER' | 'CARD';
+export type IncomingMethod = 'STRIPE' | 'BANK_TRANSFER' | 'CHEQUE' | 'CASH' | 'UPI' | 'OTHER' | 'CARD';
 
-export interface CollectionPayment {
+export interface CollectionPayment extends PaymentInfo {
   id: string;
   receiptNumber: string;
   payerUserId: string;
@@ -288,7 +287,6 @@ export interface CollectionPayment {
   paymentStatus: IncomingPaymentStatus;
   recordedByType: string;
   proofName: string | null;
-  proofMediaId?: string | null;
   notes?: string | null;
   payerName?: string;
   reference?: string;

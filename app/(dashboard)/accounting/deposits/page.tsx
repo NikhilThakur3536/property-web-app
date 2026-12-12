@@ -1,5 +1,6 @@
 'use client';
 
+import { PAYMENT_METHODS, PaymentDetailFields, PaymentInfoText, emptyPaymentDetails, resolvePaymentDetails, type PaymentDetailsState } from '@/components/finance/payment-details';
 import { useEffect, useMemo, useState } from 'react';
 import { History, Landmark, ShieldCheck, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
@@ -141,8 +142,14 @@ export default function DepositsPage() {
                       {TXN_LABEL[t.txnType] ?? humanize(t.txnType)}
                       {t.isReversal ? ' (reversal)' : ''}
                     </TableCell>
-                    <TableCell>{t.paymentMethod ? humanize(t.paymentMethod) : '—'}</TableCell>
-                    <TableCell className="text-muted-foreground">{t.notes ?? ''}</TableCell>
+                    <TableCell>
+                      {t.paymentMethod ? humanize(t.paymentMethod) : '—'}
+                      <PaymentInfoText info={t} />
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {t.reference && <div className="text-foreground">{t.reference}</div>}
+                      {t.notes ?? ''}
+                    </TableCell>
                     <TableCell className={`text-right tabular-nums ${plus ? 'text-emerald-700' : 'text-red-600'}`}>
                       {plus ? '+' : '−'}
                       {amt(t.amount)}
@@ -164,6 +171,7 @@ function DepositActionDialog({ reg, onClose, onSaved }: { reg: Reg | null; onClo
   const [invoiceId, setInvoiceId] = useState('');
   const [date, setDate] = useState(lookups.today);
   const [method, setMethod] = useState('BANK_TRANSFER');
+  const [details, setDetails] = useState<PaymentDetailsState>(emptyPaymentDetails);
   const [invoices, setInvoices] = useState<{ id: string; number: string; balance: number; dueDate: string }[]>([]);
   const action = ACTIONS.find((a) => a.value === type)!;
   const held = reg?.held ?? 0;
@@ -176,6 +184,7 @@ function DepositActionDialog({ reg, onClose, onSaved }: { reg: Reg | null; onClo
     setDamages('');
     setInvoiceId('');
     setDate(lookups.today);
+    setDetails(emptyPaymentDetails);
   }, [reg]);
   useEffect(() => {
     if (!reg || type !== 'APPLY_INVOICE') return;
@@ -219,9 +228,11 @@ function DepositActionDialog({ reg, onClose, onSaved }: { reg: Reg | null; onClo
           }
         }
         const base = { agreementId: reg.agreementId, txnDate: date, notes: type === 'COLLECT' || type === 'APPLY_INVOICE' ? text || undefined : undefined };
-        const saved = await attempt(() => {
-          if (type === 'COLLECT') return depositApi.collect({ ...base, amount: v, paymentMethod: method });
-          if (type === 'REFUND') return depositApi.refund({ ...base, amount: v, paymentMethod: method, reason: text });
+        const saved = await attempt(async () => {
+          // bank, cheque and proof details go only with actions where money changes hands
+          const extra = type === 'COLLECT' || type === 'REFUND' ? await resolvePaymentDetails(method, details) : {};
+          if (type === 'COLLECT') return depositApi.collect({ ...base, ...extra, amount: v, paymentMethod: method });
+          if (type === 'REFUND') return depositApi.refund({ ...base, ...extra, amount: v, paymentMethod: method, reason: text });
           if (type === 'FORFEIT') return depositApi.forfeit({ ...base, amount: v, reason: text });
           if (type === 'APPLY_INVOICE') {
             if (!invoiceId) throw new Error('Choose an invoice');
@@ -258,9 +269,10 @@ function DepositActionDialog({ reg, onClose, onSaved }: { reg: Reg | null; onClo
       </div>
       {['COLLECT', 'REFUND', 'SETTLE'].includes(type) && (
         <Field label="Method">
-          <NativeSelect value={method} onChange={setMethod} options={['BANK_TRANSFER', 'CHEQUE', 'CASH', 'OTHER']} />
+          <NativeSelect value={method} onChange={setMethod} options={PAYMENT_METHODS} />
         </Field>
       )}
+      {(type === 'COLLECT' || type === 'REFUND') && <PaymentDetailFields method={method} value={details} onChange={setDetails} />}
     </ActionDialog>
   );
 }
