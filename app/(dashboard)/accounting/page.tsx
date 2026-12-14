@@ -186,7 +186,7 @@ export default function AccountingOverviewPage() {
                   <TableCell>
                     <FinBadge status={e.postStatus} />
                   </TableCell>
-                  <TableCell className="max-w-80">
+                  <TableCell className="max-w-80 whitespace-normal break-words">
                     <span className="text-xs text-red-700">{e.reason ?? e.lastError ?? '—'}</span>
                     {e.hint && <div className="text-xs text-muted-foreground">{e.hint}</div>}
                   </TableCell>

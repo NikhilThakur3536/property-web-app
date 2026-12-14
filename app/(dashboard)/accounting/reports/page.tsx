@@ -251,7 +251,7 @@ function GeneralLedgerReport() {
                   <TableRow key={l.key}>
                     <TableCell className="whitespace-nowrap">{fmtDate(l.date)}</TableCell>
                     <TableCell>{l.journalId ? <RowLink href={`/accounting/journals/${l.journalId}`}>{l.voucherNo}</RowLink> : l.voucherNo}</TableCell>
-                    <TableCell className="max-w-80">{l.narration}</TableCell>
+                    <TableCell className="max-w-80 whitespace-normal break-words">{l.narration}</TableCell>
                     <TableCell className="text-sm">
                       {l.partyId && <div>{l.partyName ?? lookups.partyName(l.partyType as PartyType, l.partyId)}</div>}
                       {l.buildingId && <div className="text-xs text-muted-foreground">{lookups.buildingName(l.buildingId)}</div>}
@@ -457,7 +457,17 @@ function PartyBalances() {
   const [page, setPage] = useState(1);
   const filter = { partyType: type, asOfDate: asOf, buildingId: buildingId || undefined, nonZeroOnly: !all };
   const { data, loading } = useQuery(() => reportsApi.partyBalances({ ...filter, limit: PER_PAGE, offset: (page - 1) * PER_PAGE }), [type, asOf, buildingId, all, page]);
-  const accounts = data?.accounts ?? [];
+  // Columns can arrive keyed by account id, code or name; show each account once, by name.
+  const { data: chart } = useQuery(() => accountingApi.listAccounts());
+  const columns = new Map<string, { key: string; label: string; sources: string[] }>();
+  (data?.accounts ?? []).forEach((c) => {
+    const acc = (chart ?? []).find((a) => [a.id, a.code, a.name].includes(c.key) || a.name === c.label);
+    const key = acc?.id ?? c.key;
+    const col = columns.get(key) ?? { key, label: acc?.name ?? c.label, sources: [] };
+    col.sources.push(c.key);
+    columns.set(key, col);
+  });
+  const accounts = [...columns.values()];
   const reset = () => setPage(1);
   return (
     <Panel
@@ -511,7 +521,7 @@ function PartyBalances() {
                   <TableCell className="font-medium">{r.partyName}</TableCell>
                   {accounts.map((a) => (
                     <TableCell key={a.key} className="text-right tabular-nums">
-                      {blank(r.byAccount[a.key] ?? 0)}
+                      {blank(a.sources.reduce((sum, k) => sum + (r.byAccount[k] ?? 0), 0))}
                     </TableCell>
                   ))}
                   <TableCell className={`text-right tabular-nums font-semibold ${r.total > 0 ? 'text-red-600' : ''}`}>{amt(r.total)}</TableCell>

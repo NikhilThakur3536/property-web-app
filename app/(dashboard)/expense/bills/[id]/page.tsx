@@ -186,7 +186,7 @@ export default function ExpenseBillPage() {
               <TableRow key={l.id} className={l.id === line?.id ? 'bg-emerald-50/60' : ''}>
                 <TableCell className="font-medium">{lookups.buildingName(l.buildingId)}</TableCell>
                 <TableCell>{lookups.categoryName(l.expenseCategoryId)}</TableCell>
-                <TableCell className="max-w-64">{l.description}</TableCell>
+                <TableCell className="max-w-64 whitespace-normal break-words">{l.description}</TableCell>
                 <TableCell>{ALLOCATION_METHOD_LABEL[l.unitAllocationMethod]}</TableCell>
                 <TableCell>{l.isRecoverable ? 'Yes' : 'No'}</TableCell>
                 <TableCell className="text-right tabular-nums">{amt(l.amount)}</TableCell>

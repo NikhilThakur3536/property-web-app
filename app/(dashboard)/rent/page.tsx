@@ -44,7 +44,7 @@ export default function RentOverviewPage() {
   }, [dispatch, buildingId]);
 
   const cur = summary?.currencyCode || 'AED';
-  const rateNum = summary?.collectionRate != null ? Number(summary.collectionRate) * (Number(summary.collectionRate) <= 1 ? 100 : 1) : undefined;
+  const rateNum = summary?.collectionRate != null && Number(summary?.expected) > 0 ? Number(summary.collectionRate) * (Number(summary.collectionRate) <= 1 ? 100 : 1) : undefined;
 
   return (
     <RentShell

@@ -48,7 +48,7 @@ export function JournalLinesTable({ lines }: { lines: JournalLine[] }) {
                   '—'
                 )}
               </TableCell>
-              <TableCell className="max-w-64 text-muted-foreground">{l.description ?? ''}</TableCell>
+              <TableCell className="max-w-64 whitespace-normal break-words text-muted-foreground">{l.description ?? ''}</TableCell>
               <TableCell className="text-right tabular-nums">{l.debit ? amt(l.debit) : ''}</TableCell>
               <TableCell className="text-right tabular-nums">{l.credit ? amt(l.credit) : ''}</TableCell>
             </TableRow>

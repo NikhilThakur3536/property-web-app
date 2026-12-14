@@ -193,6 +193,11 @@ const DashboardLayout = () => {
 
   if (!dashboardData) return null;
 
+  // The API can report more occupied units than it counts in total; keep the figures consistent.
+  const occupied = Number(dashboardData.occupiedProperties) || 0;
+  const available = Math.max(0, Number(dashboardData.availableProperties) || 0);
+  const totalUnits = Math.max(Number(dashboardData.totalProperties) || 0, occupied + available);
+
   return (
     <div className="p-4 sm:p-5 space-y-4 min-h-screen">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -384,7 +389,7 @@ const DashboardLayout = () => {
           <CardHeader>
             <CardTitle className="text-xl">Property Overview</CardTitle>
             <CardDescription>
-              {dashboardData.totalProperties} properties • {dashboardData.occupiedProperties} occupied • {dashboardData.availableProperties} available
+              {totalUnits} properties • {occupied} occupied • {available} available
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -392,13 +397,13 @@ const DashboardLayout = () => {
               const barData = [
                 {
                   status: "occupied",
-                  count: dashboardData.occupiedProperties,
+                  count: occupied,
                   pattern: "pattern-occupied",
                   colorVar: "var(--color-occupied)",
                 },
                 {
                   status: "available",
-                  count: dashboardData.availableProperties,
+                  count: available,
                   pattern: "pattern-available",
                   colorVar: "var(--color-available)",
                 },
@@ -498,7 +503,7 @@ const DashboardLayout = () => {
                   style={{ backgroundColor: "hsl(36.99, 91.15%, 55.69%)" }}
                 />
                 <span className="font-medium text-gray-700">
-                  Occupied: {dashboardData.occupiedProperties}
+                  Occupied: {occupied}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -507,7 +512,7 @@ const DashboardLayout = () => {
                   style={{ backgroundColor: "hsl(160.61, 46.92%, 58.63%)" }}
                 />
                 <span className="font-medium text-gray-700">
-                  Available: {dashboardData.availableProperties}
+                  Available: {available}
                 </span>
               </div>
             </div>

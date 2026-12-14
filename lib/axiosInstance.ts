@@ -35,9 +35,22 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+/** The backend sends error text as { en, ar }; screens expect a plain string. */
+function flattenErrorText(data: any) {
+  if (!data || typeof data !== "object") return;
+  for (const key of ["error", "message"]) {
+    const v = data[key];
+    if (v && typeof v === "object" && (v.en || v.ar)) data[key] = v.en || v.ar;
+  }
+}
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.data?.success === false) flattenErrorText(response.data);
+    return response;
+  },
   (error) => {
+    flattenErrorText(error?.response?.data);
     if (
       typeof window !== "undefined" &&
       error?.response?.status === 401 &&

@@ -135,7 +135,7 @@ export default function JournalsPage() {
                       {j.referenceNo && <div className="text-xs text-muted-foreground">{j.referenceNo}</div>}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{fmtDate(j.postingDate)}</TableCell>
-                    <TableCell className="max-w-80">
+                    <TableCell className="max-w-80 whitespace-normal break-words">
                       <span className="line-clamp-2">{j.narration}</span>
                       {j.buildingId && <div className="text-xs text-muted-foreground">{lookups.buildingName(j.buildingId)}</div>}
                     </TableCell>
