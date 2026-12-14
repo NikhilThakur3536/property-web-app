@@ -1,5 +1,6 @@
 'use client';
 
+import { Input } from '@/components/ui/input';
 import { DownloadButton } from '@/components/finance/download-button';
 import { download } from '@/lib/finance/http';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -108,6 +109,15 @@ export default function PaymentsTable() {
   const [page, setPage] = useState(1);
   const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const [filterTenantId, setFilterTenantId] = useState<string>('');
+  const [search, setSearch] = useState('');
+  const [searchKey, setSearchKey] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearchKey(search.trim());
+      setPage(1);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [search]);
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
 
@@ -146,9 +156,10 @@ export default function PaymentsTable() {
         paymentStatus: selectedStatus === 'ALL' ? undefined : selectedStatus,
         buildingId: filterBuildingId || undefined,
         userId: filterTenantId || undefined,
+        searchKey: searchKey || undefined,
       })
     );
-  }, [dispatch, selectedType, selectedStatus, filterBuildingId, filterTenantId, page]);
+  }, [dispatch, selectedType, selectedStatus, filterBuildingId, filterTenantId, searchKey, page]);
 
   useEffect(() => {
     fetchPayments();
@@ -165,6 +176,7 @@ export default function PaymentsTable() {
           paymentStatus: status,
           buildingId: filterBuildingId || undefined,
           userId: filterTenantId || undefined,
+          searchKey: searchKey || undefined,
         });
         const c = res.data?.data?.count;
         return typeof c === 'number' ? c : null;
@@ -178,7 +190,7 @@ export default function PaymentsTable() {
     return () => {
       cancelled = true;
     };
-  }, [selectedType, filterBuildingId, filterTenantId, payments.length, totalCount]);
+  }, [selectedType, filterBuildingId, filterTenantId, searchKey, payments.length, totalCount]);
 
   useEffect(() => {
     if (reportSuccess) {
@@ -412,7 +424,8 @@ export default function PaymentsTable() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <CardTitle className="text-lg font-semibold">Payments History</CardTitle>
 
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
+              <Input placeholder="Search payments" aria-label="Search payments" value={search} onChange={(e) => setSearch(e.target.value)} className="sm:w-48" />
               <Select 
                 value={filterTenantId || 'all'} 
                 onValueChange={(val) => {
@@ -489,6 +502,7 @@ export default function PaymentsTable() {
                       paymentStatus: selectedStatus === 'ALL' ? undefined : selectedStatus,
                       buildingId: filterBuildingId,
                       userId: filterTenantId,
+                      searchKey,
                     },
                     `payments-${format(new Date(), 'yyyy-MM-dd')}.xlsx`
                   )

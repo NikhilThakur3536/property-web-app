@@ -177,6 +177,8 @@ export interface ExpensePayment extends PaymentInfo {
   /** not returned by the backend */
   paidFromAccountCode?: string;
   notes?: string;
+  voided?: boolean;
+  voidReason?: string;
   allocations: { expenseBillId: string; amount: number }[];
 }
 

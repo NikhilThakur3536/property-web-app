@@ -1,5 +1,6 @@
 'use client';
 
+import { useCashAccounts } from '@/components/rent-inventory/rent-components';
 import { PAYMENT_METHODS, PaymentDetailFields, PaymentInfoText, emptyPaymentDetails, resolvePaymentDetails, type PaymentDetailsState } from '@/components/finance/payment-details';
 import { useState } from 'react';
 import { Banknote, HandCoins, Plus } from 'lucide-react';
@@ -17,6 +18,8 @@ export default function LandlordPayoutsPage() {
   const { data: payouts, loading: pl, reload: reloadPayouts } = useQuery(() => landlordPayoutApi.list());
   const [dialog, setDialog] = useState<Dialog>(null);
   const [details, setDetails] = useState<PaymentDetailsState>(emptyPaymentDetails);
+  const [accountId, setAccountId] = useState('');
+  const cashAccounts = useCashAccounts(dialog?.kind === 'pay');
   const [f, setF] = useState({ amount: '', from: `${lookups.today.slice(0, 7)}-01`, to: lookups.today, date: lookups.today, method: 'BANK_TRANSFER', reference: '' });
 
   const { pageRows: balanceRows, pager: balancePager } = usePaged(balances ?? []);
@@ -146,6 +149,7 @@ export default function LandlordPayoutsPage() {
                         onClick={() => {
                           setF((x) => ({ ...x, date: lookups.today, reference: '' }));
                           setDetails(emptyPaymentDetails);
+                          setAccountId('');
                           setDialog({ kind: 'pay', payout: p });
                         }}
                       >
@@ -217,7 +221,7 @@ export default function LandlordPayoutsPage() {
           }
           const r = await attempt(
             async () =>
-              landlordPayoutApi.markPaid({ payoutId: dialog.payout.id, payoutDate: f.date, paymentMethod: f.method, reference: f.reference.trim() || undefined, ...(await resolvePaymentDetails(f.method, details)) }),
+              landlordPayoutApi.markPaid({ payoutId: dialog.payout.id, payoutDate: f.date, paymentMethod: f.method, reference: f.reference.trim() || undefined, paidFromAccountId: accountId || undefined, ...(await resolvePaymentDetails(f.method, details)) }),
             'Payout recorded'
           );
           if (!r) return false;
@@ -235,6 +239,11 @@ export default function LandlordPayoutsPage() {
         <Field label="Reference">
           <Input maxLength={100} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
         </Field>
+        {cashAccounts.length > 0 && (
+          <Field label="Paid from account">
+            <NativeSelect value={accountId} onChange={setAccountId} options={cashAccounts} placeholder="Default for the method" />
+          </Field>
+        )}
         <PaymentDetailFields method={f.method} value={details} onChange={setDetails} />
       </ActionDialog>
 

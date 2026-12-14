@@ -49,7 +49,7 @@ export const PAYMENT_STATUSES = ['PENDING', 'PENDING_VERIFICATION', 'COMPLETED',
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 /** Active cash and bank accounts, for "received into". Empty when accounting is off or not visible. */
-function useCashAccounts(open: boolean) {
+export function useCashAccounts(open: boolean) {
   const [list, setList] = useState<{ value: string; label: string }[]>([]);
   useEffect(() => {
     if (!open) return;

@@ -526,7 +526,7 @@ export function AppSidebar() {
                             ${itemActive ? "bg-emerald-100 text-emerald-700 font-medium" : ""}
                           `}
                         >
-                          <item.icon className="mr-2 h-4 w-4" />
+                          <item.icon className="h-4 w-4" />
                           <span>{item.title}</span>
                         </a>
                       </SidebarMenuButton>
@@ -555,7 +555,7 @@ export function AppSidebar() {
           }}
           className="flex items-center w-full"
         >
-          <LogOut className="mr-2 h-4 w-4" />
+          <LogOut className="h-4 w-4" />
           <span>Logout</span>
         </button>
       </SidebarMenuButton>

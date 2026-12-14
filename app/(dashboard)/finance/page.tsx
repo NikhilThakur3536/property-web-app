@@ -7,13 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { financeReportsApi, lookups } from '@/lib/finance/api';
+import { expenseApi, financeReportsApi, lookups } from '@/lib/finance/api';
 import type { CashPnlRow } from '@/lib/finance/reports';
 import { usePermissions } from '@/components/finance/permissions';
-import { RawFallback } from '@/components/finance/report-ui';
+import { DateRange, RawFallback } from '@/components/finance/report-ui';
+import { DownloadButton } from '@/components/finance/download-button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Statement } from '@/components/finance/statement';
 import { UnitView } from '@/components/finance/unit-view';
-import { BuildingSelect, EmptyRow, NativeSelect, PageHeader, Panel, StatStrip, TableSkeleton, amt, downloadCsv, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { BuildingSelect, EmptyRow, NativeSelect, PageHeader, Panel, RowLink, StatStrip, TableSkeleton, amt, downloadCsv, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
 
 const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((a, r) => a + f(r), 0);
 const exportBtn = (onClick: () => void, disabled = false) => (
@@ -151,22 +153,14 @@ function ExpenseSummary() {
 }
 
 function CollectionSummary() {
-  const [month, setMonth] = useState(lookups.today.slice(0, 7));
-  const [buildingId, setBuildingId] = useState('');
-  const { data, loading } = useQuery(
-    () => financeReportsApi.collectionSummary({ fromDate: `${month}-01`, toDate: lastDay(month), buildingId: buildingId || undefined }),
-    [month, buildingId]
-  );
+  const [f, setF] = useState({ fromDate: `${lookups.today.slice(0, 7)}-01`, toDate: lastDay(lookups.today.slice(0, 7)), buildingId: '', payerType: '', invoiceType: '' });
+  const valid = !!f.fromDate && !!f.toDate && f.fromDate <= f.toDate;
+  const filters = { ...f, buildingId: f.buildingId || undefined, payerType: f.payerType || undefined, invoiceType: f.invoiceType || undefined };
+  const { data, loading } = useQuery(() => (valid ? financeReportsApi.collectionSummary(filters) : Promise.resolve(null)), [f.fromDate, f.toDate, f.buildingId, f.payerType, f.invoiceType]);
   const t = data?.totals;
   const payers = data?.byPayerType ?? [];
   const cats = data?.byCategory ?? [];
   const pctOf = (collected: number, billed: number) => (billed ? Math.round((collected / billed) * 100) : 0);
-  const exportCsv = () =>
-    downloadCsv(
-      `collection-summary-${month}`,
-      ['Charge category', 'Lines', 'Amount', 'VAT', 'Total'],
-      cats.map((c) => [c.name, c.lineCount, c.amount, c.taxAmount, c.total])
-    );
   return (
     <div className="space-y-4">
       <StatStrip
@@ -182,9 +176,11 @@ function CollectionSummary() {
         title="Collection summary"
         actions={
           <>
-            <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="w-40" aria-label="Month" />
-            <BuildingSelect value={buildingId} onChange={setBuildingId} />
-            {exportBtn(exportCsv, !cats.length)}
+            <DateRange from={f.fromDate} to={f.toDate} onChange={(fromDate, toDate) => setF({ ...f, fromDate, toDate })} />
+            <BuildingSelect value={f.buildingId} onChange={(buildingId) => setF({ ...f, buildingId })} />
+            <NativeSelect value={f.payerType} onChange={(payerType) => setF({ ...f, payerType })} options={['TENANT', 'LANDLORD']} placeholder="All payers" className="sm:w-40" />
+            <NativeSelect value={f.invoiceType} onChange={(invoiceType) => setF({ ...f, invoiceType })} options={['RECURRING', 'ONE_OFF', 'COST_RECOVERY']} placeholder="All invoice types" className="sm:w-44" />
+            <DownloadButton size="sm" label="Excel" disabled={!valid} run={() => financeReportsApi.exportCollectionSummary(filters)} />
           </>
         }
       >
@@ -203,7 +199,7 @@ function CollectionSummary() {
             {loading ? (
               <TableSkeleton cols={6} />
             ) : payers.length === 0 ? (
-              <EmptyRow cols={6} text="No collection invoices issued in this month." />
+              <EmptyRow cols={6} text="No collection invoices issued in this period." />
             ) : (
               payers.map((r) => (
                 <TableRow key={r.payerType}>
@@ -234,7 +230,7 @@ function CollectionSummary() {
             {loading ? (
               <TableSkeleton cols={5} />
             ) : cats.length === 0 ? (
-              <EmptyRow cols={5} text="No charges billed in this month." />
+              <EmptyRow cols={5} text="No charges billed in this period." />
             ) : (
               cats.map((c) => (
                 <TableRow key={c.categoryId ?? c.name}>
@@ -287,7 +283,15 @@ function BuildingPnl() {
     return [...keys];
   }, [rows, data]);
   const t = data?.totals;
-  const max = Math.max(1, ...(data?.buildings ?? []).map((r) => Math.max(r.totalCollected, r.expensesPaid)));
+  const byCategory = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; collected: number; paid: number }>();
+    for (const c of (data?.buildings ?? []).flatMap((b) => b.categories)) {
+      const x = map.get(c.id) ?? { id: c.id, name: c.name, collected: 0, paid: 0 };
+      map.set(c.id, { ...x, collected: x.collected + c.collected, paid: x.paid + c.paid });
+    }
+    return [...map.values()];
+  }, [data]);
+  const max = Math.max(1, ...byCategory.map((c) => Math.max(c.collected, c.paid)));
   const label = (r: CashPnlRow) => r.buildingName || (r.buildingId ? lookups.buildingName(r.buildingId) : 'All buildings');
   const monthLabel = (m: string | null) => (m ? new Date(`${m}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '—');
 
@@ -405,17 +409,17 @@ function BuildingPnl() {
           By payment date: rent, charges billed with rent, separate charge invoices and advances received, against supplier payments made. Rent held for landlords is shown apart and is not in the totals.
         </p>
       </Panel>
-      {(data?.buildings.length ?? 0) > 0 && (
-        <Panel title="Received vs paid out">
+      {byCategory.length > 0 && (
+        <Panel title="Received vs paid out, by category">
           <div className="space-y-4">
-            {data!.buildings.map((r, i) => (
-              <div key={`${r.buildingId}-${i}`} className="space-y-1">
+            {byCategory.map((r) => (
+              <div key={r.id} className="space-y-1">
                 <div className="flex justify-between text-sm">
-                  <span className="font-medium">{label(r)}</span>
-                  <span className="text-muted-foreground">Net {money(r.netCash)}</span>
+                  <span className="font-medium">{r.name}</span>
+                  <span className="text-muted-foreground">Received {money(r.collected)} · paid {money(r.paid)}</span>
                 </div>
-                <div className="h-3 rounded bg-emerald-500" style={{ width: `${(r.totalCollected / max) * 100}%` }} title={`Received ${money(r.totalCollected)}`} />
-                <div className="h-3 rounded bg-red-400" style={{ width: `${(r.expensesPaid / max) * 100}%` }} title={`Paid out ${money(r.expensesPaid)}`} />
+                <div className="h-3 rounded bg-emerald-500" style={{ width: `${(r.collected / max) * 100}%` }} title={`Received ${money(r.collected)}`} />
+                <div className="h-3 rounded bg-red-400" style={{ width: `${(r.paid / max) * 100}%` }} title={`Paid out ${money(r.paid)}`} />
               </div>
             ))}
             <div className="flex gap-4 text-xs text-muted-foreground">
@@ -436,16 +440,14 @@ function BuildingPnl() {
 function VendorOutstanding() {
   const [asOf, setAsOf] = useState(lookups.today);
   const [buildingId, setBuildingId] = useState('');
-  const { data, loading } = useQuery(() => financeReportsApi.supplierOutstanding({ asOfDate: asOf || undefined, buildingId: buildingId || undefined }), [asOf, buildingId]);
+  const [vendorId, setVendorId] = useState('');
+  const [drill, setDrill] = useState<{ vendorId: string; vendorName: string } | null>(null);
+  const { data: vendors } = useQuery(() => expenseApi.listVendors());
+  const filters = { asOfDate: asOf || undefined, buildingId: buildingId || undefined, vendorId: vendorId || undefined };
+  const { data, loading } = useQuery(() => financeReportsApi.supplierOutstanding(filters), [asOf, buildingId, vendorId]);
   const rows = data?.rows ?? [];
   const buckets = data?.buckets ?? [];
   const cols = 3 + buckets.length;
-  const exportCsv = () =>
-    downloadCsv(
-      `supplier-outstanding-${asOf}`,
-      ['Supplier', 'Bills', ...buckets.map((b) => b.label), 'Outstanding'],
-      rows.map((r) => [r.vendorName, r.billCount, ...buckets.map((b) => r.buckets[b.key] ?? 0), r.outstanding])
-    );
   return (
     <Panel
       title={`Supplier outstanding as of ${asOf ? fmtDate(asOf) : 'today'}`}
@@ -453,7 +455,9 @@ function VendorOutstanding() {
         <>
           <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="w-40" aria-label="As of date" />
           <BuildingSelect value={buildingId} onChange={setBuildingId} />
-          {exportBtn(exportCsv, !rows.length)}
+          <NativeSelect value={vendorId} onChange={setVendorId} options={(vendors ?? []).map((v) => ({ value: v.id, label: v.name }))} placeholder="All suppliers" className="sm:w-48" />
+          <DownloadButton size="sm" label="CSV" disabled={!rows.length} run={() => financeReportsApi.exportSupplierOutstanding(filters, 'csv')} />
+          <DownloadButton size="sm" label="Excel" disabled={!rows.length} run={() => financeReportsApi.exportSupplierOutstanding(filters, 'xlsx')} />
         </>
       }
     >
@@ -478,7 +482,11 @@ function VendorOutstanding() {
           ) : (
             rows.map((r) => (
               <TableRow key={r.vendorId}>
-                <TableCell className="font-medium">{r.vendorName}</TableCell>
+                <TableCell className="font-medium">
+                  <button type="button" className="text-emerald-700 hover:underline" onClick={() => setDrill({ vendorId: r.vendorId, vendorName: r.vendorName })}>
+                    {r.vendorName}
+                  </button>
+                </TableCell>
                 <TableCell className="text-right">{r.billCount}</TableCell>
                 {buckets.map((b, i) => (
                   <TableCell key={b.key} className={`text-right tabular-nums ${i === buckets.length - 1 && (r.buckets[b.key] ?? 0) > 0 ? 'text-red-600' : ''}`}>
@@ -505,6 +513,56 @@ function VendorOutstanding() {
           </TableFooter>
         )}
       </Table>
+      <SupplierBillsDialog supplier={drill} asOfDate={asOf} buildingId={buildingId} onClose={() => setDrill(null)} />
     </Panel>
+  );
+}
+
+function SupplierBillsDialog({ supplier, asOfDate, buildingId, onClose }: { supplier: { vendorId: string; vendorName: string } | null; asOfDate: string; buildingId: string; onClose: () => void }) {
+  const { data, loading } = useQuery(
+    () => (supplier ? financeReportsApi.supplierOutstandingBills({ vendorId: supplier.vendorId, asOfDate: asOfDate || undefined, buildingId: buildingId || undefined }) : Promise.resolve(null)),
+    [supplier?.vendorId, asOfDate, buildingId]
+  );
+  return (
+    <Dialog open={!!supplier} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader className="pr-8">
+          <DialogTitle>Open bills · {supplier?.vendorName}</DialogTitle>
+        </DialogHeader>
+        <Table>
+          <TableHeader className="bg-gray-100">
+            <TableRow>
+              <TableHead>Bill</TableHead>
+              <TableHead>Bill date</TableHead>
+              <TableHead>Due</TableHead>
+              <TableHead className="text-right">Days late</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead className="text-right">Outstanding</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableSkeleton cols={6} />
+            ) : !data?.length ? (
+              <EmptyRow cols={6} text="No open bills." />
+            ) : (
+              data.map((b) => (
+                <TableRow key={b.billId}>
+                  <TableCell>
+                    <RowLink href={`/expense/bills/${b.billId}`}>{b.billNumber}</RowLink>
+                    {b.reference && <div className="text-xs text-muted-foreground">{b.reference}</div>}
+                  </TableCell>
+                  <TableCell>{fmtDate(b.billDate)}</TableCell>
+                  <TableCell>{fmtDate(b.dueDate)}</TableCell>
+                  <TableCell className={`text-right ${b.daysPastDue > 0 ? 'text-red-600' : ''}`}>{Math.max(0, b.daysPastDue)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{amt(b.total)}</TableCell>
+                  <TableCell className="text-right tabular-nums font-semibold">{amt(b.outstanding)}</TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </DialogContent>
+    </Dialog>
   );
 }

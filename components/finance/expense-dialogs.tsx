@@ -1,5 +1,6 @@
 'use client';
 
+import { useCashAccounts } from '@/components/rent-inventory/rent-components';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
@@ -34,6 +35,8 @@ export function RecordSupplierPaymentDialog({
   const [vendorId, setVendorId] = useState(fixedVendorId ?? '');
   const [form, setForm] = useState({ amount: '', paymentDate: lookups.today, paymentMethod: 'BANK_TRANSFER', reference: '', notes: '' });
   const [details, setDetails] = useState<PaymentDetailsState>(emptyPaymentDetails);
+  const [accountId, setAccountId] = useState('');
+  const cashAccounts = useCashAccounts(open);
   const [alloc, setAlloc] = useState<Record<string, string>>({});
 
   const openBills = useMemo(
@@ -49,6 +52,7 @@ export function RecordSupplierPaymentDialog({
     setVendorId(fixedVendorId ?? '');
     setForm((f) => ({ ...f, amount: '', reference: '', notes: '' }));
     setDetails(emptyPaymentDetails);
+    setAccountId('');
     setAlloc({});
   }, [open, fixedVendorId]);
 
@@ -119,6 +123,7 @@ export function RecordSupplierPaymentDialog({
               transactionReference: form.reference || undefined,
               ...(await resolvePaymentDetails(form.paymentMethod, details)),
               notes: form.notes || undefined,
+              paidFromAccountId: accountId || undefined,
               allocations,
             }),
           'Payment recorded'
@@ -143,6 +148,11 @@ export function RecordSupplierPaymentDialog({
         <Field label="Transaction reference">
           <Input value={form.reference} onChange={(e) => set('reference')(e.target.value)} />
         </Field>
+        {cashAccounts.length > 0 && (
+          <Field label="Paid from account">
+            <NativeSelect value={accountId} onChange={setAccountId} options={cashAccounts} placeholder="Default for the method" />
+          </Field>
+        )}
       </div>
       <PaymentDetailFields method={form.paymentMethod} value={details} onChange={setDetails} />
       <div className="rounded-md border">

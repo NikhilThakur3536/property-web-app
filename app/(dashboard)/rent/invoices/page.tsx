@@ -13,7 +13,7 @@ import { INVOICE_STATUSES, INVOICE_TYPES, InvoicesTable, OPEN_INVOICE } from '@/
 import { FilterBar, RentShell, StatusPills } from '@/components/rent-inventory/rent-ui';
 
 const PER_PAGE = 10;
-const EMPTY = { status: '', invoiceType: '', buildingId: '', dueFrom: '', dueTo: '' };
+const EMPTY = { status: '', invoiceType: '', buildingId: '', dueFrom: '', dueTo: '', search: '' };
 
 export default function RentInvoicesPage() {
   const dispatch = useDispatch<AppDispatch>();
@@ -44,6 +44,7 @@ export default function RentInvoicesPage() {
       buildingId: f.buildingId || undefined,
       dueFrom: f.dueFrom || undefined,
       dueTo: f.dueTo || undefined,
+      searchKey: f.search.trim() || undefined,
     }),
     [f]
   );
@@ -79,7 +80,9 @@ export default function RentInvoicesPage() {
           onClick={async () => {
             setExporting(true);
             try {
-              await exportRentInvoices(filters());
+              const { searchKey, ...exportFilters } = filters();
+              void searchKey; // the export endpoint has no search filter
+              await exportRentInvoices(exportFilters);
             } catch (e: any) {
               toast.error(e.message || 'Export failed');
             } finally {
@@ -92,6 +95,7 @@ export default function RentInvoicesPage() {
       }
     >
       <FilterBar active={JSON.stringify(f) !== JSON.stringify(EMPTY)} onClear={() => setF(EMPTY)}>
+        <Input placeholder="Search invoice number" aria-label="Search invoice number" value={f.search} onChange={(e) => set('search')(e.target.value)} className="w-full sm:w-56" />
         <NativeSelect value={f.buildingId} onChange={set('buildingId')} options={buildings} placeholder="All buildings" className="sm:w-52" />
         <NativeSelect value={f.invoiceType} onChange={set('invoiceType')} options={INVOICE_TYPES} placeholder="All types" className="sm:w-44" />
         <div className="flex items-center gap-2">

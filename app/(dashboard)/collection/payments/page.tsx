@@ -5,11 +5,12 @@ import { download, downloadFile } from '@/lib/finance/http';
 import { useMemo, useState } from 'react';
 import { Check, Clock, Paperclip, Plus, Receipt, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { RENT_CATEGORY_ID, collectionApi, lookups } from '@/lib/finance/api';
 import { usePermissions } from '@/components/finance/permissions';
 import type { CollectionPayment } from '@/lib/finance/types';
-import { ActionDialog, BuildingSelect, EmptyRow, FinBadge, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, attempt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { ActionDialog, BuildingSelect, EmptyRow, Field, FinBadge, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, attempt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
 import { PaymentInfoText } from '@/components/finance/payment-details';
 import { RecordCollectionPaymentDialog } from '@/components/finance/collection-dialogs';
 
@@ -25,6 +26,7 @@ export default function CollectionPaymentsPage() {
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState<{ p: CollectionPayment; approve: boolean } | null>(null);
   const [refunding, setRefunding] = useState<CollectionPayment | null>(null);
+  const [refundDate, setRefundDate] = useState(lookups.today);
   const refresh = () => {
     reload();
     reloadInvoices();
@@ -158,7 +160,10 @@ export default function CollectionPaymentsPage() {
                           </span>
                         )}
                         {p.paymentStatus === 'COMPLETED' && p.method !== 'STRIPE' && canRefund(p) && (
-                          <Button size="icon" variant="ghost" title="Mark refunded" onClick={() => setRefunding(p)}>
+                          <Button size="icon" variant="ghost" title="Mark refunded" onClick={() => {
+                            setRefundDate(lookups.today);
+                            setRefunding(p);
+                          }}>
                             <Undo2 className="h-4 w-4" />
                           </Button>
                         )}
@@ -218,11 +223,15 @@ export default function CollectionPaymentsPage() {
         confirmLabel="Mark refunded"
         onConfirm={async (reason) => {
           if (!refunding) return;
-          const ok = await attempt(() => collectionApi.refundPayment(refunding, reason || undefined), 'Payment marked refunded');
+          const ok = await attempt(() => collectionApi.refundPayment(refunding, reason || undefined, refundDate || undefined), 'Payment marked refunded');
           if (ok === false) return false;
           refresh();
         }}
-      />
+      >
+        <Field label="Refund date" hint="Not before the payment date or in the future.">
+          <Input type="date" value={refundDate} min={refunding?.paymentDate || undefined} max={lookups.today} onChange={(e) => setRefundDate(e.target.value)} />
+        </Field>
+      </ActionDialog>
     </div>
   );
 }

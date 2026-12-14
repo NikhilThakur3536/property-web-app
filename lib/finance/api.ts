@@ -169,6 +169,8 @@ const mapExpensePayment = (p: any): ExpensePayment => {
     transactionReference: p.transactionReference ?? undefined,
     ...paymentInfo(p),
     notes: p.notes ?? undefined,
+    voided: p.paymentStatus === 'VOIDED',
+    voidReason: p.voidReason ?? undefined,
     allocations: (p.allocations ?? []).map((a: any) => ({ expenseBillId: a.expenseBillId, amount: num(a.amount) })),
   };
 };
@@ -330,9 +332,12 @@ export const expenseApi = {
     bankName?: string;
     bankAccountRef?: string;
     proofMediaId?: string;
+    paidFromAccountId?: string;
     notes?: string;
     allocations: { expenseBillId: string; amount: number }[];
   }) => mapExpensePayment(await post('/expense/payment/record', p)),
+
+  voidPayment: async (paymentId: string, reason: string, voidDate?: string) => mapExpensePayment(await post('/expense/payment/void', { paymentId, reason, voidDate })),
 
   /** building cost and unit cost per month (YYYY-MM range) */
   buildingExpenseSummary: (f: { fromMonth?: string; toMonth?: string; buildingId?: string; expenseCategoryId?: string }) =>
@@ -594,8 +599,8 @@ export const collectionApi = {
   /** approve / reject an uploaded proof; rent proofs go to the rent API */
   verifyPayment: (p: CollectionPayment, approve: boolean, reason?: string) =>
     p.source === 'RENT' ? rentRequest('post', '/rent/payment/verify', { paymentId: p.id, approve, reason }) : post('/collection/payment/verify', { paymentId: p.id, approve, reason }),
-  refundPayment: (p: CollectionPayment, reason?: string) =>
-    p.source === 'RENT' ? rentRequest('post', '/rent/payment/refund', { paymentId: p.id, reason }) : post('/collection/payment/refund', { paymentId: p.id, reason }),
+  refundPayment: (p: CollectionPayment, reason?: string, refundDate?: string) =>
+    p.source === 'RENT' ? rentRequest('post', '/rent/payment/refund', { paymentId: p.id, reason, refundDate }) : post('/collection/payment/refund', { paymentId: p.id, reason, refundDate }),
 };
 
 function stripChargeForWrite(c: ChargeWrite) {
@@ -1113,6 +1118,6 @@ export const landlordPayoutApi = {
   /** creates a DRAFT payout; amount is optional (empty = everything available) */
   prepare: async (b: { landlordId: string; periodFrom: string; periodTo: string; amount?: string }) => mapPayout(await post('/landlord/payout/prepare', b)),
   approve: async (payoutId: string) => mapPayout(await post('/landlord/payout/approve', { payoutId })),
-  markPaid: async (b: { payoutId: string; payoutDate: string; paymentMethod: string; reference?: string; bankName?: string; bankAccountRef?: string; chequeNumber?: string; chequeDate?: string; proofMediaId?: string }) => mapPayout(await post('/landlord/payout/mark-paid', b)),
+  markPaid: async (b: { payoutId: string; payoutDate: string; paymentMethod: string; reference?: string; paidFromAccountId?: string; bankName?: string; bankAccountRef?: string; chequeNumber?: string; chequeDate?: string; proofMediaId?: string }) => mapPayout(await post('/landlord/payout/mark-paid', b)),
   void: async (payoutId: string, reason: string) => mapPayout(await post('/landlord/payout/void', { payoutId, reason })),
 };

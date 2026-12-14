@@ -3,19 +3,21 @@
 import { useMemo, useState } from 'react';
 import { Banknote, HandCoins, Landmark, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import type { ExpensePayment } from '@/lib/finance/types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { expenseApi, lookups } from '@/lib/finance/api';
 import { usePermissions } from '@/components/finance/permissions';
-import { EmptyRow, KV, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
+import { ActionDialog, EmptyRow, Field, FinBadge, KV, NativeSelect, PageHeader, Pager, Panel, RowLink, StatCard, TableSkeleton, amt, attempt, fmtDate, humanize, money, useQuery } from '@/components/finance/ui';
 import { ALL_DATES, DateRangeFilter, FilterHead, inDateRange, type DateRange } from '@/components/finance/filters';
 import { RecordSupplierPaymentDialog, applyPaymentToBills } from '@/components/finance/expense-dialogs';
 
 const PER_PAGE = 10;
 
 export default function SupplierPaymentsPage() {
-  const { data, setData, loading } = useQuery(() => expenseApi.listPayments());
-  const { data: bills, setData: setBills } = useQuery(() => expenseApi.listBills());
+  const { data, setData, loading, reload } = useQuery(() => expenseApi.listPayments());
+  const { data: bills, setData: setBills, reload: reloadBills } = useQuery(() => expenseApi.listBills());
   const { data: vendors } = useQuery(() => expenseApi.listVendors());
   const { can } = usePermissions();
   const [f, setF] = useState({ vendorId: '' });
@@ -24,6 +26,8 @@ export default function SupplierPaymentsPage() {
   const [page, setPage] = useState(1);
   const [recording, setRecording] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [voiding, setVoiding] = useState<ExpensePayment | null>(null);
+  const [voidDate, setVoidDate] = useState(lookups.today);
 
   const rows = useMemo(
     () =>
@@ -35,7 +39,7 @@ export default function SupplierPaymentsPage() {
   const billNo = (id: string) => bills?.find((b) => b.id === id)?.billNumber ?? id;
   const month = lookups.today.slice(0, 7);
   const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
-  const monthPaid = (data ?? []).filter((p) => p.paymentDate.startsWith(month)).reduce((a, p) => a + p.amount, 0);
+  const monthPaid = (data ?? []).filter((p) => !p.voided && p.paymentDate.startsWith(month)).reduce((a, p) => a + p.amount, 0);
   const open = (bills ?? []).filter((b) => ['APPROVED', 'PARTIALLY_PAID'].includes(b.billStatus));
   const owed = open.reduce((a, b) => a + b.balanceAmount, 0);
   const overdue = open.filter((b) => b.dueDate < lookups.today).reduce((a, b) => a + b.balanceAmount, 0);
@@ -70,16 +74,17 @@ export default function SupplierPaymentsPage() {
                 <TableHead>Payment</TableHead>
                 <TableHead>Date</TableHead>
                 <TableHead>Supplier</TableHead>
-                <FilterHead label="Method" options={['BANK_TRANSFER', 'CHEQUE', 'CASH', 'CARD', 'OTHER']} value={methods} onChange={(v) => { setMethods(v); setPage(1); }} />
+                <FilterHead label="Method" options={['BANK_TRANSFER', 'CHEQUE', 'CASH', 'UPI', 'CARD', 'OTHER']} value={methods} onChange={(v) => { setMethods(v); setPage(1); }} />
                 <TableHead>Bills</TableHead>
                 <TableHead className="text-right">Amount (AED)</TableHead>
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableSkeleton cols={6} />
+                <TableSkeleton cols={7} />
               ) : rows.length === 0 ? (
-                <EmptyRow cols={6} />
+                <EmptyRow cols={7} />
               ) : (
                 rows.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((p) => (
                   <TableRow key={p.id}>
@@ -101,7 +106,28 @@ export default function SupplierPaymentsPage() {
                         ))}
                       </div>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{amt(p.amount)}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${p.voided ? 'text-muted-foreground line-through' : ''}`}>{amt(p.amount)}</TableCell>
+                    <TableCell className="text-right">
+                      {p.voided ? (
+                        <span title={p.voidReason}>
+                          <FinBadge status="VOIDED" />
+                        </span>
+                      ) : (
+                        can('EXPENSE_PAYMENT', 'REVERSE') && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-red-600"
+                            onClick={() => {
+                              setVoidDate(lookups.today);
+                              setVoiding(p);
+                            }}
+                          >
+                            Void
+                          </Button>
+                        )
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))
               )}
@@ -110,6 +136,27 @@ export default function SupplierPaymentsPage() {
           <Pager page={page} total={rows.length} perPage={PER_PAGE} onChange={setPage} />
         </div>
       </Panel>
+      <ActionDialog
+        open={!!voiding}
+        onOpenChange={(o) => !o && setVoiding(null)}
+        title={`Void ${voiding?.paymentNumber ?? ''}`}
+        description="The bills it settled go back to owed and the journal is reversed."
+        reasonLabel="Reason"
+        reasonRequired
+        destructive
+        confirmLabel="Void payment"
+        onConfirm={async (reason) => {
+          if (!voiding) return false;
+          const saved = await attempt(() => expenseApi.voidPayment(voiding.id, reason, voidDate || undefined), 'Payment voided');
+          if (!saved) return false;
+          reload();
+          reloadBills();
+        }}
+      >
+        <Field label="Void date" hint="Not before the payment date or in the future.">
+          <Input type="date" value={voidDate} min={voiding?.paymentDate || undefined} max={lookups.today} onChange={(e) => setVoidDate(e.target.value)} />
+        </Field>
+      </ActionDialog>
       <PaymentDetail id={viewing} onClose={() => setViewing(null)} billNo={billNo} />
       <RecordSupplierPaymentDialog
         open={recording}
