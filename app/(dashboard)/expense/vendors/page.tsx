@@ -144,6 +144,11 @@ function VendorDialog({ open, onOpenChange, initial, onSaved }: { open: boolean;
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial]);
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    if (open) setTried(false);
+  }, [open]);
+  const emailBad = !!f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim());
   const t = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
   return (
@@ -154,8 +159,13 @@ function VendorDialog({ open, onOpenChange, initial, onSaved }: { open: boolean;
       title={initial ? `Edit ${initial.name}` : 'New supplier'}
       confirmLabel="Save"
       onConfirm={async () => {
+        setTried(true);
         if (!f.name.trim()) {
           toast.error('Name is required');
+          return false;
+        }
+        if (emailBad) {
+          toast.error('Enter a valid email address');
           return false;
         }
         let saved: ExpenseVendor | undefined;
@@ -173,19 +183,20 @@ function VendorDialog({ open, onOpenChange, initial, onSaved }: { open: boolean;
             notes: f.notes || null,
             ...(initial ? { status: f.active ? 'ACTIVE' : 'INACTIVE' } : {}),
           });
+          return true;
         }, 'Supplier saved');
         if (!ok || !saved) return false;
         onSaved(saved);
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name">
+        <Field label="Name" required error={tried && !f.name.trim() ? 'Name is required' : undefined}>
           <Input value={f.name} onChange={t('name')} />
         </Field>
         <Field label="Contact person">
           <Input value={f.contactPerson} onChange={t('contactPerson')} />
         </Field>
-        <Field label="Email">
+        <Field label="Email" error={tried && emailBad ? 'Enter a valid email address' : undefined}>
           <Input type="email" value={f.email} onChange={t('email')} />
         </Field>
         <Field label="Phone">

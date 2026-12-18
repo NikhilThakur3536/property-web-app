@@ -1,5 +1,6 @@
 'use client';
 
+import { enumLabel } from '@/lib/format';
 import { useState, useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
@@ -76,7 +77,7 @@ export default function DomainDocumentsPage() {
     nameAr: '',
     descriptionEn: '',
     descriptionAr: '',
-    type: 'IDENTITY' as 'IDENTITY' | 'ADDRESS' | 'OTHER',
+    type: '' as '' | 'IDENTITY' | 'ADDRESS' | 'OTHER',
     isFrontRequired: true,
     isBackRequired: false,
     isRequired: true,
@@ -149,7 +150,7 @@ export default function DomainDocumentsPage() {
       nameAr: '',
       descriptionEn: '',
       descriptionAr: '',
-      type: 'IDENTITY',
+      type: '',
       isFrontRequired: true,
       isBackRequired: false,
       isRequired: true,
@@ -361,6 +362,7 @@ export default function DomainDocumentsPage() {
                           }
                           className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                         >
+                          <option value="">Select type</option>
                           <option value="IDENTITY">Identity</option>
                           <option value="ADDRESS">Address</option>
                           <option value="OTHER">Other</option>
@@ -462,7 +464,7 @@ export default function DomainDocumentsPage() {
       documents.map((doc) => (
         <TableRow key={doc.id}>
           <TableCell className="font-medium">{getDisplayName(doc)}</TableCell>
-          <TableCell className="text-muted-foreground">{doc.type}</TableCell>
+          <TableCell className="text-muted-foreground">{enumLabel(doc.type)}</TableCell>
           <TableCell>
             <Badge variant={doc.isRequired ? 'default' : 'secondary'}>
               {doc.isRequired ? 'Yes' : 'No'}

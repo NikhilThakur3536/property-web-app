@@ -36,6 +36,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Label } from '@/components/ui/label';
+import { normalizePhone } from '@/lib/format';
+import api from '@/lib/axiosInstance';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import {
@@ -106,7 +108,22 @@ export default function ServiceProvidersTable() {
     email: '',
   });
 
-  const activeCount = list?.filter((sp: any) => sp.status === 'ACTIVE').length || 0;
+  // Counters come from the full dataset (not just the current page) and refresh after every change.
+  const [statusTotals, setStatusTotals] = useState<{ total: number; active: number } | null>(null);
+  const refreshTotals = useCallback(async () => {
+    try {
+      const res = await api.post('/service/provider/list', { limit: 1000, offset: 0 });
+      const rows: any[] = res.data?.data?.rows ?? [];
+      setStatusTotals({ total: res.data?.data?.count ?? rows.length, active: rows.filter((r) => r.status === 'ACTIVE').length });
+    } catch {
+      setStatusTotals(null);
+    }
+  }, []);
+  useEffect(() => {
+    refreshTotals();
+  }, [refreshTotals, count]);
+  const activeCount = statusTotals?.active ?? (list?.filter((sp: any) => sp.status === 'ACTIVE').length || 0);
+  const totalAll = statusTotals?.total ?? count;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
 
   useEffect(()=>{
@@ -200,6 +217,7 @@ export default function ServiceProvidersTable() {
     if (!formData.phone.trim()) newErrors.phone = 'Phone is required';
     else if (!/^\+?(?=(?:.*\d){7})[0-9 ()-]{7,20}$/.test(formData.phone.trim())) newErrors.phone = 'Enter a valid phone number (7-20 characters, at least 7 digits)';
     if (!formData.email.trim()) newErrors.email = 'Email is required';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) newErrors.email = 'Enter a valid email address';
     if (!formData.departmentId) newErrors.departmentId = 'Please select a department';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -217,7 +235,7 @@ export default function ServiceProvidersTable() {
         en: formData.nameEn.trim(),
         ...(formData.nameAr.trim() && { ar: formData.nameAr.trim() }),
       },
-      phone: formData.phone.trim(),
+      phone: normalizePhone(formData.phone),
       email: formData.email.trim(),
       departmentId:formData.departmentId
     };
@@ -237,6 +255,10 @@ export default function ServiceProvidersTable() {
       toast.success(isEditMode ? 'Provider updated!' : 'Provider added!');
       setOpen(false);
       fetchProviders(page, searchTerm);
+      refreshTotals();
+    } else {
+      const msg = String((result as any).payload || 'Could not save this provider.');
+      setErrors((p) => ({ ...p, ...(/email/i.test(msg) ? { email: msg } : /phone/i.test(msg) ? { phone: msg } : {}) }));
     }
   };
 
@@ -289,7 +311,7 @@ export default function ServiceProvidersTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Inactive</span>
               <span className="text-2xl font-bold">
-                {loading ? <Skeleton className="h-10 w-20" /> : count - activeCount}
+                {loading ? <Skeleton className="h-10 w-20" /> : totalAll - activeCount}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-gray-100">
@@ -342,7 +364,7 @@ export default function ServiceProvidersTable() {
                         <SelectContent>
                           {homeServiceList?.rows?.map((svc) => (
                             <SelectItem key={svc.id} value={svc.id}>
-                              {currentLang === 'ar' ? svc.title.ar : svc.title.en}
+                              {(currentLang === 'ar' ? svc.title.ar : svc.title.en)}{(svc as any).building?.name?.en ? ` — ${(svc as any).building.name.en}` : (svc as any).buildingTower?.name?.en ? ` — ${(svc as any).buildingTower.name.en}` : ''}
                             </SelectItem>
                           ))}
                         </SelectContent>

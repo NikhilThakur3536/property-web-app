@@ -17,6 +17,7 @@ export default function ExpenseCategoriesPage() {
   const { data, setData, loading } = useQuery(() => expenseApi.listCategories());
   const [editing, setEditing] = useState<ExpenseCategory | null | undefined>(undefined);
   const { pageRows, pager } = usePaged(data ?? []);
+  const hasDescriptions = (data ?? []).some((c) => !!c.description);
   const { can, domainWide } = usePermissions();
   const canCreate = can('EXPENSE_CATEGORY', 'CREATE') && domainWide;
   const canEdit = can('EXPENSE_CATEGORY', 'UPDATE') && domainWide;
@@ -40,7 +41,7 @@ export default function ExpenseCategoriesPage() {
             <TableRow>
               <TableHead>Code</TableHead>
               <TableHead>Name</TableHead>
-              <TableHead>Description</TableHead>
+              {hasDescriptions && <TableHead>Description</TableHead>}
               <TableHead>Usually paid by</TableHead>
               <TableHead>Status</TableHead>
               <TableHead />
@@ -61,7 +62,7 @@ export default function ExpenseCategoriesPage() {
                     </span>
                   </TableCell>
                   <TableCell className="font-medium">{c.name}</TableCell>
-                  <TableCell className="text-muted-foreground">{c.description}</TableCell>
+                  {hasDescriptions && <TableCell className="text-muted-foreground">{c.description || '—'}</TableCell>}
                   <TableCell>
                     <FinBadge status={c.defaultPayerType} />
                   </TableCell>
@@ -94,6 +95,10 @@ export default function ExpenseCategoriesPage() {
 
 function CategoryDialog({ open, onOpenChange, initial, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; initial: ExpenseCategory | null; onSaved: (c: ExpenseCategory) => void }) {
   const [f, setF] = useState({ code: '', name: '', description: '', defaultPayerType: 'DOMAIN', active: true });
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    if (open) setTried(false);
+  }, [open]);
   useEffect(() => {
     if (open) setF(initial ? { code: initial.code, name: initial.name, description: initial.description ?? '', defaultPayerType: initial.defaultPayerType, active: initial.status === 'ACTIVE' } : { code: '', name: '', description: '', defaultPayerType: 'DOMAIN', active: true });
   }, [open, initial]);
@@ -104,7 +109,8 @@ function CategoryDialog({ open, onOpenChange, initial, onSaved }: { open: boolea
       title={initial ? `Edit ${initial.name}` : 'New category'}
       confirmLabel="Save"
       onConfirm={async () => {
-        if (!f.code || !f.name) {
+        setTried(true);
+        if (!f.code.trim() || !f.name.trim()) {
           toast.error('Code and name are required');
           return false;
         }
@@ -125,10 +131,10 @@ function CategoryDialog({ open, onOpenChange, initial, onSaved }: { open: boolea
         onSaved(saved);
       }}
     >
-      <Field label="Code" hint={initial?.isSystem ? 'System category codes cannot change' : 'e.g. PEST_CONTROL'}>
+      <Field label="Code" required error={tried && !f.code.trim() ? 'Code is required' : undefined} hint={initial?.isSystem ? 'System category codes cannot change' : 'e.g. PEST_CONTROL'}>
         <Input value={f.code} disabled={initial?.isSystem} onChange={(e) => setF({ ...f, code: e.target.value })} />
       </Field>
-      <Field label="Name">
+      <Field label="Name" required error={tried && !f.name.trim() ? 'Name is required' : undefined}>
         <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       </Field>
       <Field label="Description">

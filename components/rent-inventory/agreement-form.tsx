@@ -63,8 +63,11 @@ export function AgreementForm({
 
   const submit = async () => {
     setFormError('');
-    if (!f.propertyId) return fail('Choose a unit');
-    if (f.payerType === 'TENANT' && !f.tenantId) return fail('Choose a tenant');
+    const missing: string[] = [];
+    if (!f.propertyId) missing.push('Unit');
+    if (f.payerType === 'TENANT' && !f.tenantId) missing.push('Tenant');
+    if (!f.startDate) missing.push('Start date');
+    if (missing.length) return fail(`Required: ${missing.join(', ')}`);
     const live = charges.filter((c) => !c.remove);
     if (!live.some((c) => c.chargeType === 'BASE_RENT')) return fail('Add a base rent charge');
     if (live.some((c) => !c.name?.en?.trim())) return fail('Every charge needs an English name');

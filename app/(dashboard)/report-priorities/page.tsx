@@ -188,6 +188,9 @@ export default function ReportPrioritiesTable() {
     if (success) {
       toast.success(isEditMode ? 'Priority updated!' : 'Priority added!');
       setOpenDialog(false);
+    } else {
+      const msg = String((result as any).payload || 'Could not save. This name may already exist.');
+      setErrors(p => ({ ...p, nameEn: msg }));
     }
   };
 

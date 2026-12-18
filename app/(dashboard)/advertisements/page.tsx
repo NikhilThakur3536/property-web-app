@@ -178,6 +178,8 @@ export default function AdvertisementsPage() {
     if (!formData.buildingId) return toast.error('Building is required');
     if (!formData.uploadedMediaId) return toast.error('Image is required');
     if (!formData.title.trim()) return toast.error('Title is required');
+    if (!Number.isInteger(Number(formData.priority)) || Number(formData.priority) < 1)
+      return toast.error('Priority must be a whole number of 1 or more');
 
     const result = await dispatch(
       createAdvertisement({
@@ -196,6 +198,9 @@ export default function AdvertisementsPage() {
       setOpenDialog(false);
       resetForm();
       dispatch(listAdvertisements({ limit: 20, offset: 0 }));
+    } else {
+      // keep the dialog and the uploaded image; explain what went wrong
+      toast.error(String((result as any).payload || 'Could not create the advertisement. Please check the details.'));
     }
   };
 

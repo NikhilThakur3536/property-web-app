@@ -554,11 +554,12 @@ export default function AmenitiesManagement() {
               <span className="text-sm text-muted-foreground">Avg Capacity</span>
               <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-16" /> :
-                  amenities.length > 0
-                    ? Math.round(
-                        amenities.reduce((acc: number, a: any) => acc + a.capacity, 0) / amenities.length
-                      )
-                    : 0}
+                  amenities.filter((a: any) => a.capacity != null).length > 0
+                    ? (
+                        amenities.reduce((acc: number, a: any) => acc + (a.capacity ?? 0), 0) /
+                        amenities.filter((a: any) => a.capacity != null).length
+                      ).toFixed(1)
+                    : '—'}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-blue-100">
@@ -672,7 +673,7 @@ export default function AmenitiesManagement() {
                         {getBuildingName(amenity)}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline">{amenity.capacity} people</Badge>
+                        <Badge variant="outline">{amenity.capacity != null ? `${amenity.capacity} people` : '—'}</Badge>
                       </TableCell>
                       <TableCell>AED {amenity.price}</TableCell>
                       <TableCell>

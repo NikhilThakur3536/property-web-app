@@ -629,7 +629,7 @@ function Categories() {
                 <TableCell className="w-32">
                   <div className="flex justify-end">
                     {canCreate && c.depth < 5 && (
-                      <Button size="icon" variant="ghost" title="Add sub-category" onClick={() => open(null, c.id)} aria-label="Add">
+                      <Button size="icon" variant="ghost" title="Add sub-category" onClick={() => open(null, c.id)} aria-label="Add sub-category">
                         <Plus className="h-4 w-4" />
                       </Button>
                     )}

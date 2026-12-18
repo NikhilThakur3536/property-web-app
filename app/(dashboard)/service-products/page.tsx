@@ -66,7 +66,7 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
   const dispatch = useDispatch<AppDispatch>();
 
   const {
-    list: products = [],
+    list: allProducts = [],
     count = 0,
     loading: productsLoading,
     error: productsError,
@@ -90,6 +90,8 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
     (state: RootState) => (state.language?.code || 'en') as 'en' | 'ar'
   );
 
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const products = (allProducts as any[]).filter((p) => !removedIds.includes(p.id));
   const [searchTerm, setSearchTerm] = useState('');
   const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const [page, setPage] = useState(1);
@@ -254,12 +256,13 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
       setOpen(false);
       fetchProducts(page, searchTerm); // Refresh list
     } else {
-      toast.error('Operation failed. Please try again.');
+      toast.error(String((result as any).payload || 'Operation failed. A product with this name may already exist for this service.'));
     }
   };
 
   const handleDelete = async () => {
   if (!deleteId || !activeServiceId) return;
+  const removingId = deleteId;
 
   try {
     const result = await dispatch(
@@ -267,6 +270,7 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
     ).unwrap();
 
     toast.success('Product deleted successfully');
+    setRemovedIds((r) => [...r, removingId]);
 
     const shouldStayOnPage = products.length > 1 || page === 1;
     const newPage = shouldStayOnPage ? page : Math.max(1, page - 1);

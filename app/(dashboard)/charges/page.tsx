@@ -174,7 +174,7 @@ export default function UserChargesTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Total Charges</span>
               <span className="text-2xl font-bold">
-                {loading ? <Skeleton className="h-10 w-24" /> : total}
+                {loading ? <Skeleton className="h-10 w-24" /> : (term ? visibleCharges.length : total)}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-blue-100">
@@ -188,7 +188,7 @@ export default function UserChargesTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Active</span>
               <span className="text-2xl font-bold">
-                {loading ? <Skeleton className="h-10 w-24" /> : charges.filter((c: any) => effectiveStatus(c) === 'ACTIVE').length}
+                {loading ? <Skeleton className="h-10 w-24" /> : visibleCharges.filter((c: any) => effectiveStatus(c) === 'ACTIVE').length}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-teal-100">
@@ -202,7 +202,7 @@ export default function UserChargesTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Inactive</span>
               <span className="text-2xl font-bold">
-                {loading ? <Skeleton className="h-10 w-24" /> : charges.filter((c: any) => effectiveStatus(c) !== 'ACTIVE').length}
+                {loading ? <Skeleton className="h-10 w-24" /> : visibleCharges.filter((c: any) => effectiveStatus(c) !== 'ACTIVE').length}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-orange-100">

@@ -29,7 +29,6 @@ export function RentShell({ title, subtitle, actions, stats, children }: { title
   usePageTitle(title, subtitle);
   return (
     <div className="space-y-4 p-4 sm:p-5">
-      <h1 className="sr-only">{title}</h1>
       <div className="flex flex-col gap-2 border-b lg:flex-row lg:items-end lg:justify-between">
         <nav aria-label="Rent sections" className="-mx-1 overflow-x-auto">
           <ul className="flex min-w-max gap-1 px-1">

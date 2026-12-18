@@ -51,6 +51,25 @@ api.interceptors.response.use(
   },
   (error) => {
     flattenErrorText(error?.response?.data);
+    // Never surface raw "Request failed with status code N" text to users.
+    if (error?.response) {
+      const d = error.response.data;
+      const serverText = typeof d?.error === "string" ? d.error : typeof d?.message === "string" ? d.message : "";
+      const status = error.response.status;
+      error.message =
+        serverText ||
+        (status === 409
+          ? "This record already exists or conflicts with an existing one."
+          : status === 400 || status === 422
+            ? "Some values are invalid or already in use. Please check the form and try again."
+            : status === 403
+              ? "You do not have permission to do this."
+              : status === 404
+                ? "The requested item was not found."
+                : status >= 500
+                  ? "Something went wrong on the server. Please try again."
+                  : error.message);
+    }
     if (
       typeof window !== "undefined" &&
       error?.response?.status === 401 &&

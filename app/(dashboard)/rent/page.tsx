@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { AppDispatch, RootState } from '@/redux/store';
 import { getRentSummary, listRentInvoices, listRentPayments, type RentInvoice, type RentPayment } from '@/redux/actions/domain/rent';
-import { NativeSelect, fmtDate, money, personName, tr, unitName, useLang, useOptions } from '@/components/rent-inventory/shared';
+import { NativeSelect, fmtDate, humanize, money, personName, tr, unitName, useLang, useOptions } from '@/components/rent-inventory/shared';
 import { EmptyState, KpiCard, RentShell, Section } from '@/components/rent-inventory/rent-ui';
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -151,7 +151,7 @@ export default function RentOverviewPage() {
                 {(toVerify?.rows ?? []).map((p) => (
                   <TableRow key={p.id}>
                     <TableCell className="whitespace-nowrap">{fmtDate(p.paymentDate ?? p.createdAt)}</TableCell>
-                    <TableCell>{(p.paymentMethod ?? '').replace(/_/g, ' ') || '—'}</TableCell>
+                    <TableCell>{humanize(p.paymentMethod) || '—'}</TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">{money(p.amount, cur)}</TableCell>
                   </TableRow>
                 ))}

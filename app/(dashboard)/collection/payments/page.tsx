@@ -68,7 +68,7 @@ export default function CollectionPaymentsPage() {
       />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Waiting for verification" value={pending.length} hint={money(pending.reduce((a, p) => a + p.amount, 0))} icon={Clock} tone="bg-amber-100 text-amber-700" loading={loading} />
-        <StatCard label={`Received in ${monthLabel}`} value={money(received.reduce((a, p) => a + p.amount, 0))} hint={`${received.length} payment(s)`} icon={Receipt} tone="bg-emerald-100 text-emerald-700" loading={loading} />
+        <StatCard label={`Received in ${monthLabel}`} value={money(received.reduce((a, p) => a + p.amount, 0))} hint={`${received.length} payment(s) this month`} icon={Receipt} tone="bg-emerald-100 text-emerald-700" loading={loading} />
         <StatCard label="Paid online" value={`${Math.round(((data ?? []).filter((p) => p.method === 'STRIPE').length / Math.max(1, (data ?? []).length)) * 100)}%`} hint="Share of all payments" icon={Receipt} loading={loading} />
       </div>
       <Panel>
@@ -163,16 +163,16 @@ export default function CollectionPaymentsPage() {
                           <Button size="icon" variant="ghost" title="Mark refunded" onClick={() => {
                             setRefundDate(lookups.today);
                             setRefunding(p);
-                          }} aria-label="Undo">
+                          }} aria-label="Mark refunded">
                             <Undo2 className="h-4 w-4" />
                           </Button>
                         )}
                         {p.paymentStatus === 'PENDING_VERIFICATION' && canVerify(p) && (
                           <>
-                            <Button size="icon" variant="ghost" className="text-emerald-700" title="Approve" onClick={() => setReview({ p, approve: true })} aria-label="Confirm">
+                            <Button size="icon" variant="ghost" className="text-emerald-700" title="Approve" onClick={() => setReview({ p, approve: true })} aria-label="Approve">
                               <Check className="h-4 w-4" />
                             </Button>
-                            <Button size="icon" variant="ghost" className="text-red-600" title="Reject" onClick={() => setReview({ p, approve: false })} aria-label="Close">
+                            <Button size="icon" variant="ghost" className="text-red-600" title="Reject" onClick={() => setReview({ p, approve: false })} aria-label="Reject">
                               <X className="h-4 w-4" />
                             </Button>
                           </>

@@ -60,6 +60,10 @@ export function ContractDialog({
     }
   }, [open, initial]);
 
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    if (open) setTried(false);
+  }, [open]);
   const buildings: ContractBuilding[] = Object.entries(splits)
     .filter(([, s]) => s.on)
     .map(([buildingId, s]) => ({
@@ -85,8 +89,9 @@ export function ContractDialog({
       description="A recurring agreement with a supplier. A draft bill is prepared each cycle, split across the buildings below."
       confirmLabel={initial ? 'Save changes' : 'Create contract'}
       onConfirm={async () => {
-        if (!f.vendorId || !f.expenseCategoryId || !f.title || total <= 0) {
-          toast.error('Supplier, category, title and amount are required');
+        setTried(true);
+        if (!f.vendorId || !f.expenseCategoryId || !f.title.trim() || !f.startDate || total <= 0) {
+          toast.error('Supplier, category, title, start date and amount are required');
           return false;
         }
         if (!balanced) {
@@ -123,16 +128,16 @@ export function ContractDialog({
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Supplier">
+        <Field label="Supplier" required error={tried && !f.vendorId ? 'Supplier is required' : undefined}>
           <NativeSelect value={f.vendorId} onChange={(v) => setF({ ...f, vendorId: v })} options={vendors.map((v) => ({ value: v.id, label: v.name }))} placeholder="Select supplier" />
         </Field>
-        <Field label="Category">
+        <Field label="Category" required error={tried && !f.expenseCategoryId ? 'Category is required' : undefined}>
           <NativeSelect value={f.expenseCategoryId} onChange={(v) => setF({ ...f, expenseCategoryId: v })} options={categories.map((c) => ({ value: c.id, label: c.name }))} placeholder="Select category" />
         </Field>
-        <Field label="Title" className="sm:col-span-2">
+        <Field label="Title" required error={tried && !f.title.trim() ? 'Title is required' : undefined} className="sm:col-span-2">
           <Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Security guards - 3 buildings" />
         </Field>
-        <Field label="Start date">
+        <Field label="Start date" required error={tried && !f.startDate ? 'Start date is required' : undefined}>
           <Input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
         </Field>
         <Field label="End date (optional)">
@@ -141,7 +146,7 @@ export function ContractDialog({
         <Field label="Billing cycle">
           <NativeSelect value={f.billingCycle} onChange={(v) => setF({ ...f, billingCycle: v })} options={CYCLES} />
         </Field>
-        <Field label="Total cost per cycle (AED)">
+        <Field label="Total cost per cycle (AED)" required error={tried && total <= 0 ? 'Enter an amount greater than 0' : undefined}>
           <Input type="number" value={f.amountPerCycle} onChange={(e) => setF({ ...f, amountPerCycle: e.target.value })} />
         </Field>
         <Field label="VAT %">

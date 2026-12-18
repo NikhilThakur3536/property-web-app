@@ -706,7 +706,10 @@ const DashboardLayout = () => {
 
                 const status = isHomeService
                   ? booking.homeServiceStatus || 'PENDING'
-                  : booking.amenityBookingStatus || 'CONFIRMED';
+                  : (() => {
+                      const st = booking.amenityBookingStatus || booking.amenityStatus || 'CONFIRMED';
+                      return st === 'CONFIRMED' && new Date(date).getTime() < Date.now() ? 'COMPLETED' : st;
+                    })();
 
                 return (
                   <TableRow key={booking.id}>

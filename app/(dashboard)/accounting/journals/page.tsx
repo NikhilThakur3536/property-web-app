@@ -117,13 +117,14 @@ export default function JournalsPage() {
                 <TableHead>Source</TableHead>
                 <TableHead className="text-right">Amount (AED)</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableSkeleton cols={8} />
+                <TableSkeleton cols={9} />
               ) : pageRows.length === 0 ? (
-                <EmptyRow cols={8} text={f.search ? "No journals match your search." : "No journals found."} />
+                <EmptyRow cols={9} text={f.search ? "No journals match your search." : "No journals found."} />
               ) : (
                 pageRows.map((j) => (
                   <TableRow key={j.id}>
@@ -131,7 +132,7 @@ export default function JournalsPage() {
                       <input type="checkbox" aria-label="Select journal row" checked={selected.includes(j.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, j.id] : s.filter((x) => x !== j.id)))} />
                     </TableCell>
                     <TableCell>
-                      <RowLink href={`/accounting/journals/${j.id}`}>{j.voucherNo}</RowLink>
+                      <RowLink href={`/accounting/journals/${j.id}`}>{j.voucherNo && j.voucherNo !== '-' ? j.voucherNo : 'Draft'}</RowLink>
                       {j.referenceNo && <div className="text-xs text-muted-foreground">{j.referenceNo}</div>}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{fmtDate(j.postingDate)}</TableCell>
@@ -147,6 +148,13 @@ export default function JournalsPage() {
                     <TableCell className="text-right tabular-nums">{amt(j.totalDebit)}</TableCell>
                     <TableCell>
                       <FinBadge status={j.journalStatus} />
+                    </TableCell>
+                    <TableCell>
+                      {j.journalStatus === 'DRAFT' && (
+                        <Button size="icon" variant="ghost" className="text-red-600" aria-label={`Delete draft ${j.narration}`} title="Delete draft" onClick={() => { setSelected([j.id]); setDialog('delete'); }}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))

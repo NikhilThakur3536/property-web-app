@@ -32,6 +32,10 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
     }
   }, [open]);
 
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    if (open) setTried(false);
+  }, [open]);
   const postable = accounts.filter((a) => a.isPostingAllowed && a.isActive);
   const dr = lines.reduce((a, l) => a + Number(l.debit || 0), 0);
   const cr = lines.reduce((a, l) => a + Number(l.credit || 0), 0);
@@ -47,6 +51,7 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
       description="For bank charges, accruals, capital and corrections. Automatic entries from rent, bills and payments cannot be edited here."
       confirmLabel={h.post === 'POSTED' ? 'Save & post' : 'Save draft'}
       onConfirm={async () => {
+        setTried(true);
         if (!h.date) {
           toast.error('Date is required');
           return false;
@@ -76,7 +81,7 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
           return false;
         }
         if (!balanced) {
-          toast.error('Debits must equal credits');
+          toast.error(`Journal is not balanced: debits ${amt(dr)} and credits ${amt(cr)} differ by ${amt(Math.abs(dr - cr))}`);
           return false;
         }
         const used = lines.filter((l) => l.accountCode && (Number(l.debit) || Number(l.credit)));
@@ -111,10 +116,10 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
       }}
     >
       <div className="grid gap-4 sm:grid-cols-4">
-        <Field label="Date" required>
+        <Field label="Date" required error={tried && !h.date ? 'Date is required' : undefined}>
           <Input type="date" value={h.date} onChange={(e) => setH({ ...h, date: e.target.value })} />
         </Field>
-        <Field label="Narration" required className="sm:col-span-2">
+        <Field label="Narration" required error={tried && !h.narration.trim() ? 'Narration is required' : undefined} className="sm:col-span-2">
           <Input maxLength={255} value={h.narration} onChange={(e) => setH({ ...h, narration: e.target.value })} placeholder="e.g. Bank charges - November" />
         </Field>
         <Field label="Reference">
@@ -171,7 +176,7 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
           <TableFooter>
             <TableRow>
               <TableCell colSpan={4} className={`text-right ${balanced ? 'text-emerald-700' : 'text-red-600'}`}>
-                {balanced ? 'Balanced' : `Difference ${amt(Math.abs(dr - cr))}`}
+                {balanced ? 'Balanced' : `Not balanced: difference ${amt(Math.abs(dr - cr))} (debits must equal credits)`}
               </TableCell>
               <TableCell className="text-right tabular-nums">{amt(dr)}</TableCell>
               <TableCell className="text-right tabular-nums">{amt(cr)}</TableCell>

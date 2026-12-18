@@ -195,6 +195,9 @@ const categoryToDelete = deleteId
     if (success) {
       toast.success(isEditMode ? 'Category updated successfully!' : 'Category added successfully!');
       setOpenDialog(false);
+    } else {
+      const msg = String((result as any).payload || 'Could not save. This name may already exist.');
+      setFormErrors(p => ({ ...p, nameEn: msg }));
     }
   };
 

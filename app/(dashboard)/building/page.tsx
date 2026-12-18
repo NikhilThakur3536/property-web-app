@@ -1,5 +1,6 @@
 'use client';
 
+import { enumLabel } from '@/lib/format';
 import { useState, useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
@@ -502,7 +503,7 @@ export default function BuildingsTable() {
                 ) : buildings.map((building) => (
                   <TableRow key={building.id} className='[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
                     <TableCell className="font-medium">{getBuildingName(building)}</TableCell>
-                    <TableCell>{building.type}</TableCell>
+                    <TableCell>{enumLabel(building.type)}</TableCell>
                     <TableCell className="max-w-4 truncate"> 
                       <TooltipProvider>
                         <Tooltip>

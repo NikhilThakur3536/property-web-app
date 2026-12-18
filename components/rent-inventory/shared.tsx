@@ -1,7 +1,7 @@
 'use client';
 
 import { TopbarActions, usePageTitle } from '@/components/DashBoardLayout/PageTitle';
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/redux/store';
 import { toast } from 'sonner';
@@ -183,13 +183,17 @@ export function StatCard({
 }
 
 export function Field({ label, hint, className, children, required, error }: { label: string; hint?: string; className?: string; children: React.ReactNode; required?: boolean; error?: string }) {
+  const autoId = React.useId();
+  const only = React.Children.count(children) === 1 && React.isValidElement(children) ? (children as React.ReactElement<any>) : null;
+  const controlId = (only?.props as any)?.id ?? autoId;
+  const control = only && (only.props as any).id === undefined ? React.cloneElement(only, { id: controlId } as any) : children;
   return (
     <div className={cn('space-y-1.5', className)}>
-      <Label className="text-sm">
+      <Label htmlFor={controlId} className="text-sm">
         {label}
         {required && <span className="text-red-500"> *</span>}
       </Label>
-      {children}
+      {control}
       {error && <p className="text-xs text-red-500" role="alert">{error}</p>}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
@@ -204,7 +208,9 @@ export function NativeSelect({
   placeholder,
   className,
   disabled,
+  id,
 }: {
+  id?: string;
   value: string;
   onChange: (v: string) => void;
   options: ReadonlyArray<string | { value: string; label: string }>;
@@ -214,7 +220,8 @@ export function NativeSelect({
 }) {
   return (
     <select
-      aria-label={placeholder || 'Select'}
+      id={id}
+      aria-label={id ? undefined : placeholder || 'Select'}
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
@@ -266,7 +273,7 @@ export function ActionDialog({
 }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState('');
   return (
     <Dialog
       open={open}
@@ -274,7 +281,7 @@ export function ActionDialog({
         if (!busy) onOpenChange(o);
         if (!o) {
           setReason('');
-          setFailed(false);
+          setFailed('');
         }
       }}
     >
@@ -287,7 +294,7 @@ export function ActionDialog({
           {children}
           {failed && (
             <p role="alert" className="text-sm text-red-600">
-              Please complete the required fields and try again.
+              {failed}
             </p>
           )}
           {reasonLabel && (
@@ -306,14 +313,23 @@ export function ActionDialog({
             disabled={busy || (reasonRequired && !reason.trim())}
             onClick={async () => {
               setBusy(true);
+              setFailed('');
+              // capture the specific message the form raises so it also shows inside the dialog
+              const origError = toast.error;
+              let lastMsg = '';
+              (toast as any).error = (m: any, ...a: any[]) => {
+                lastMsg = typeof m === 'string' ? m : lastMsg;
+                return (origError as any)(m, ...a);
+              };
               try {
                 const r = await onConfirm(reason.trim());
-                setFailed(r === false);
+                setFailed(r === false ? lastMsg || 'Please complete the required fields and try again.' : '');
                 if (r !== false) {
                   setReason('');
                   onOpenChange(false);
                 }
               } finally {
+                (toast as any).error = origError;
                 setBusy(false);
               }
             }}
@@ -438,7 +454,6 @@ export function PageHeader({ title, subtitle, actions, inTopbar }: { title: stri
   // the title, subtitle and actions live in the top bar (actions fall back to an inline row on narrow screens)
   return (
     <>
-      <h1 className="sr-only">{title}</h1>
       {actions &&
         (inTopbar ? (
           // detail pages carry several actions: keep them in a compact row in the page

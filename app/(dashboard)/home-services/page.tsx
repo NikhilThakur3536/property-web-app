@@ -277,7 +277,22 @@ export default function HomeServicesTable() {
     dispatch(uploadMediaDomain({ files: [file] }));
   };
 
-  const validateForm = (): boolean => {
+  // Drop error messages as soon as the field they belong to becomes valid.
+  useEffect(() => {
+    setErrors((prev) => {
+      const keys = Object.keys(prev);
+      if (!keys.length) return prev;
+      const now = buildErrors();
+      const next: Record<string, string> = {};
+      keys.forEach((k) => {
+        if (now[k]) next[k] = now[k];
+      });
+      return keys.every((k) => next[k] === prev[k]) && Object.keys(next).length === keys.length ? prev : next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData]);
+
+  const buildErrors = (): Record<string, string> => {
     const newErrors: Record<string, string> = {};
 
     if (!formData.buildingId) newErrors.buildingId = 'Building is required';
@@ -291,6 +306,11 @@ export default function HomeServicesTable() {
       newErrors.media = 'Please upload an image';
     }
 
+    return newErrors;
+  };
+
+  const validateForm = (): boolean => {
+    const newErrors = buildErrors();
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };

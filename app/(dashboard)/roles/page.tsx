@@ -391,6 +391,7 @@ function RoleDialog({ open, initial, onOpenChange, onSaved }: { open: boolean; i
       confirmLabel="Save"
       onConfirm={async () => {
         const level = Number(f.level);
+        if (!f.name.trim()) return (toast.error('Name is required'), false);
         if (f.name.trim().length < 2) return (toast.error('Name needs at least 2 characters'), false);
         if (f.code && !/^[A-Za-z0-9_ -]{2,64}$/.test(f.code)) return (toast.error('Code: 2–64 letters, digits, space, _ or -'), false);
         if (!Number.isInteger(level) || level < 1 || level > 100) return (toast.error('Level must be a whole number from 1 to 100'), false);

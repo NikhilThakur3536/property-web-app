@@ -587,7 +587,7 @@ function ItemRow({
       </TableCell>
       {editable && (
         <TableCell>
-          <Button size="icon" variant="ghost" onClick={onRemove} title="Remove item" aria-label="Delete">
+          <Button size="icon" variant="ghost" onClick={onRemove} title="Remove item" aria-label="Remove item">
             <Trash2 className="h-4 w-4 text-red-600" />
           </Button>
         </TableCell>

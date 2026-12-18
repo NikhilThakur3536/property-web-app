@@ -426,6 +426,12 @@ export default function BuildingManagersTable() {
                       <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
                     </TableRow>
                   ))
+                ) : buildingManagers.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                      {searchTerm.trim() ? 'No results match your search' : 'No building managers found'}
+                    </TableCell>
+                  </TableRow>
                 ) : buildingManagers.map((manager) => (
                   <TableRow key={manager.id}>
                     <TableCell className="font-medium">

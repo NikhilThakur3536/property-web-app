@@ -59,7 +59,8 @@ export default function Topbar() {
   // Keep the document language and direction in step with the selected language.
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    // UI text is English-only for now, so keep layout direction LTR until translations exist.
+    document.documentElement.dir = "ltr";
   }, [lang]);
 
   const [openLang, setOpenLang] = useState(false);

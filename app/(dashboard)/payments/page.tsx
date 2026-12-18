@@ -395,7 +395,7 @@ export default function PaymentsTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Completed</span>
               <span className="text-2xl font-bold text-green-600">
-                {loading ? <Skeleton className="h-10 w-20" /> : completedCount}
+                {loading || statusCounts.completed === null ? <Skeleton className="h-10 w-20" /> : completedCount}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-green-100">
@@ -409,7 +409,7 @@ export default function PaymentsTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Pending</span>
               <span className="text-2xl font-bold text-amber-600">
-                {loading ? <Skeleton className="h-10 w-20" /> : pendingCount}
+                {loading || statusCounts.pending === null ? <Skeleton className="h-10 w-20" /> : pendingCount}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-amber-100">
