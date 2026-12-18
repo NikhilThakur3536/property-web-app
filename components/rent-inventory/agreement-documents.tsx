@@ -86,7 +86,7 @@ export function AgreementDocuments({ agreementId }: { agreementId: string }) {
                     {d.createdAt ? ` · ${fmtDate(d.createdAt)}` : ''}
                   </span>
                 </div>
-                <Button size="icon" variant="ghost" className="text-red-600" title="Remove" onClick={() => setRemoving(d)}>
+                <Button size="icon" variant="ghost" className="text-red-600" title="Remove" onClick={() => setRemoving(d)} aria-label="Delete">
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </li>

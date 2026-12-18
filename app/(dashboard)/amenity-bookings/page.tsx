@@ -1,5 +1,6 @@
 'use client';
 
+import { enumLabel } from '@/lib/format';
 import { useState, useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
@@ -108,9 +109,14 @@ export default function AmenityBookingsTable() {
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
   const [filterBuildingId, setFilterBuildingId] = useState<string>('');
 
-  const pendingCount = bookings.filter((b: any) => b.amenityStatus === 'PENDING').length;
-  const confirmedCount = bookings.filter((b: any) => b.amenityStatus === 'CONFIRMED').length;
-  const completedCount = bookings.filter((b: any) => b.amenityStatus === 'COMPLETED').length;
+  // A confirmed booking whose date has passed is treated as completed.
+  const effectiveStatus = (b: any): string =>
+    b.amenityStatus === 'CONFIRMED' && b.amenityDate && new Date(b.amenityDate).getTime() < Date.now()
+      ? 'COMPLETED'
+      : b.amenityStatus;
+  const pendingCount = bookings.filter((b: any) => effectiveStatus(b) === 'PENDING').length;
+  const confirmedCount = bookings.filter((b: any) => effectiveStatus(b) === 'CONFIRMED').length;
+  const completedCount = bookings.filter((b: any) => effectiveStatus(b) === 'COMPLETED').length;
 
  const getName = (nameObj?: { en?: string; ar?: string } | string): string => {
     if (!nameObj) return '—';
@@ -589,10 +595,10 @@ export default function AmenityBookingsTable() {
                       <TableCell>
                         {booking.building?.name?.[currentLang] || booking.building?.name?.en}
                       </TableCell>
-                      <TableCell>{getStatusBadge(booking.amenityStatus)}</TableCell>
+                      <TableCell>{getStatusBadge(effectiveStatus(booking))}</TableCell>
                       <TableCell>
                         <Badge variant={booking.paymentStatus === 'PAID' ? 'default' : 'secondary'}>
-                          {booking.paymentStatus || '—'}
+                          {enumLabel(booking.paymentStatus)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">

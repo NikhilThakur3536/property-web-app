@@ -206,6 +206,8 @@ export default function BuildingManagersTable() {
     if (!formData.firstName.trim()) newErrors.firstName = 'First Name is required';
     if (!formData.email.trim()) newErrors.email = 'Email is required';
     else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = 'Invalid email format';
+    if (!formData.phoneNumber.trim()) newErrors.phoneNumber = 'Phone number is required';
+    else if (!/^\d{9}$/.test(formData.phoneNumber.trim())) newErrors.phoneNumber = 'Must be 9 digits';
     if (!isEditMode && !formData.password.trim()) newErrors.password = 'Password is required';
 
     setErrors(newErrors);
@@ -346,14 +348,14 @@ export default function BuildingManagersTable() {
                             type="tel"
                             value={formData.phoneNumber}
                             onChange={(e) => {
-                              const value = e.target.value.replace(/\D/g, '').slice(0, 8);
+                              const value = e.target.value.replace(/\D/g, '').slice(0, 9);
                               setFormData(prev => ({ ...prev, phoneNumber: value }));
                             }}
                             placeholder="501234567"
                             className={`rounded-l-none border-l-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${
                               errors.phoneNumber ? 'border-red-500' : ''
                             }`}
-                            maxLength={8}
+                            maxLength={9}
                           />
                         </div>
                     </div>
@@ -438,10 +440,10 @@ export default function BuildingManagersTable() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right space-x-1">
-                      <Button size="icon" variant="ghost" className='bg-emerald-600 rounded-xl' onClick={() => handleOpenEdit(manager)}>
+                      <Button size="icon" variant="ghost" className='bg-emerald-600 rounded-xl' onClick={() => handleOpenEdit(manager)} aria-label="Edit" title="Edit">
                         <Edit className="h-4 w-4" color='white' />
                       </Button>
-                      <Button size="icon" variant="ghost" className='bg-red-600/70 rounded-xl' onClick={() => setDeleteId(manager.id)}>
+                      <Button size="icon" variant="ghost" className='bg-red-600/70 rounded-xl' onClick={() => setDeleteId(manager.id)} aria-label="Delete" title="Delete">
                         <Trash2 className="h-4 w-4" color='white' />
                       </Button>
                     </TableCell>

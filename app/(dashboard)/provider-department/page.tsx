@@ -387,16 +387,14 @@ export default function ServiceProviderDepartmentsTable() {
                           size="icon"
                           variant="ghost"
                           onClick={() => handleOpenEdit(dept)}
-                          className="hover:bg-emerald-100"
-                        >
+                          className="hover:bg-emerald-100" aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
                           onClick={() => setDeleteId(dept.id)}
-                          className="hover:bg-red-100"
-                        >
+                          className="hover:bg-red-100" aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4 text-red-600" />
                         </Button>
                       </TableCell>

@@ -200,6 +200,7 @@ export default function ServiceProvidersTable() {
     if (!formData.phone.trim()) newErrors.phone = 'Phone is required';
     else if (!/^\+?(?=(?:.*\d){7})[0-9 ()-]{7,20}$/.test(formData.phone.trim())) newErrors.phone = 'Enter a valid phone number (7-20 characters, at least 7 digits)';
     if (!formData.email.trim()) newErrors.email = 'Email is required';
+    if (!formData.departmentId) newErrors.departmentId = 'Please select a department';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -365,7 +366,7 @@ export default function ServiceProvidersTable() {
                           ))}
                         </SelectContent>
                       </Select>
-                      {errors.departmentId && <p className="text-xs text-red-500 mt-1">{errors.serviceId}</p>}
+                      {errors.departmentId && <p className="text-xs text-red-500 mt-1">{errors.departmentId}</p>}
                     </div>
                     </div>
 
@@ -397,7 +398,7 @@ export default function ServiceProvidersTable() {
                       <Input
                         value={formData.phone}
                         onChange={(e) => setFormData(p => ({ ...p, phone: e.target.value }))}
-                        placeholder="+966 50 123 4567"
+                        placeholder="+971 50 123 4567"
                         className={errors.phone ? 'border-red-500' : ''}
                       />
                       {errors.phone && <p className="text-xs text-red-500 mt-1">{errors.phone}</p>}
@@ -478,16 +479,14 @@ export default function ServiceProvidersTable() {
                           size="icon"
                           variant="ghost"
                           className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
-                          onClick={() => handleOpenEdit(provider)}
-                        >
+                          onClick={() => handleOpenEdit(provider)} aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4 text-white" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
                           className="bg-red-600/70 hover:bg-red-700 rounded-xl"
-                          onClick={() => setDeleteId(provider.id)}
-                        >
+                          onClick={() => setDeleteId(provider.id)} aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4 text-white" />
                         </Button>
                       </TableCell>

@@ -55,12 +55,19 @@ export function AgreementForm({
   const tenants = useOptions('tenant', { buildingId: f.buildingId || undefined });
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
 
+  const [formError, setFormError] = useState('');
+  const fail = (msg: string) => {
+    setFormError(msg);
+    toast.error(msg);
+  };
+
   const submit = async () => {
-    if (!f.propertyId) return toast.error('Choose a unit');
-    if (f.payerType === 'TENANT' && !f.tenantId) return toast.error('Choose a tenant');
+    setFormError('');
+    if (!f.propertyId) return fail('Choose a unit');
+    if (f.payerType === 'TENANT' && !f.tenantId) return fail('Choose a tenant');
     const live = charges.filter((c) => !c.remove);
-    if (!live.some((c) => c.chargeType === 'BASE_RENT')) return toast.error('Add a base rent charge');
-    if (live.some((c) => !c.name?.en?.trim())) return toast.error('Every charge needs an English name');
+    if (!live.some((c) => c.chargeType === 'BASE_RENT')) return fail('Add a base rent charge');
+    if (live.some((c) => !c.name?.en?.trim())) return fail('Every charge needs an English name');
     const { buildingId, ...rest } = f;
     const body: AgreementInput = {
       ...rest,
@@ -162,6 +169,11 @@ export function AgreementForm({
         </CardContent>
       </Card>
 
+      {formError && (
+        <p role="alert" className="text-right text-sm text-red-600">
+          {formError}
+        </p>
+      )}
       <div className="flex justify-end">
         <Button className="bg-emerald-600 hover:bg-emerald-700" disabled={busy} onClick={submit}>
           {busy && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}

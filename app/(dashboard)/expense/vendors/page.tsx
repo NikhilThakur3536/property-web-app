@@ -83,7 +83,7 @@ export default function VendorsPage() {
                       <TableCell>
                         {v.contactPerson}
                         <div className="text-xs text-muted-foreground">
-                          {v.email} · {v.phone}
+                          {[v.email, v.phone].filter(Boolean).join(' · ') || '—'}
                         </div>
                       </TableCell>
                       <TableCell>{v.paymentTermsDays} days</TableCell>
@@ -94,7 +94,7 @@ export default function VendorsPage() {
                       </TableCell>
                       <TableCell>
                         {can('EXPENSE_VENDOR', 'UPDATE') && (
-                          <Button size="icon" variant="ghost" onClick={() => setEditing(v)}>
+                          <Button size="icon" variant="ghost" onClick={() => setEditing(v)} aria-label="Edit" title="Edit">
                             <Pencil className="h-4 w-4" />
                           </Button>
                         )}

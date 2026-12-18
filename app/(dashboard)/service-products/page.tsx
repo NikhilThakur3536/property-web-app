@@ -324,12 +324,13 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
               <span className="text-2xl font-bold">
                 {productsLoading ? (
                   <Skeleton className="h-10 w-24" />
-                ) : products.length > 0 ? (
+                ) : products.filter((p: any) => p.price > 0).length > 0 ? (
                   `AED ${Math.round(
-                    products.reduce((a: number, p: any) => a + (p.price || 0), 0) / products.length
+                    products.reduce((a: number, p: any) => a + (p.price || 0), 0) /
+                      products.filter((p: any) => p.price > 0).length
                   )}`
                 ) : (
-                  'AED 0'
+                  '—'
                 )}
               </span>
             </div>
@@ -505,8 +506,7 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
                           size="icon"
                           variant="ghost"
                           className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
-                          onClick={() => handleOpenEdit(product)}
-                        >
+                          onClick={() => handleOpenEdit(product)} aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4 text-white" />
                         </Button>
                         <Button
@@ -517,8 +517,7 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
                             setDeleteId(product.id);
                             setConfirmText('');
                           }}
-                          disabled={deleteLoading}
-                        >
+                          disabled={deleteLoading} aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4 text-white" />
                         </Button>
                       </TableCell>

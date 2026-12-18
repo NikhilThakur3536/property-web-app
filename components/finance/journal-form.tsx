@@ -111,10 +111,10 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
       }}
     >
       <div className="grid gap-4 sm:grid-cols-4">
-        <Field label="Date">
+        <Field label="Date" required>
           <Input type="date" value={h.date} onChange={(e) => setH({ ...h, date: e.target.value })} />
         </Field>
-        <Field label="Narration" className="sm:col-span-2">
+        <Field label="Narration" required className="sm:col-span-2">
           <Input maxLength={255} value={h.narration} onChange={(e) => setH({ ...h, narration: e.target.value })} placeholder="e.g. Bank charges - November" />
         </Field>
         <Field label="Reference">
@@ -143,7 +143,7 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
             {lines.map((l) => (
               <TableRow key={l.key}>
                 <TableCell>
-                  <NativeSelect value={l.accountCode} onChange={(v) => setL(l.key, { accountCode: v })} options={postable.map((a) => ({ value: a.code, label: `${a.name} (${a.code})` }))} placeholder="Account" />
+                  <NativeSelect value={l.accountCode} onChange={(v) => setL(l.key, { accountCode: v })} options={postable.map((a) => ({ value: a.code, label: a.name }))} placeholder="Account" />
                 </TableCell>
                 <TableCell>
                   <NativeSelect value={l.buildingId} onChange={(v) => setL(l.key, { buildingId: v })} options={lookups.buildings.map((b) => ({ value: b.id, label: b.name }))} placeholder="—" />
@@ -161,7 +161,7 @@ export function ManualJournalDialog({ open, onOpenChange, onSaved }: { open: boo
                   <Input type="number" min={0} step="0.01" className="text-right" value={l.credit} onChange={(e) => setL(l.key, { credit: e.target.value, debit: e.target.value ? '' : l.debit })} />
                 </TableCell>
                 <TableCell>
-                  <Button size="icon" variant="ghost" disabled={lines.length <= 2} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                  <Button size="icon" variant="ghost" disabled={lines.length <= 2} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label="Delete" title="Delete">
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </TableCell>

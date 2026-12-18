@@ -74,8 +74,8 @@ export default function JournalsPage() {
             <NativeSelect value={f.status} onChange={set('status')} options={['DRAFT', 'POSTED', 'REVERSED']} placeholder="All statuses" />
             <NativeSelect value={f.type} onChange={set('type')} options={TYPES} placeholder="All voucher types" />
             <NativeSelect value={f.entryType} onChange={set('entryType')} options={['SYSTEM', 'MANUAL']} placeholder="System & manual" />
-            <Input type="date" title="From" value={f.from} onChange={(e) => set('from')(e.target.value)} />
-            <Input type="date" title="To" value={f.to} onChange={(e) => set('to')(e.target.value)} />
+            <Input type="date" aria-label="From date" title="From" value={f.from} onChange={(e) => set('from')(e.target.value)} />
+            <Input type="date" aria-label="To date" title="To" value={f.to} onChange={(e) => set('to')(e.target.value)} />
           </div>
           <div className="flex">
             <BuildingSelect value={f.buildingId} onChange={set('buildingId')} />
@@ -108,7 +108,7 @@ export default function JournalsPage() {
             <TableHeader className="bg-gray-100">
               <TableRow>
                 <TableHead className="w-8">
-                  <input type="checkbox" checked={pageRows.length > 0 && pageRows.every((r) => selected.includes(r.id))} onChange={(e) => setSelected(e.target.checked ? pageRows.map((r) => r.id) : [])} />
+                  <input type="checkbox" aria-label="Select all journals" checked={pageRows.length > 0 && pageRows.every((r) => selected.includes(r.id))} onChange={(e) => setSelected(e.target.checked ? pageRows.map((r) => r.id) : [])} />
                 </TableHead>
                 <TableHead>Voucher</TableHead>
                 <TableHead>Date</TableHead>
@@ -128,7 +128,7 @@ export default function JournalsPage() {
                 pageRows.map((j) => (
                   <TableRow key={j.id}>
                     <TableCell>
-                      <input type="checkbox" checked={selected.includes(j.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, j.id] : s.filter((x) => x !== j.id)))} />
+                      <input type="checkbox" aria-label="Select journal row" checked={selected.includes(j.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, j.id] : s.filter((x) => x !== j.id)))} />
                     </TableCell>
                     <TableCell>
                       <RowLink href={`/accounting/journals/${j.id}`}>{j.voucherNo}</RowLink>

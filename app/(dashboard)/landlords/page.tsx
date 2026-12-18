@@ -355,10 +355,12 @@ export default function LandlordsTable() {
     if (!formData.lastNameEn.trim()) newErrors.lastNameEn = 'Last name (EN) is required';
     if (!formData.email.trim()) newErrors.email = 'Email is required';
     if (!isEditMode && !formData.password.trim()) newErrors.password = 'Password is required';
+    if (!formData.homeAddressCity.trim()) newErrors.homeAddressCity = 'Home city is required';
+    if (!formData.deliveryAddressCity.trim()) newErrors.deliveryAddressCity = 'Delivery city is required';
     if (formData.email && !/\S+@\S+\.\S+/.test(formData.email))
       newErrors.email = 'Invalid email format';
     if (!formData.phoneNumber.trim()) newErrors.phoneNumber = 'Phone number is required';
-    else if (!/^\d{8}$/.test(formData.phoneNumber.trim())) newErrors.phoneNumber = 'Must be 8 digits';
+    else if (!/^\d{9}$/.test(formData.phoneNumber.trim())) newErrors.phoneNumber = 'Must be 9 digits';
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -760,14 +762,14 @@ export default function LandlordsTable() {
                             type="tel"
                             value={formData.phoneNumber}
                             onChange={(e) => {
-                              const value = e.target.value.replace(/\D/g, '').slice(0, 8);
+                              const value = e.target.value.replace(/\D/g, '').slice(0, 9);
                               setFormData(prev => ({ ...prev, phoneNumber: value }));
                             }}
                             placeholder="501234567"
                             className={`rounded-l-none border-l-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${
                               errors.phoneNumber ? 'border-red-500' : ''
                             }`}
-                            maxLength={8}
+                            maxLength={9}
                           />
                         </div>
                         {errors.phoneNumber && <p className="text-xs text-red-500 -mt-1">{errors.phoneNumber}</p>}
@@ -794,16 +796,20 @@ export default function LandlordsTable() {
                         <Input
                           value={formData.homeAddressCity}
                           onChange={(e) => setFormData((p) => ({ ...p, homeAddressCity: e.target.value }))}
-                          placeholder="Riyadh"
+                          placeholder="Dubai"
+                          className={errors.homeAddressCity ? 'border-red-500' : ''}
                         />
+                        {errors.homeAddressCity && <p className="text-xs text-red-500 mt-1">{errors.homeAddressCity}</p>}
                       </div>
                       <div>
                         <Label>Delivery Address - City *</Label>
                         <Input
                           value={formData.deliveryAddressCity}
                           onChange={(e) => setFormData((p) => ({ ...p, deliveryAddressCity: e.target.value }))}
-                          placeholder="Jeddah"
+                          placeholder="Abu Dhabi"
+                          className={errors.deliveryAddressCity ? 'border-red-500' : ''}
                         />
+                        {errors.deliveryAddressCity && <p className="text-xs text-red-500 mt-1">{errors.deliveryAddressCity}</p>}
                       </div>
                     </div>
 
@@ -952,16 +958,14 @@ export default function LandlordsTable() {
                           size="icon"
                           variant="ghost"
                           className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
-                          onClick={() => handleOpenEdit(landlord)}
-                        >
+                          onClick={() => handleOpenEdit(landlord)} aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4 text-white" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
                           className="bg-red-600/70 hover:bg-red-700 rounded-xl"
-                          onClick={() => setDeleteId(landlord.id)}
-                        >
+                          onClick={() => setDeleteId(landlord.id)} aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4 text-white" />
                         </Button>
                       </TableCell>

@@ -79,7 +79,7 @@ export default function AccountingSettingsPage() {
             <KV
               rows={[
                 ['Accounting', data.isEnabled ? `On since ${data.enabledAt ? fmtDate(data.enabledAt) : '—'}` : 'Off'],
-                ['Retained earnings account', retained ? `${retained.code} · ${retained.name}` : '—'],
+                ['Retained earnings account', retained ? retained.name : '—'],
               ]}
             />
             <Field label="Go-live date" hint="Nothing dated before this posts. Balances on this date are loaded once as opening balances.">

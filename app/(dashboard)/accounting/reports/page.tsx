@@ -203,7 +203,7 @@ function GeneralLedgerReport() {
           <NativeSelect
             value={accountId}
             onChange={setAccountId}
-            options={(accounts ?? []).filter((a) => a.isPostingAllowed).map((a) => ({ value: a.id, label: `${a.name} (${a.code})` }))}
+            options={(accounts ?? []).filter((a) => a.isPostingAllowed).map((a) => ({ value: a.id, label: a.name }))}
             placeholder="All accounts"
             className="w-64"
           />
@@ -308,7 +308,7 @@ function TreeRows({ section, cols }: { section: TreeSection; cols: { key: string
             <TableCell style={{ paddingLeft: `${1.5 + r.depth}rem` }}>{r.name}</TableCell>
             {cols.map((c) => (
               <TableCell key={c.key} className="text-right tabular-nums">
-                {blank(r.values[c.key] ?? 0)}
+                {amt(r.values[c.key] ?? 0)}
               </TableCell>
             ))}
           </TableRow>
@@ -419,10 +419,6 @@ function BalanceSheet() {
           <Table>
             <TableBody>
               <TreeRows section={data.assets} cols={cols} />
-              <TableRow className="bg-gray-100">
-                <TableCell className="font-semibold">Total assets</TableCell>
-                <TableCell className="text-right tabular-nums font-semibold">{amt(data.totalAssets)}</TableCell>
-              </TableRow>
             </TableBody>
           </Table>
           <Table>

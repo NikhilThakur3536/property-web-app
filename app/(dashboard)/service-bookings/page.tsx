@@ -598,8 +598,7 @@ export default function HomeServiceBookingsTable() {
                             setSelectedUserId('');
                             setSelectedPriority('NORMAL');
                             setEditDialogOpen(true);
-                          }}
-                        >
+                          }} aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4" />
                         </Button>
                       </TableCell>

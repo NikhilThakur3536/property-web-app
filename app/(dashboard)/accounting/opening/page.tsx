@@ -177,7 +177,7 @@ export default function OpeningBalancesPage() {
                     lines.map((r) => (
                       <TableRow key={r.key}>
                         <TableCell>
-                          <NativeSelect value={r.accountId} onChange={(v) => setRow(r.key, { accountId: v })} options={balanceSheet.map((a) => ({ value: a.id, label: `${a.name} (${a.code})` }))} placeholder="Select" />
+                          <NativeSelect value={r.accountId} onChange={(v) => setRow(r.key, { accountId: v })} options={balanceSheet.map((a) => ({ value: a.id, label: a.name }))} placeholder="Select" />
                         </TableCell>
                         <TableCell>
                           <Input type="number" min="0" step="0.01" className="text-right" value={r.debit} onChange={(e) => setRow(r.key, { debit: e.target.value, credit: e.target.value ? '' : r.credit })} />
@@ -208,7 +208,7 @@ export default function OpeningBalancesPage() {
                           <Input value={r.description} onChange={(e) => setRow(r.key, { description: e.target.value })} />
                         </TableCell>
                         <TableCell>
-                          <Button size="icon" variant="ghost" className="text-red-600" onClick={() => edit(lines.filter((x) => x.key !== r.key))}>
+                          <Button size="icon" variant="ghost" className="text-red-600" onClick={() => edit(lines.filter((x) => x.key !== r.key))} aria-label="Delete" title="Delete">
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </TableCell>

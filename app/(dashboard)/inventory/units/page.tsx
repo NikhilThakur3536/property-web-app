@@ -123,8 +123,12 @@ export default function UnitInventoryPage() {
     attention: active.filter((i) => ATTENTION.includes(i.currentCondition as Condition)).length,
   };
 
+  const [tried, setTried] = useState(false);
+  useEffect(() => { if (!draft) setTried(false); }, [draft]);
+
   const saveDraft = async () => {
     if (!draft) return;
+    setTried(true);
     if (!draft.nameEn.trim()) {
       toast.error('Item name (English) is required');
       return false;
@@ -304,8 +308,8 @@ export default function UnitInventoryPage() {
         {draft && (
           <div className="space-y-5">
             <Section title="Item">
-              <Field label="Name (English)">
-                <Input value={draft.nameEn} onChange={(e) => set({ nameEn: e.target.value })} />
+              <Field label="Name (English)" required error={tried && !draft.nameEn.trim() ? 'Item name (English) is required' : undefined}>
+                <Input aria-invalid={tried && !draft.nameEn.trim()} value={draft.nameEn} onChange={(e) => set({ nameEn: e.target.value })} />
               </Field>
               <Field label="Name (Arabic)" hint="Optional. Uses the English name if empty.">
                 <Input dir="rtl" value={draft.nameAr} onChange={(e) => set({ nameAr: e.target.value })} />

@@ -40,7 +40,8 @@ export default function Topbar() {
   const pageTitle = useTopbarTitle()
   const subtitle = useTopbarSubtitle()
   const setSlot = useTopbarSlotRef()
-  const title = pageTitle ?? (rawTitle === "useractivity" ? "User Activity" : rawTitle)
+  const TITLE_OVERRIDES: Record<string, string> = { useractivity: "User Activity", movein: "Move-In", moveout: "Move-Out" }
+  const title = pageTitle ?? (TITLE_OVERRIDES[rawTitle] ?? rawTitle)
   const router = useRouter();
 
   const dispatch = useDispatch<AppDispatch>();
@@ -49,6 +50,17 @@ export default function Topbar() {
   const { list: notifications, total, loading: notifLoading } = useSelector(
     (state: RootState) => state.notification || { list: [], total: 0 }
   );
+
+  useEffect(() => {
+    const t = String(title).replace(/\b\w/g, (c) => c.toUpperCase());
+    document.title = `${t} | Property Management`;
+  }, [title]);
+
+  // Keep the document language and direction in step with the selected language.
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  }, [lang]);
 
   const [openLang, setOpenLang] = useState(false);
   const [openNotif, setOpenNotif] = useState(false);
@@ -109,7 +121,7 @@ export default function Topbar() {
         <div className="flex min-w-0 items-center gap-2">
           <SidebarTrigger aria-label="Open menu" className="md:hidden shrink-0" />
           <div className="min-w-0">
-            <div className="truncate text-lg sm:text-xl font-semibold leading-tight capitalize">{title}</div>
+            <h1 className="truncate text-lg sm:text-xl font-semibold leading-tight capitalize">{title}</h1>
             {subtitle && <div className="hidden truncate text-xs leading-tight text-muted-foreground md:block">{subtitle}</div>}
           </div>
         </div>

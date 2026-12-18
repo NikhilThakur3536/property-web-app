@@ -65,7 +65,7 @@ export default function RentAgreementsPage() {
       >
         <div className="relative w-full sm:w-72">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="pl-9" placeholder="Search by agreement, tenant or unit" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input className="pl-9" placeholder="Search by agreement number" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <NativeSelect value={buildingId} onChange={setBuildingId} options={buildings} placeholder="All buildings" className="sm:w-56" />
         <div className="w-full">

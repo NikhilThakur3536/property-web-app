@@ -503,16 +503,14 @@ useEffect(() => {
                         size="icon"
                         variant="ghost"
                         className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
-                        onClick={() => handleOpenEdit(tower)}
-                      >
+                        onClick={() => handleOpenEdit(tower)} aria-label="Edit" title="Edit">
                         <Edit className="h-4 w-4 text-white" />
                       </Button>
                       <Button
                         size="icon"
                         variant="ghost"
                         className="bg-red-600/70 hover:bg-red-700 rounded-xl"
-                        onClick={() => setDeleteId(tower.id)}
-                      >
+                        onClick={() => setDeleteId(tower.id)} aria-label="Delete" title="Delete">
                         <Trash2 className="h-4 w-4 text-white" />
                       </Button>
                     </TableCell>

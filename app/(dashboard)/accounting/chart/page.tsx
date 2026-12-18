@@ -95,7 +95,7 @@ function Accounts() {
       <TableCell className="w-28">
         <div className="flex justify-end">
           {canEdit && (
-            <Button size="icon" variant="ghost" title="Edit" onClick={() => setEditing(a)}>
+            <Button size="icon" variant="ghost" title="Edit" onClick={() => setEditing(a)} aria-label="Edit">
               <Pencil className="h-4 w-4" />
             </Button>
           )}
@@ -105,7 +105,7 @@ function Accounts() {
             </Button>
           )}
           {canDelete && !a.isSystem && (
-            <Button size="icon" variant="ghost" className="text-red-600" title="Delete" onClick={() => setDeleting(a)}>
+            <Button size="icon" variant="ghost" className="text-red-600" title="Delete" onClick={() => setDeleting(a)} aria-label="Delete">
               <Trash2 className="h-4 w-4" />
             </Button>
           )}
@@ -368,8 +368,7 @@ function Mappings() {
                         setEditing(m);
                         setAcc(m.accountCode);
                         setBuildingId('');
-                      }}
-                    >
+                      }} aria-label="Edit" title="Edit">
                       <Pencil className="h-4 w-4" />
                     </Button>
                   )}
@@ -400,7 +399,7 @@ function Mappings() {
           </Field>
         )}
         <Field label="Account" hint={editing?.requiresCashOrBank ? 'Only cash or bank accounts can take this role' : undefined}>
-          <NativeSelect value={acc} onChange={setAcc} options={options.map((a) => ({ value: a.code, label: `${a.name} (${a.code})` }))} placeholder="Select account" />
+          <NativeSelect value={acc} onChange={setAcc} options={options.map((a) => ({ value: a.code, label: a.name }))} placeholder="Select account" />
         </Field>
       </ActionDialog>
     </Panel>
@@ -455,12 +454,12 @@ function CostCenters() {
                 <TableCell>
                   <div className="flex justify-end">
                     {can('COST_CENTER', 'UPDATE') && domainWide && (
-                      <Button size="icon" variant="ghost" onClick={() => open(c)}>
+                      <Button size="icon" variant="ghost" onClick={() => open(c)} aria-label="Edit" title="Edit">
                         <Pencil className="h-4 w-4" />
                       </Button>
                     )}
                     {can('COST_CENTER', 'DELETE') && domainWide && !c.isSystem && (
-                      <Button size="icon" variant="ghost" className="text-red-600" onClick={() => setDeleting(c)}>
+                      <Button size="icon" variant="ghost" className="text-red-600" onClick={() => setDeleting(c)} aria-label="Delete" title="Delete">
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
@@ -542,10 +541,10 @@ function MoveAccountDialog({ account, accounts, categories, onOpenChange, onSave
       }}
     >
       <Field label="Parent account">
-        <NativeSelect value={cur.parentId} onChange={(v) => setSel({ ...cur, parentId: v })} options={parents.map((a) => ({ value: a.id, label: `${a.name} (${a.code})` }))} placeholder="None (top level of the category)" />
+        <NativeSelect value={cur.parentId} onChange={(v) => setSel({ ...cur, parentId: v })} options={parents.map((a) => ({ value: a.id, label: a.name }))} placeholder="None (top level of the category)" />
       </Field>
       <Field label="Category">
-        <NativeSelect value={cur.categoryId} onChange={(v) => setSel({ ...cur, categoryId: v })} options={leafCats.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))} />
+        <NativeSelect value={cur.categoryId} onChange={(v) => setSel({ ...cur, categoryId: v })} options={leafCats.map((c) => ({ value: c.id, label: c.name }))} />
       </Field>
     </ActionDialog>
   );
@@ -630,17 +629,17 @@ function Categories() {
                 <TableCell className="w-32">
                   <div className="flex justify-end">
                     {canCreate && c.depth < 5 && (
-                      <Button size="icon" variant="ghost" title="Add sub-category" onClick={() => open(null, c.id)}>
+                      <Button size="icon" variant="ghost" title="Add sub-category" onClick={() => open(null, c.id)} aria-label="Add">
                         <Plus className="h-4 w-4" />
                       </Button>
                     )}
                     {canEdit && !c.isSystem && (
-                      <Button size="icon" variant="ghost" title="Edit" onClick={() => open(c)}>
+                      <Button size="icon" variant="ghost" title="Edit" onClick={() => open(c)} aria-label="Edit">
                         <Pencil className="h-4 w-4" />
                       </Button>
                     )}
                     {canDelete && !c.isSystem && !c.accountsCount && !cats.some((x) => x.parentId === c.id) && (
-                      <Button size="icon" variant="ghost" className="text-red-600" title="Delete" onClick={() => setDeleting(c)}>
+                      <Button size="icon" variant="ghost" className="text-red-600" title="Delete" onClick={() => setDeleting(c)} aria-label="Delete">
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}

@@ -251,7 +251,7 @@ export default function ReportsTable() {
 
   return (
     <div className="space-y-4 p-4 sm:p-5">
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex flex-col">
@@ -304,6 +304,20 @@ export default function ReportsTable() {
             </div>
             <div className="p-2.5 rounded-xl bg-green-100">
               <CheckCircle2 className="h-6 w-6 text-green-700" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex flex-col">
+              <span className="text-sm text-muted-foreground">Cancelled</span>
+              <span className="text-2xl font-bold">
+                {loading ? <Skeleton className="h-10 w-20" /> : cancelledCount}
+              </span>
+            </div>
+            <div className="p-2.5 rounded-xl bg-red-100">
+              <XCircle className="h-6 w-6 text-red-700" />
             </div>
           </CardContent>
         </Card>

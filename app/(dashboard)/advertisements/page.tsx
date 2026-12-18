@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from '@/lib/format';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
@@ -382,7 +383,11 @@ export default function AdvertisementsPage() {
           <div className="col-span-full text-center py-20">
             <Megaphone className="h-16 w-16 mx-auto mb-4 text-muted-foreground/30" />
             <p className="text-lg font-medium">No advertisements found</p>
-            <p className="text-sm text-muted-foreground">Create your first advertisement!</p>
+            <p className="text-sm text-muted-foreground">
+              {searchTerm.trim() || filterBuildingId
+                ? 'No results match your search or filter.'
+                : 'Create your first advertisement!'}
+            </p>
           </div>
         ) : (
           advertisements.map((ad) => (
@@ -404,10 +409,10 @@ export default function AdvertisementsPage() {
                 )}
 
                 <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/card:opacity-100 transition-opacity flex items-center justify-center gap-3">
-                  <Button size="icon" variant="secondary" onClick={() => openEditDialog(ad)}>
+                  <Button size="icon" variant="secondary" onClick={() => openEditDialog(ad)} aria-label="Edit" title="Edit">
                     <Edit2 className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="destructive" onClick={() => setDeleteId(ad.id)}>
+                  <Button size="icon" variant="destructive" onClick={() => setDeleteId(ad.id)} aria-label="Delete" title="Delete">
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -436,7 +441,7 @@ export default function AdvertisementsPage() {
                   </p>
                 )}
                 <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>{new Date(ad.createdAt).toLocaleDateString()}</span>
+                  <span>{formatDate(ad.createdAt)}</span>
                   <span>Building: {ad.building?.name?.[currentLang]}</span>
                 </div>
               </CardContent>

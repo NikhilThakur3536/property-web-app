@@ -60,6 +60,13 @@ const ITEMS_PER_PAGE = 10;
 
 type CommunityType = 'EVENT' | 'ANNOUNCEMENT' | 'NEWS_LETTER';
 
+// One label map shared by the stat cards and the table.
+const COMMUNITY_TYPE_LABELS: Record<CommunityType, string> = {
+  EVENT: 'Event',
+  ANNOUNCEMENT: 'Announcement',
+  NEWS_LETTER: 'Newsletter',
+};
+
 export default function CommunityWallsTable() {
   const dispatch = useDispatch<AppDispatch>();
 
@@ -267,7 +274,7 @@ export default function CommunityWallsTable() {
       NEWS_LETTER: 'bg-emerald-100 text-emerald-800',
     };
     return <Badge className={`${variants[type]} flex items-center gap-1`}>
-      {getTypeIcon(type)} {type.replace('_', ' ')}
+      {getTypeIcon(type)} {COMMUNITY_TYPE_LABELS[type]}
     </Badge>;
   };
 
@@ -302,7 +309,7 @@ export default function CommunityWallsTable() {
             <CardContent className="flex items-center justify-between p-6">
               <div>
                 <p className="text-sm text-muted-foreground">
-                  {type.replace('_', ' ')}s
+                  {COMMUNITY_TYPE_LABELS[type as CommunityType]}s
                 </p>
 
                 <span className="text-2xl font-bold">
@@ -510,16 +517,14 @@ export default function CommunityWallsTable() {
                           size="icon"
                           variant="ghost"
                           onClick={() => handleOpenEdit(wall)}
-                          className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
-                        >
+                          className="bg-emerald-600 hover:bg-emerald-700 rounded-xl" aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4 text-white" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
                           onClick={() => setDeleteId(wall.id)}
-                          className="bg-red-600/70 hover:bg-red-700 rounded-xl"
-                        >
+                          className="bg-red-600/70 hover:bg-red-700 rounded-xl" aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4 text-white" />
                         </Button>
                       </TableCell>

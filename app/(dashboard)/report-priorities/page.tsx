@@ -375,16 +375,14 @@ export default function ReportPrioritiesTable() {
                           size="icon"
                           variant="ghost"
                           onClick={() => handleOpenEdit(priority)}
-                          className="bg-emerald-600 rounded-xl hover:bg-emerald-700"
-                        >
+                          className="bg-emerald-600 rounded-xl hover:bg-emerald-700" aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4 text-white" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
                           onClick={() => setDeleteId(priority.id)}
-                          className="bg-red-600/70 hover:bg-red-700 rounded-xl"
-                        >
+                          className="bg-red-600/70 hover:bg-red-700 rounded-xl" aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4 text-white" />
                         </Button>
                       </TableCell>

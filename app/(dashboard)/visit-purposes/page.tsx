@@ -365,16 +365,14 @@ export default function VisitPurposesTable() {
                           size="icon"
                           variant="ghost"
                           className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
-                          onClick={() => handleOpenEdit(purpose)}
-                        >
+                          onClick={() => handleOpenEdit(purpose)} aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4 text-white" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
                           className="bg-red-600/70 hover:bg-red-700 rounded-xl"
-                          onClick={() => setDeleteId(purpose.id)}
-                        >
+                          onClick={() => setDeleteId(purpose.id)} aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4 text-white" />
                         </Button>
                       </TableCell>

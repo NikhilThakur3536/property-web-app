@@ -249,8 +249,7 @@ export default function NotificationsTable() {
                     onClick={() => {
                       fetchConfig();
                       setIsDialogOpen(true);
-                    }}
-                  >
+                    }} aria-label="Settings" title="Settings">
                     <Settings className="h-5 w-5" />
                   </Button>
                 </DialogTrigger>

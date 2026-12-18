@@ -729,8 +729,7 @@ export default function MoveInsTable() {
                               variant="ghost"
                               className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl"
                               onClick={() => openStatusDialog(moveIn, 'APPROVED')}
-                              disabled={updating}
-                            >
+                              disabled={updating} aria-label="Approve" title="Approve">
                               <CheckCircle className="h-4 w-4" />
                             </Button>
                             <Button
@@ -738,8 +737,7 @@ export default function MoveInsTable() {
                               variant="ghost"
                               className="bg-red-600 hover:bg-red-700 text-white rounded-xl"
                               onClick={() => openStatusDialog(moveIn, 'REJECTED')}
-                              disabled={updating}
-                            >
+                              disabled={updating} aria-label="Remove" title="Remove">
                               <XCircle className="h-4 w-4" />
                             </Button>
                           </>

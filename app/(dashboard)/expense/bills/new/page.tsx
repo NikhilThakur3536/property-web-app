@@ -215,7 +215,7 @@ export default function NewExpenseBillPage() {
                   <Switch checked={l.isRecoverable} onCheckedChange={(c) => setLine(l.key, { isRecoverable: c })} />
                 </TableCell>
                 <TableCell>
-                  <Button size="icon" variant="ghost" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                  <Button size="icon" variant="ghost" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label="Delete" title="Delete">
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </TableCell>

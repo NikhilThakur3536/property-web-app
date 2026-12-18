@@ -22,7 +22,7 @@
   --destructive-foreground: oklch(1.0000 0 0);
   --border: oklch(0.9276 0.0058 264.5313);
   --input: oklch(0.9276 0.0058 264.5313);
-  --ring: oklch(84.336% 0.15045 141.545);
+  --ring: oklch(0.45 0.13 150);
   --chart-1: oklch(0.7901 0.1657 71.7893);
   --chart-2: oklch(0.6829 0.1285 167.4654);
   --chart-3: oklch(0.6829 0.1285 167.4654);
@@ -166,7 +166,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;

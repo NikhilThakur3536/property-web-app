@@ -216,6 +216,12 @@ export default function VisitsTable() {
     }
   };
 
+  // Server status can be stale; a visit dated in the past is never "upcoming".
+  const getEventStatus = (visit: any): string =>
+    visit.eventStatus === 'UPCOMING' && visit.date && new Date(visit.date).getTime() < Date.now()
+      ? 'PREVIOUS'
+      : visit.eventStatus;
+
   const getEventBadgeVariant = (status: string) => {
     switch (status) {
       case 'UPCOMING':
@@ -548,8 +554,8 @@ export default function VisitsTable() {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={getEventBadgeVariant(visit.eventStatus)}>
-                          {visit.eventStatus}
+                        <Badge variant={getEventBadgeVariant(getEventStatus(visit))}>
+                          {getEventStatus(visit)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">

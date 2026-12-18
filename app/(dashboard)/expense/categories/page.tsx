@@ -70,7 +70,7 @@ export default function ExpenseCategoriesPage() {
                   </TableCell>
                   <TableCell>
                     {canEdit && (
-                      <Button size="icon" variant="ghost" onClick={() => setEditing(c)}>
+                      <Button size="icon" variant="ghost" onClick={() => setEditing(c)} aria-label="Edit" title="Edit">
                         <Pencil className="h-4 w-4" />
                       </Button>
                     )}

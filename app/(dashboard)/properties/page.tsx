@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import api from '@/lib/axiosInstance';
 import { uploadMediaDomain } from '@/redux/actions/domain/media';
 import { Search, Plus, Edit, Trash2, ImageIcon, Home, X, Eye } from 'lucide-react';
 import {
@@ -73,6 +74,8 @@ export default function PropertiesTable() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [filterBuildingId, setFilterBuildingId] = useState<string>('');
   const [filterTowerId, setFilterTowerId] = useState<string>('');
+  // Summary counts come from the full filtered dataset, not just the visible page.
+  const [stats, setStats] = useState<{ total: number; occupied: number; vacant: number } | null>(null);
 
 
   const {
@@ -220,6 +223,31 @@ export default function PropertiesTable() {
     [dispatch,filterBuildingId,filterTowerId]
   );
 
+  useEffect(() => {
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.post('/property/list', {
+          limit: 1000,
+          offset: 0,
+          ...(searchTerm.trim() && { searchKey: searchTerm.trim() }),
+          ...(filterBuildingId && { buildingId: filterBuildingId }),
+          ...(filterTowerId && { buildingTowerId: filterTowerId }),
+        });
+        const rows: any[] = res.data?.data?.rows ?? [];
+        const total = res.data?.data?.count ?? rows.length;
+        const occupied = rows.filter((p) => p.isHandedOver).length;
+        if (!cancelled) setStats({ total, occupied, vacant: rows.length - occupied });
+      } catch {
+        if (!cancelled) setStats(null);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [searchTerm, filterBuildingId, filterTowerId, properties.length, totalCount]);
+
   const debouncedSearch = useCallback(
     debounce((term: string) => {
       setPage(1);
@@ -306,6 +334,20 @@ export default function PropertiesTable() {
   };
 
   const handleSubmit = async () => {
+    const missing: string[] = [];
+    if (!formData.nameEn.trim()) missing.push('Name');
+    if (!formData.locationEn.trim()) missing.push('Location');
+    if (!formData.area || !(parseFloat(formData.area) > 0)) missing.push('Area');
+    if (!String(formData.unit ?? '').trim()) missing.push('Unit');
+    if (formData.bedrooms === '' || formData.bedrooms == null) missing.push('Bedrooms');
+    if (formData.floor === '' || formData.floor == null) missing.push('Floor');
+    if (!formData.ownerId) missing.push('Owner');
+    if (!formData.buildingId) missing.push('Building');
+    if (!formData.uploadedMedia && !(isEditMode && editingId)) missing.push('Image');
+    if (missing.length) {
+      toast.error(`Please fill in the required fields: ${missing.join(', ')}`);
+      return;
+    }
     if (!formData.uploadedMedia) {
       toast.error('Please upload an image');
       return;
@@ -384,7 +426,7 @@ export default function PropertiesTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Total Properties</span>
               <span className="text-2xl font-bold">
-                {propertiesLoading ? <Skeleton className="h-10 w-24" /> : totalCount}
+                {propertiesLoading ? <Skeleton className="h-10 w-24" /> : (stats?.total ?? totalCount)}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-blue-100">
@@ -398,7 +440,7 @@ export default function PropertiesTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Occupied</span>
               <span className="text-2xl font-bold">
-                {propertiesLoading ? <Skeleton className="h-10 w-24" /> : properties.filter(p => p.isHandedOver).length}
+                {propertiesLoading ? <Skeleton className="h-10 w-24" /> : stats?.occupied ?? properties.filter(p => p.isHandedOver).length}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-teal-100">
@@ -412,7 +454,7 @@ export default function PropertiesTable() {
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">Vacant</span>
               <span className="text-2xl font-bold">
-                {propertiesLoading ? <Skeleton className="h-10 w-24" /> : properties.filter(p => !p.isHandedOver).length}
+                {propertiesLoading ? <Skeleton className="h-10 w-24" /> : stats?.vacant ?? properties.filter(p => !p.isHandedOver).length}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-orange-100">
@@ -749,16 +791,15 @@ export default function PropertiesTable() {
                                 size="icon"
                                 variant="ghost"
                                 className="bg-blue-600 hover:bg-blue-700 rounded-xl"
-                                onClick={() => setPreviewImage(mediaUrl)}
-                              >
+                                onClick={() => setPreviewImage(mediaUrl)} aria-label="View details" title="View details">
                                 <Eye className="h-4 w-4 text-white" />
                               </Button>
                             );
                           })()}
-                        <Button size="icon" variant="ghost" className="bg-emerald-600 hover:bg-emerald-700 rounded-xl" onClick={() => handleOpenEdit(property)}>
+                        <Button size="icon" variant="ghost" className="bg-emerald-600 hover:bg-emerald-700 rounded-xl" onClick={() => handleOpenEdit(property)} aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4 text-white" />
                         </Button>
-                        <Button size="icon" variant="ghost" className="bg-red-600/70 hover:bg-red-700 rounded-xl" onClick={() => setDeleteId(property.id)}>
+                        <Button size="icon" variant="ghost" className="bg-red-600/70 hover:bg-red-700 rounded-xl" onClick={() => setDeleteId(property.id)} aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4 text-white" />
                         </Button>
                       </TableCell>
@@ -795,7 +836,7 @@ export default function PropertiesTable() {
       <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
         <DialogContent className="max-w-4xl p-0 overflow-hidden bg-black/90">
           <div className="relative">
-            <Button size="icon" variant="ghost" className="absolute right-4 top-4 z-10 bg-black/50 hover:bg-black/70" onClick={() => setPreviewImage(null)}>
+            <Button size="icon" variant="ghost" className="absolute right-4 top-4 z-10 bg-black/50 hover:bg-black/70" onClick={() => setPreviewImage(null)} aria-label="Close" title="Close">
               <X className="h-5 w-5 text-white" />
             </Button>
             {previewImage && <img src={previewImage} alt="Property" className="w-full h-auto max-h-[85vh] object-contain" />}

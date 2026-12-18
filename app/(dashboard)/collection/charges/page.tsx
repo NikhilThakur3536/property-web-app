@@ -156,12 +156,12 @@ export default function BuildingChargesPage() {
                   <TableCell>
                     <div className="flex gap-1">
                       {canEdit && (
-                        <Button size="icon" variant="ghost" onClick={() => setEditing(c)}>
+                        <Button size="icon" variant="ghost" onClick={() => setEditing(c)} aria-label="Edit" title="Edit">
                           <Pencil className="h-4 w-4" />
                         </Button>
                       )}
                       {can('COLLECTION_CHARGE', 'DELETE') && domainWide && (
-                        <Button size="icon" variant="ghost" className="text-red-600" onClick={() => setDeleting(c)}>
+                        <Button size="icon" variant="ghost" className="text-red-600" onClick={() => setDeleting(c)} aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       )}
@@ -256,8 +256,7 @@ export default function BuildingChargesPage() {
                         onClick={async () => {
                           const ok = await attempt(() => collectionApi.upsertOverride({ buildingChargeId: o.buildingChargeId, propertyId: o.propertyId, remove: true }), 'Override removed');
                           if (ok !== false) refreshDerived();
-                        }}
-                      >
+                        }} aria-label="Delete" title="Delete">
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
@@ -414,7 +413,7 @@ function ChargeDialog({
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Name">
+        <Field label="Name" required>
           <Input value={f.name} onChange={(e) => set('name')(e.target.value)} placeholder="e.g. Security" />
         </Field>
         <Field label="Category" hint="Expense category: links what you collect to what the building spends">

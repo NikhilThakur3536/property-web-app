@@ -305,8 +305,7 @@ export default function MoveOutsTable() {
                               variant="ghost"
                               className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
                               onClick={() => openStatusDialog(moveOut, 'APPROVED')}
-                              disabled={updating}
-                            >
+                              disabled={updating} aria-label="Approve" title="Approve">
                               <CheckCircle className="h-4 w-4 text-white" />
                             </Button>
                             <Button
@@ -314,8 +313,7 @@ export default function MoveOutsTable() {
                               variant="ghost"
                               className="bg-red-600/70 hover:bg-red-700 rounded-xl"
                               onClick={() => openStatusDialog(moveOut, 'REJECTED')}
-                              disabled={updating}
-                            >
+                              disabled={updating} aria-label="Remove" title="Remove">
                               <XCircle className="h-4 w-4 text-white" />
                             </Button>
                           </>

@@ -283,6 +283,7 @@ export default function AmenitiesManagement() {
       !/^\d+(\.\d{1,2})?$/.test(formData.price.trim())
     )
       newErrors.price = 'Price must be 0 or more, with up to 2 decimals';
+    if (!formData.uploadedMedia) newErrors.media = 'Amenity image is required';
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -694,24 +695,21 @@ export default function AmenitiesManagement() {
                           <Button
                             size="icon"
                             variant="ghost"
-                            onClick={() => setPreviewImage(amenity.media.url)}
-                          >
+                            onClick={() => setPreviewImage(amenity.media.url)} aria-label="View details" title="View details">
                             <Eye className="h-4 w-4" />
                           </Button>
                         )}
                         <Button
                           size="icon"
                           variant="ghost"
-                          onClick={() => handleOpenEdit(amenity)}
-                        >
+                          onClick={() => handleOpenEdit(amenity)} aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
                           className="text-red-600"
-                          onClick={() => setDeleteId(amenity.id)}
-                        >
+                          onClick={() => setDeleteId(amenity.id)} aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </TableCell>
@@ -946,6 +944,7 @@ export default function AmenitiesManagement() {
                   </div>
                 )}
               </div>
+              {errors.media && <p className="text-xs text-red-500 mt-1">{errors.media}</p>}
             </div>
           </div>
 
@@ -966,8 +965,7 @@ export default function AmenitiesManagement() {
               size="icon"
               variant="ghost"
               className="absolute right-4 top-4 z-10 bg-black/50 hover:bg-black/70 text-white"
-              onClick={() => setPreviewImage(null)}
-            >
+              onClick={() => setPreviewImage(null)} aria-label="Close" title="Close">
               <X className="h-5 w-5" />
             </Button>
             {previewImage && (

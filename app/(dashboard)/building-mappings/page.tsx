@@ -196,7 +196,11 @@ export default function BuildingManagerMappingsTable() {
     setOpen(true);
   };
 
+  const [submitted, setSubmitted] = useState(false);
+  useEffect(() => { if (!open) setSubmitted(false); }, [open]);
+
   const handleSubmit = async () => {
+    setSubmitted(true);
     if (!formData.userId || !formData.buildingId) {
       toast.error('Please select both a manager and a building');
       return;
@@ -340,7 +344,7 @@ export default function BuildingManagerMappingsTable() {
                         onValueChange={(value) => setFormData((p) => ({ ...p, userId: value }))}
                         disabled={managerLoading}
                       >
-                        <SelectTrigger>
+                        <SelectTrigger className={submitted && !formData.userId ? 'border-red-500' : ''}>
                           <SelectValue placeholder={managerLoading ? 'Loading managers...' : 'Select a manager'} />
                         </SelectTrigger>
                         <SelectContent>
@@ -351,6 +355,7 @@ export default function BuildingManagerMappingsTable() {
                           ))}
                         </SelectContent>
                       </Select>
+                      {submitted && !formData.userId && <p className="text-xs text-red-500">Building manager is required</p>}
                     </div>
 
                     <div className="space-y-2">
@@ -360,7 +365,7 @@ export default function BuildingManagerMappingsTable() {
                         onValueChange={(value) => setFormData((p) => ({ ...p, buildingId: value }))}
                         disabled={buildingsLoading}
                       >
-                        <SelectTrigger>
+                        <SelectTrigger className={submitted && !formData.buildingId ? 'border-red-500' : ''}>
                           <SelectValue placeholder={buildingsLoading ? 'Loading buildings...' : 'Select a building'} />
                         </SelectTrigger>
                         <SelectContent>
@@ -371,6 +376,7 @@ export default function BuildingManagerMappingsTable() {
                           ))}
                         </SelectContent>
                       </Select>
+                      {submitted && !formData.buildingId && <p className="text-xs text-red-500">Building is required</p>}
                     </div>
                   </div>
 
@@ -430,16 +436,14 @@ export default function BuildingManagerMappingsTable() {
                           size="icon"
                           variant="ghost"
                           className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
-                          onClick={() => handleOpenEdit(mapping)}
-                        >
+                          onClick={() => handleOpenEdit(mapping)} aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4 text-white" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
                           className="bg-red-600/70 hover:bg-red-700 rounded-xl"
-                          onClick={() => setDeleteId(mapping.id)}
-                        >
+                          onClick={() => setDeleteId(mapping.id)} aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4 text-white" />
                         </Button>
                       </TableCell>

@@ -587,7 +587,7 @@ function ItemRow({
       </TableCell>
       {editable && (
         <TableCell>
-          <Button size="icon" variant="ghost" onClick={onRemove} title="Remove item">
+          <Button size="icon" variant="ghost" onClick={onRemove} title="Remove item" aria-label="Delete">
             <Trash2 className="h-4 w-4 text-red-600" />
           </Button>
         </TableCell>
@@ -651,7 +651,7 @@ function DetailsDialog({
             <div key={i} className="flex gap-2">
               <NativeSelect value={k.type} options={KEY_TYPES} onChange={(v) => setKeys(keys.map((x, j) => (j === i ? { ...x, type: v } : x)))} />
               <Input type="number" min={0} className="w-20" value={k.count} onChange={(e) => setKeys(keys.map((x, j) => (j === i ? { ...x, count: Number(e.target.value) } : x)))} />
-              <Button size="icon" variant="ghost" onClick={() => setKeys(keys.filter((_, j) => j !== i))}>
+              <Button size="icon" variant="ghost" onClick={() => setKeys(keys.filter((_, j) => j !== i))} aria-label="Delete" title="Delete">
                 <Trash2 className="h-4 w-4 text-red-600" />
               </Button>
             </div>
@@ -712,7 +712,7 @@ function AddItemDialog({
         <Field label="Condition">
           <NativeSelect value={n.condition} options={CONDITIONS} onChange={(v) => setN({ ...n, condition: v })} />
         </Field>
-        <Field label="Item (EN)">
+        <Field label="Item (EN)" required>
           <Input value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} />
         </Field>
         <Field label="Item (AR)">
@@ -822,7 +822,7 @@ function ComparePanel({ data, loading, onClose, onApply }: { data: any; loading:
               Apply damage charges
             </Button>
           )}
-          <Button size="icon" variant="ghost" onClick={onClose}>
+          <Button size="icon" variant="ghost" onClick={onClose} aria-label="Close" title="Close">
             <X className="h-4 w-4" />
           </Button>
         </div>

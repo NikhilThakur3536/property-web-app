@@ -481,16 +481,14 @@ export default function DomainDocumentsPage() {
               size="icon"
               variant="ghost"
               className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
-              onClick={() => handleOpenEdit(doc)}
-            >
+              onClick={() => handleOpenEdit(doc)} aria-label="Edit" title="Edit">
               <Edit className="h-4 w-4" color="white" />
             </Button>
             <Button
               size="icon"
               variant="ghost"
               className="bg-red-600/70 hover:bg-red-700 rounded-xl"
-              onClick={() => setDeleteId(doc.id)}
-            >
+              onClick={() => setDeleteId(doc.id)} aria-label="Delete" title="Delete">
               <Trash2 className="h-4 w-4" color="white" />
             </Button>
           </TableCell>

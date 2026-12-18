@@ -401,7 +401,7 @@ function RoleDialog({ open, initial, onOpenChange, onSaved }: { open: boolean; i
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name">
+        <Field label="Name" required>
           <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Accountant" />
         </Field>
         <Field label="Code (optional)" hint="Made from the name if left empty">

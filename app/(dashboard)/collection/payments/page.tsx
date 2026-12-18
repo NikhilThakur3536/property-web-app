@@ -163,16 +163,16 @@ export default function CollectionPaymentsPage() {
                           <Button size="icon" variant="ghost" title="Mark refunded" onClick={() => {
                             setRefundDate(lookups.today);
                             setRefunding(p);
-                          }}>
+                          }} aria-label="Undo">
                             <Undo2 className="h-4 w-4" />
                           </Button>
                         )}
                         {p.paymentStatus === 'PENDING_VERIFICATION' && canVerify(p) && (
                           <>
-                            <Button size="icon" variant="ghost" className="text-emerald-700" title="Approve" onClick={() => setReview({ p, approve: true })}>
+                            <Button size="icon" variant="ghost" className="text-emerald-700" title="Approve" onClick={() => setReview({ p, approve: true })} aria-label="Confirm">
                               <Check className="h-4 w-4" />
                             </Button>
-                            <Button size="icon" variant="ghost" className="text-red-600" title="Reject" onClick={() => setReview({ p, approve: false })}>
+                            <Button size="icon" variant="ghost" className="text-red-600" title="Reject" onClick={() => setReview({ p, approve: false })} aria-label="Close">
                               <X className="h-4 w-4" />
                             </Button>
                           </>

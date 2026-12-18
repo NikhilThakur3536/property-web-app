@@ -6,6 +6,7 @@ import { fetchDashboard, clearDashboardError } from '@/redux/slices/domain/domai
 import { listPayments } from '@/redux/actions/domain/payment';
 import { AppDispatch, RootState } from '@/redux/store';
 import { cn } from '@/lib/utils';
+import { formatCurrency, enumLabel } from '@/lib/format';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -204,8 +205,8 @@ const DashboardLayout = () => {
         <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden h-32">
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
-              <CardTitle className="text-sm font-medium text-gray-600">Total Revenue</CardTitle>
-              <div className="mt-3 text-2xl font-bold">AED {dashboardData.totalRevenue.toLocaleString()}</div>
+              <CardTitle className="text-sm font-medium text-gray-600" role="heading" aria-level={2}>Total Revenue</CardTitle>
+              <div className="mt-3 text-2xl font-bold">{formatCurrency(dashboardData.totalRevenue)}</div>
               <p className="text-xs text-gray-500 mt-2">All time revenue</p>
             </div>
             <div className="flex items-center justify-center pr-6">
@@ -219,8 +220,8 @@ const DashboardLayout = () => {
         <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden h-32">
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
-              <CardTitle className="text-sm font-medium text-gray-600">Home Services</CardTitle>
-              <div className="mt-3 text-2xl font-bold">AED {dashboardData.homeServiceRevenue.toLocaleString()}</div>
+              <CardTitle className="text-sm font-medium text-gray-600" role="heading" aria-level={2}>Home Services</CardTitle>
+              <div className="mt-3 text-2xl font-bold">{formatCurrency(dashboardData.homeServiceRevenue)}</div>
               <p className="text-xs text-gray-500 mt-2">Service bookings</p>
             </div>
             <div className="flex items-center justify-center pr-6">
@@ -234,8 +235,8 @@ const DashboardLayout = () => {
         <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden h-32">
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
-              <CardTitle className="text-sm font-medium text-gray-600">Amenity Revenue</CardTitle>
-              <div className="mt-3 text-2xl font-bold">AED {dashboardData.amenityRevenue.toLocaleString()}</div>
+              <CardTitle className="text-sm font-medium text-gray-600" role="heading" aria-level={2}>Amenity Revenue</CardTitle>
+              <div className="mt-3 text-2xl font-bold">{formatCurrency(dashboardData.amenityRevenue)}</div>
               <p className="text-xs text-gray-500 mt-2">Facility bookings</p>
             </div>
             <div className="flex items-center justify-center pr-6">
@@ -249,7 +250,7 @@ const DashboardLayout = () => {
         <Card className="shadow-sm hover:shadow-md transition-shadow overflow-hidden h-32">
           <div className="flex items-center h-full">
             <div className="flex-1 pl-6 py-6">
-              <CardTitle className="text-sm font-medium text-gray-600">Total Issues</CardTitle>
+              <CardTitle className="text-sm font-medium text-gray-600" role="heading" aria-level={2}>Total Issues</CardTitle>
               <div className="mt-3 text-2xl font-bold text-orange-600">{dashboardData.totalReports}</div>
               <p className="text-xs text-gray-500 mt-2">All raised issues</p>
             </div>
@@ -265,7 +266,7 @@ const DashboardLayout = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="max-h-[390px]">
           <CardHeader>
-            <CardTitle className="text-xl">Booking Trends</CardTitle>
+            <CardTitle className="text-xl" role="heading" aria-level={2}>Booking Trends</CardTitle>
             <CardDescription>Daily bookings breakdown</CardDescription>
           </CardHeader>
 
@@ -387,7 +388,7 @@ const DashboardLayout = () => {
 
         <Card className="max-h-[390px]">
           <CardHeader>
-            <CardTitle className="text-xl">Property Overview</CardTitle>
+            <CardTitle className="text-xl" role="heading" aria-level={2}>Property Overview</CardTitle>
             <CardDescription>
               {totalUnits} properties • {occupied} occupied • {available} available
             </CardDescription>
@@ -523,7 +524,7 @@ const DashboardLayout = () => {
       <Card className="col-span-full">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle className="text-2xl">Recent Payments</CardTitle>
+            <CardTitle className="text-2xl" role="heading" aria-level={2}>Recent Payments</CardTitle>
             <CardDescription>Latest transaction activity</CardDescription>
           </div>
           <Button
@@ -598,7 +599,7 @@ const DashboardLayout = () => {
                       </TableCell>
 
                       <TableCell className="font-semibold text-emerald-600">
-                        AED {parseFloat(payment.amount).toFixed(2)}
+                        {formatCurrency(parseFloat(payment.amount))}
                       </TableCell>
 
                       <TableCell className="text-sm text-muted-foreground">
@@ -622,7 +623,7 @@ const DashboardLayout = () => {
       <Card className="col-span-full mt-4">
   <CardHeader className="flex flex-row items-center justify-between">
     <div>
-      <CardTitle className="text-2xl">Recent Bookings</CardTitle>
+      <CardTitle className="text-2xl" role="heading" aria-level={2}>Recent Bookings</CardTitle>
       <CardDescription>Latest home service & amenity bookings</CardDescription>
     </div>
     <DropdownMenu>
@@ -711,7 +712,7 @@ const DashboardLayout = () => {
                   <TableRow key={booking.id}>
                     <TableCell>
                       <Badge className={getTypeBadgeVariant(bookingType)}>
-                        {booking.bookingType}
+                        {getTypeLabel(bookingType)}
                       </Badge>
                     </TableCell>
 
@@ -740,10 +741,10 @@ const DashboardLayout = () => {
                           status === 'CONFIRMED' && 'bg-blue-100 text-blue-800',
                           status === 'PENDING' && 'bg-yellow-100 text-yellow-800',
                           status === 'CANCELLED' && 'bg-red-100 text-red-800',
-                          'bg-gray-100 text-gray-800'
+                          !['COMPLETED', 'CONFIRMED', 'PENDING', 'CANCELLED'].includes(status) && 'bg-gray-100 text-gray-800'
                         )}
                       >
-                        {status}
+                        {enumLabel(status)}
                       </Badge>
                     </TableCell>
                   </TableRow>

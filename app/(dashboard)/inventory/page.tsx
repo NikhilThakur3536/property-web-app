@@ -331,10 +331,10 @@ function Templates({ isAdmin }: { isAdmin: boolean }) {
                   <TableCell>{t.isDefault ? <span className="inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">Default</span> : '—'}</TableCell>
                   {isAdmin && (
                     <TableCell className="text-right space-x-1">
-                      <Button size="icon" variant="ghost" onClick={() => openEdit(t)}>
+                      <Button size="icon" variant="ghost" onClick={() => openEdit(t)} aria-label="Edit" title="Edit">
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button size="icon" variant="ghost" onClick={() => setRemove(t)}>
+                      <Button size="icon" variant="ghost" onClick={() => setRemove(t)} aria-label="Delete" title="Delete">
                         <Trash2 className="h-4 w-4 text-red-600" />
                       </Button>
                     </TableCell>
@@ -372,7 +372,7 @@ function Templates({ isAdmin }: { isAdmin: boolean }) {
         {edit && (
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Name (EN)">
+              <Field label="Name (EN)" required>
                 <Input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
               </Field>
               <Field label="Name (AR)">
@@ -407,7 +407,7 @@ function Templates({ isAdmin }: { isAdmin: boolean }) {
                       <input type="checkbox" checked={!!it.isPhotoRequired} onChange={(e) => upItem(i, { isPhotoRequired: e.target.checked })} />
                       Photo
                     </label>
-                    <Button size="icon" variant="ghost" onClick={() => setEdit({ ...edit, items: edit.items.filter((_, j) => j !== i) })}>
+                    <Button size="icon" variant="ghost" onClick={() => setEdit({ ...edit, items: edit.items.filter((_, j) => j !== i) })} aria-label="Delete" title="Delete">
                       <Trash2 className="h-4 w-4 text-red-600" />
                     </Button>
                   </div>

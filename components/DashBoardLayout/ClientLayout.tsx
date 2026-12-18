@@ -41,9 +41,15 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
     <PageTitleProvider>
     <SidebarProvider>
       <Toaster richColors position="bottom-right" />
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow"
+      >
+        Skip to main content
+      </a>
       <div className="flex h-screen w-screen">
         <AppSidebar />
-        <main className="flex-1 overflow-auto" >{children}</main>
+        <main id="main-content" className="flex-1 overflow-auto" >{children}</main>
       </div>
     </SidebarProvider>
     </PageTitleProvider>

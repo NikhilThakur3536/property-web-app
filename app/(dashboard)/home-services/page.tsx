@@ -88,7 +88,6 @@ export default function HomeServicesTable() {
 
   const currentLang = useSelector((state: RootState) => (state.language?.code || 'en') as 'en' | 'ar');
 
-  const services = list?.rows || [];
   const count = list?.count || 0;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
 
@@ -96,7 +95,19 @@ export default function HomeServicesTable() {
   const [confirmError, setConfirmError] = useState('');
 
   const [searchTerm, setSearchTerm] = useState('');
+
   const [filterBuildingId, setFilterBuildingId] = useState<string>('');
+  const rawServices = list?.rows || [];
+  const searchLower = searchTerm.trim().toLowerCase();
+  const services = searchLower
+    ? rawServices.filter((s: any) =>
+        [s.title?.en, s.title?.ar, s.building?.name?.en, s.buildingTower?.name?.en, s.status]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(searchLower)
+      )
+    : rawServices;
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -569,7 +580,7 @@ export default function HomeServicesTable() {
                 ) : services.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                      No home services found
+                      {searchLower ? 'No services match your search' : 'No home services found'}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -599,14 +610,14 @@ export default function HomeServicesTable() {
                       </TableCell>
                       <TableCell className="text-right space-x-2">
                         {service.media?.url && (
-                          <Button size="icon" variant="ghost" onClick={() => setPreviewImage(service.media.url)} className="bg-blue-600 hover:bg-blue-700 rounded-xl">
+                          <Button size="icon" variant="ghost" onClick={() => setPreviewImage(service.media.url)} className="bg-blue-600 hover:bg-blue-700 rounded-xl" aria-label="View details" title="View details">
                             <Eye className="h-4 w-4" color='white'/>
                           </Button>
                         )}
-                        <Button size="icon" variant="ghost" className="bg-emerald-600 hover:bg-emerald-700 rounded-xl" onClick={() => handleOpenEdit(service)} >
+                        <Button size="icon" variant="ghost" className="bg-emerald-600 hover:bg-emerald-700 rounded-xl" onClick={() => handleOpenEdit(service)} aria-label="Edit" title="Edit">
                           <Edit className="h-4 w-4" color='white' />
                         </Button>
-                        <Button size="icon" variant="ghost" className="bg-red-600/70 hover:bg-red-700 rounded-xl" onClick={() => setDeleteId(service.id)}>
+                        <Button size="icon" variant="ghost" className="bg-red-600/70 hover:bg-red-700 rounded-xl" onClick={() => setDeleteId(service.id)} aria-label="Delete" title="Delete">
                           <Trash2 className="h-4 w-4" color='white'/>
                         </Button>
                       </TableCell>
@@ -660,8 +671,7 @@ export default function HomeServicesTable() {
               size="icon"
               variant="ghost"
               className="absolute right-4 top-4 z-10 bg-black/50 hover:bg-black/70"
-              onClick={() => setPreviewImage(null)}
-            >
+              onClick={() => setPreviewImage(null)} aria-label="Close" title="Close">
               <X className="h-6 w-6 text-white" />
             </Button>
             {previewImage && (

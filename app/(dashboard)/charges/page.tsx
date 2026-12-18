@@ -1,5 +1,6 @@
 'use client';
 
+import { enumLabel } from '@/lib/format';
 import { useState, useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
@@ -50,7 +51,7 @@ const ITEMS_PER_PAGE = 10;
 
 const effectiveStatus = (c: any): string => {
   if (c.status === 'ACTIVE' && c.toDate && new Date(c.toDate).getTime() < new Date().setHours(0, 0, 0, 0)) return 'EXPIRED';
-  return c.status;
+  return c.status || 'INACTIVE';
 };
 
 export default function UserChargesTable() {
@@ -76,6 +77,16 @@ export default function UserChargesTable() {
 
   const getName = (nameObj?: { en: string; ar?: string }) =>
     currentLang === 'ar' && nameObj?.ar ? nameObj.ar : nameObj?.en || '—';
+
+  const term = searchTerm.trim().toLowerCase();
+  const visibleCharges = (charges || []).filter((c: any) => {
+    if (!term) return true;
+    const hay = [
+      getName(c.user?.firstName), getName(c.user?.lastName), getName(c.property?.name), c.property?.unit,
+      getName(c.building?.name), getName(c.homeService?.title), c.type,
+    ].join(' ').toLowerCase();
+    return hay.includes(term);
+  });
 
   const fetchCharges = useCallback(
     (currentPage: number, search?: string) => {
@@ -301,14 +312,14 @@ export default function UserChargesTable() {
                       ))}
                     </TableRow>
                   ))
-                ) : charges.length === 0 ? (
+                ) : visibleCharges.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                      No user charges found
+                      {term ? 'No charges match your search' : 'No user charges found'}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  charges.map((charge: any) => (
+                  visibleCharges.map((charge: any) => (
                     <TableRow key={charge.id}>
                       <TableCell className="font-medium">
                         {charge.user
@@ -332,7 +343,7 @@ export default function UserChargesTable() {
                       </TableCell>
                       <TableCell>
                         <Badge variant={effectiveStatus(charge) === 'ACTIVE' ? 'default' : 'secondary'}>
-                          {effectiveStatus(charge)}
+                          {enumLabel(effectiveStatus(charge))}
                         </Badge>
                       </TableCell>
                     </TableRow>

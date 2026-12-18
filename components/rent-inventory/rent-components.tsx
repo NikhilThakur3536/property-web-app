@@ -140,8 +140,7 @@ export function ChargesEditor({
                 size="icon"
                 variant="ghost"
                 title={locked ? (c.remove ? 'Keep' : 'Remove') : 'Delete'}
-                onClick={() => (locked ? up(i, { remove: !c.remove }) : onChange(charges.filter((_, j) => j !== i)))}
-              >
+                onClick={() => (locked ? up(i, { remove: !c.remove }) : onChange(charges.filter((_, j) => j !== i)))} aria-label="Delete">
                 <Trash2 className="h-4 w-4 text-red-600" />
               </Button>
             </div>
@@ -240,7 +239,7 @@ export function AgreementsTable({ rows, loading }: { rows: RentAgreement[]; load
                   {a.depositStatus && a.depositStatus !== 'NONE' && (
                     <div className="text-xs text-muted-foreground">
                       {humanize(a.depositStatus)}
-                      {a.depositHeldAmount !== undefined && ` · held ${money(a.depositHeldAmount)}`}
+                      {a.depositHeldAmount !== undefined && ` · ${a.depositStatus === 'HELD' ? '' : 'held '}${money(a.depositHeldAmount)}`}
                     </div>
                   )}
                 </TableCell>
@@ -277,7 +276,7 @@ export function InvoicesTable({
           <TableRow>
             {selectable && (
               <TableHead className="w-8">
-                <input type="checkbox" checked={!!all} onChange={(e) => onSelect!(e.target.checked ? rows.map((r) => r.id) : [])} />
+                <input type="checkbox" aria-label="Select all invoices" checked={!!all} onChange={(e) => onSelect!(e.target.checked ? rows.map((r) => r.id) : [])} />
               </TableHead>
             )}
             <TableHead>Invoice</TableHead>
@@ -309,6 +308,7 @@ export function InvoicesTable({
                     <TableCell>
                       <input
                         type="checkbox"
+                        aria-label={`Select invoice ${inv.invoiceNumber ?? ''}`.trim()}
                         checked={!!selected?.includes(inv.id)}
                         onChange={(e) =>
                           onSelect!(e.target.checked ? [...(selected ?? []), inv.id] : (selected ?? []).filter((x) => x !== inv.id))
@@ -427,8 +427,7 @@ export function PaymentsTable({ rows, loading, onChanged }: { rows: RentPayment[
                             onClick={async () => {
                               const r = await run(verifyRentPayment({ paymentId: p.id, approve: true }), 'Payment approved');
                               if (r.ok) onChanged?.();
-                            }}
-                          >
+                            }} aria-label="Approve">
                             <CheckCircle className="h-4 w-4 text-white" />
                           </Button>
                           <Button
@@ -436,8 +435,7 @@ export function PaymentsTable({ rows, loading, onChanged }: { rows: RentPayment[
                             variant="ghost"
                             title="Reject"
                             className="bg-red-600/70 hover:bg-red-700 rounded-xl"
-                            onClick={() => setDialog({ kind: 'reject', p })}
-                          >
+                            onClick={() => setDialog({ kind: 'reject', p })} aria-label="Remove">
                             <XCircle className="h-4 w-4 text-white" />
                           </Button>
                         </>
@@ -623,7 +621,7 @@ export function LineEditor({ lines, onChange }: { lines: InvoiceLine[]; onChange
           <Field label="Amount" className="col-span-3">
             <Input type="number" min={0} step="0.01" value={l.amount || ''} onChange={(e) => up(i, { amount: Number(e.target.value) })} />
           </Field>
-          <Button type="button" size="icon" variant="ghost" className="col-span-1" onClick={() => onChange(lines.filter((_, j) => j !== i))}>
+          <Button type="button" size="icon" variant="ghost" className="col-span-1" onClick={() => onChange(lines.filter((_, j) => j !== i))} aria-label="Delete" title="Delete">
             <Trash2 className="h-4 w-4 text-red-600" />
           </Button>
         </div>

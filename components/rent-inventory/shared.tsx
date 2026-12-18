@@ -22,6 +22,7 @@ import {
 import {
   Pagination,
   PaginationContent,
+  PaginationEllipsis,
   PaginationItem,
   PaginationLink,
   PaginationNext,
@@ -181,11 +182,15 @@ export function StatCard({
   );
 }
 
-export function Field({ label, hint, className, children }: { label: string; hint?: string; className?: string; children: React.ReactNode }) {
+export function Field({ label, hint, className, children, required, error }: { label: string; hint?: string; className?: string; children: React.ReactNode; required?: boolean; error?: string }) {
   return (
     <div className={cn('space-y-1.5', className)}>
-      <Label className="text-sm">{label}</Label>
+      <Label className="text-sm">
+        {label}
+        {required && <span className="text-red-500"> *</span>}
+      </Label>
       {children}
+      {error && <p className="text-xs text-red-500" role="alert">{error}</p>}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -209,6 +214,7 @@ export function NativeSelect({
 }) {
   return (
     <select
+      aria-label={placeholder || 'Select'}
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
@@ -260,12 +266,16 @@ export function ActionDialog({
 }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
     <Dialog
       open={open}
       onOpenChange={(o) => {
         if (!busy) onOpenChange(o);
-        if (!o) setReason('');
+        if (!o) {
+          setReason('');
+          setFailed(false);
+        }
       }}
     >
       <DialogContent className={cn('max-h-[90vh] max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto', wide ? 'sm:max-w-3xl' : 'sm:max-w-md')}>
@@ -275,6 +285,11 @@ export function ActionDialog({
         </DialogHeader>
         <div className="space-y-4">
           {children}
+          {failed && (
+            <p role="alert" className="text-sm text-red-600">
+              Please complete the required fields and try again.
+            </p>
+          )}
           {reasonLabel && (
             <Field label={reasonLabel}>
               <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -293,6 +308,7 @@ export function ActionDialog({
               setBusy(true);
               try {
                 const r = await onConfirm(reason.trim());
+                setFailed(r === false);
                 if (r !== false) {
                   setReason('');
                   onOpenChange(false);
@@ -328,8 +344,23 @@ export function Pager({ page, total, perPage, onChange }: { page: number; total:
             className={page === 1 ? 'pointer-events-none opacity-50' : ''}
           />
         </PaginationItem>
-        {nums.map((p) => (
+        {nums.map((p, idx) => (
           <PaginationItem key={p}>
+            {idx > 0 && p - nums[idx - 1] > 1 && (
+              p - nums[idx - 1] === 2 ? (
+                <PaginationLink
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onChange(p - 1);
+                  }}
+                >
+                  {p - 1}
+                </PaginationLink>
+              ) : (
+                <PaginationEllipsis />
+              )
+            )}
             <PaginationLink
               href="#"
               isActive={p === page}

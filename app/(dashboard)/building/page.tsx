@@ -183,6 +183,7 @@ export default function BuildingsTable() {
     if (formData.totalParking !== '' && !(Number.isInteger(Number(formData.totalParking)) && Number(formData.totalParking) >= 0)) newErrors.totalParking = 'Total parking must be a whole number, 0 or more';
     if (!formData.nameEn.trim()) newErrors.nameEn = 'English name is required';
     if (!formData.type) newErrors.type = 'Building type is required';
+    if (!formData.status) newErrors.status = 'Status is required';
     if (!formData.addressEn.trim()) newErrors.addressEn = 'English address is required';
 
     setErrors(newErrors);
@@ -447,14 +448,15 @@ export default function BuildingsTable() {
                         value={formData.status}
                         onValueChange={(value) => setFormData((p) => ({ ...p, status: value  }))}
                       >
-                        <SelectTrigger className={errors.type ? 'border-red-500' : ''}>
-                          <SelectValue placeholder="Select type" />
+                        <SelectTrigger className={errors.status ? 'border-red-500' : ''}>
+                          <SelectValue placeholder="Select status" />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="ACTIVE">ACTIVE</SelectItem>
                           <SelectItem value="INACTIVE">INACTIVE</SelectItem>
                         </SelectContent>
                       </Select>
+                      {errors.status && <p className="text-xs text-red-500 mt-1">{errors.status}</p>}
                     </div>
                     </div>
                   </div>
@@ -528,16 +530,14 @@ export default function BuildingsTable() {
                         size="icon"
                         variant="ghost"
                         className="bg-emerald-600 hover:bg-emerald-700 rounded-xl"
-                        onClick={() => handleOpenEdit(building)}
-                      >
+                        onClick={() => handleOpenEdit(building)} aria-label="Edit" title="Edit">
                         <Edit className="h-4 w-4 text-white" />
                       </Button>
                       <Button
                         size="icon"
                         variant="ghost"
                         className="bg-red-600/70 hover:bg-red-700 rounded-xl"
-                        onClick={() => setDeleteId(building.id)}
-                      >
+                        onClick={() => setDeleteId(building.id)} aria-label="Delete" title="Delete">
                         <Trash2 className="h-4 w-4 text-white" />
                       </Button>
                     </TableCell>
