@@ -101,7 +101,8 @@ export function fmtDate(d: any, withTime = false): string {
 export function humanize(s?: string | null): string {
   if (!s) return '—';
   const t = s.replace(/[_-]+/g, ' ').toLowerCase();
-  return t.charAt(0).toUpperCase() + t.slice(1);
+  const cased = t.charAt(0).toUpperCase() + t.slice(1);
+  return cased.replace(/\b(upi|vat|aed|id|cheque no)\b/gi, (m) => m.toUpperCase());
 }
 
 export const today = () => new Date().toISOString().slice(0, 10);

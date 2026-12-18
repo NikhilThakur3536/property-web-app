@@ -322,16 +322,16 @@ export default function BuildingsTable() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-lg font-semibold">Buildings</CardTitle>
-            <div className="flex items-center gap-3">
-              <div className="relative">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative w-full sm:w-auto">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search buildings..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 w-64"
+                  className="pl-10 w-full sm:w-64"
                 />
               </div>
 
@@ -500,6 +500,12 @@ export default function BuildingsTable() {
                       <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
                     </TableRow>
                   ))
+                ) : buildings.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                      {searchTerm.trim() ? 'No buildings match your search' : 'No buildings found'}
+                    </TableCell>
+                  </TableRow>
                 ) : buildings.map((building) => (
                   <TableRow key={building.id} className='[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
                     <TableCell className="font-medium">{getBuildingName(building)}</TableCell>

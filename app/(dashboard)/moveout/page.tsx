@@ -80,11 +80,6 @@ export default function MoveOutsTable() {
     dispatch(listDomainBuildings({limit:20,offset:0}))
   },[dispatch])
 
-  useEffect(() => {
-    if (buildings.length > 0 && !filterBuildingId) {
-      setFilterBuildingId(buildings[0].id);
-    }
-  }, [buildings]);
 
   const fetchMoveOuts = useCallback(
     (currentPage: number, search?: string) => {
@@ -145,11 +140,6 @@ export default function MoveOutsTable() {
       setSelectedMoveOut(null);
     }
   };
-  useEffect(() => {
-    if (buildings.length > 0 && !filterBuildingId) {
-      setFilterBuildingId(buildings[0].id);
-    }
-  }, [buildings]);
 
   const openStatusDialog = (moveOut: any, status: 'APPROVED' | 'REJECTED') => {
     setSelectedMoveOut(moveOut);
@@ -217,20 +207,20 @@ export default function MoveOutsTable() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-lg font-semibold">Move-Out Requests</CardTitle>
-            <div className="flex items-center gap-3">
-              <div className="relative">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative w-full sm:w-auto">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search tenants..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 w-64"
+                  className="pl-10 w-full sm:w-64"
                 />
               </div>
               <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
-                <SelectTrigger className="w-56">
+                <SelectTrigger className="w-full sm:w-56">
                   <SelectValue placeholder="All Buildings" />
                 </SelectTrigger>
                 <SelectContent>

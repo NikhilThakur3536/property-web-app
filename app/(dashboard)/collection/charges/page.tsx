@@ -377,8 +377,23 @@ function ChargeDialog({
       title={initial ? `Edit ${initial.name}` : `New charge · ${lookups.buildingName(buildingId)}`}
       confirmLabel="Save"
       onConfirm={async () => {
-        if (!f.name || !f.expenseCategoryId) {
-          toast.error('Name and category are required');
+        if (!f.name.trim() || !f.expenseCategoryId) {
+          toast.error(!f.name.trim() && !f.expenseCategoryId ? 'Name and category are required' : !f.name.trim() ? 'Name is required' : 'Category is required');
+          return false;
+        }
+        if (f.name.trim().length > 100) {
+          toast.error('Name must be 100 characters or fewer');
+          return false;
+        }
+        const nums: [string, string][] = [['Amount', f.rate], ['% of monthly rent', f.percent], ['Markup %', f.markupPercent], ['VAT %', f.taxPercent]];
+        for (const [label, v] of nums) {
+          if (v !== '' && v != null && (!Number.isFinite(Number(v)) || Number(v) < 0)) {
+            toast.error(`${label} cannot be negative`);
+            return false;
+          }
+        }
+        if (Number(f.taxPercent || 0) > 100 || Number(f.percent || 0) > 100) {
+          toast.error('Percentages cannot be above 100');
           return false;
         }
         const saved = await attempt(
@@ -414,9 +429,9 @@ function ChargeDialog({
     >
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Name" required>
-          <Input value={f.name} onChange={(e) => set('name')(e.target.value)} placeholder="e.g. Security" />
+          <Input value={f.name} maxLength={100} onChange={(e) => set('name')(e.target.value)} placeholder="e.g. Security" />
         </Field>
-        <Field label="Category" hint="Expense category: links what you collect to what the building spends">
+        <Field label="Category" required hint="Expense category: links what you collect to what the building spends">
           <NativeSelect
             value={f.expenseCategoryId}
             onChange={(v) => {
@@ -455,15 +470,15 @@ function ChargeDialog({
             </Field>
             {f.calcType === 'PERCENT_OF_RENT' ? (
               <Field label="% of monthly rent">
-                <Input type="number" value={f.percent} onChange={(e) => set('percent')(e.target.value)} />
+                <Input type="number" min={0} max={100} value={f.percent} onChange={(e) => set('percent')(e.target.value)} />
               </Field>
             ) : f.calcType === 'COST_RECOVERY' ? (
               <Field label="Markup %" hint="0 = pure pass-through of the unit's share of supplier cost">
-                <Input type="number" value={f.markupPercent} onChange={(e) => set('markupPercent')(e.target.value)} />
+                <Input type="number" min={0} value={f.markupPercent} onChange={(e) => set('markupPercent')(e.target.value)} />
               </Field>
             ) : (
               <Field label={f.calcType === 'PER_AREA' ? 'Rate per sq ft (AED)' : 'Amount per unit (AED)'}>
-                <Input type="number" value={f.rate} onChange={(e) => set('rate')(e.target.value)} />
+                <Input type="number" min={0} value={f.rate} onChange={(e) => set('rate')(e.target.value)} />
               </Field>
             )}
             {f.payerType === 'TENANT' && f.billingMode === 'SEPARATE_INVOICE' && (
@@ -481,7 +496,7 @@ function ChargeDialog({
         </Field>
         {!third && (
           <Field label="VAT %">
-            <Input type="number" disabled={!f.isTaxable} value={f.taxPercent} onChange={(e) => set('taxPercent')(e.target.value)} />
+            <Input type="number" min={0} max={100} disabled={!f.isTaxable} value={f.taxPercent} onChange={(e) => set('taxPercent')(e.target.value)} />
           </Field>
         )}
       </div>

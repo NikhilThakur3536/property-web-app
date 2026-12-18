@@ -73,7 +73,7 @@ export default function UnitCostsPage() {
             value={f.propertyId}
             onChange={(v) => setF({ ...f, propertyId: v })}
             options={(f.buildingId ? lookups.unitsOf(f.buildingId) : []).map((u) => ({ value: u.id, label: u.name }))}
-            placeholder={f.buildingId ? 'All units' : 'Choose a building first'}
+            placeholder="All units"
             disabled={!f.buildingId}
             className="sm:w-44"
           />

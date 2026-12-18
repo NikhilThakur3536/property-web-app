@@ -102,7 +102,7 @@ export default function ExpenseBillsPage() {
       <Panel title="Supplier bills">
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input className="pl-9" placeholder="Bill or supplier invoice no." value={f.search} onChange={(e) => set('search')(e.target.value)} />
             </div>

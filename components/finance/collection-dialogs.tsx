@@ -86,8 +86,12 @@ export function RecordCollectionPaymentDialog({
       description="Recorded on the payer’s behalf and applied to the ticked invoices, oldest first. Anything over goes to their other open invoices in the building, then stays as credit."
       confirmLabel="Record payment"
       onConfirm={async () => {
-        if (!key || amount <= 0) {
-          toast.error('Choose a payer and enter an amount');
+        if (!key) {
+          toast.error('Choose a payer');
+          return false;
+        }
+        if (!Number.isFinite(amount) || amount <= 0) {
+          toast.error(amount < 0 ? 'Amount cannot be negative' : 'Enter an amount greater than zero');
           return false;
         }
         if (!picked.length) {

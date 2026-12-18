@@ -308,6 +308,7 @@ const DashboardLayout = () => {
                   tickLine={false}
                 />
                 <YAxis
+                  allowDecimals={false}
                   tick={{ fontSize: 12, fill: "#6b7280" }}
                   axisLine={false}
                   tickLine={false}

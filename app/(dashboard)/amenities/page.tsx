@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { debounce } from 'lodash';
+import api from '@/lib/axiosInstance';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Table,
@@ -125,7 +126,27 @@ export default function AmenitiesManagement() {
   });
 
   const [filterBuildingId, setFilterBuildingId] = useState<string>('');
-  const activeCount = amenities.filter((a: any) => a.status === 'ACTIVE').length;
+  // KPI tiles describe the whole filtered list, not just the visible page.
+  const [allAmenities, setAllAmenities] = useState<any[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.post('/amenity/list', {
+          limit: 1000,
+          offset: 0,
+          searchKey: searchTerm.trim() || undefined,
+          buildingId: filterBuildingId || undefined,
+        });
+        if (!cancelled) setAllAmenities(res.data?.data?.rows ?? []);
+      } catch {
+        if (!cancelled) setAllAmenities(null);
+      }
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [searchTerm, filterBuildingId, count]);
+  const statSource: any[] = allAmenities ?? amenities;
+  const activeCount = statSource.filter((a: any) => a.status === 'ACTIVE').length;
   const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
 
   const [slotsDrawerOpen, setSlotsDrawerOpen] = useState(false);
@@ -554,10 +575,10 @@ export default function AmenitiesManagement() {
               <span className="text-sm text-muted-foreground">Avg Capacity</span>
               <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-16" /> :
-                  amenities.filter((a: any) => a.capacity != null).length > 0
+                  statSource.filter((a: any) => a.capacity != null).length > 0
                     ? (
-                        amenities.reduce((acc: number, a: any) => acc + (a.capacity ?? 0), 0) /
-                        amenities.filter((a: any) => a.capacity != null).length
+                        statSource.reduce((acc: number, a: any) => acc + (a.capacity ?? 0), 0) /
+                        statSource.filter((a: any) => a.capacity != null).length
                       ).toFixed(1)
                     : '—'}
               </span>
@@ -574,9 +595,9 @@ export default function AmenitiesManagement() {
               <span className="text-sm text-muted-foreground">Avg Price</span>
               <span className="text-2xl font-bold">
                 {loading ? <Skeleton className="h-10 w-24" /> :
-                  amenities.length > 0
+                  statSource.length > 0
                     ? `AED ${Math.round(
-                        amenities.reduce((acc: number, a: any) => acc + a.price, 0) / amenities.length
+                        statSource.reduce((acc: number, a: any) => acc + (a.price ?? 0), 0) / statSource.length
                       )}`
                     : 'AED 0'}
               </span>
@@ -591,21 +612,21 @@ export default function AmenitiesManagement() {
       {/* Main table – mostly unchanged */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-lg font-semibold">Amenities</CardTitle>
-            <div className="flex items-center gap-3">
-              <div className="relative">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative w-full sm:w-auto">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search amenities..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 w-64"
+                  className="pl-10 w-full sm:w-64"
                 />
               </div>
 
               <Select value={filterBuildingId || 'all'} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
-                <SelectTrigger className="w-56">
+                <SelectTrigger className="w-full sm:w-56">
                   <SelectValue placeholder="All Buildings" />
                 </SelectTrigger>
                 <SelectContent>

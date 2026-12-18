@@ -251,16 +251,16 @@ export default function VisitPurposesTable() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-lg font-semibold">Visit Purposes</CardTitle>
-            <div className="flex items-center gap-3">
-              <div className="relative">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative w-full sm:w-auto">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search purposes..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 w-64"
+                  className="pl-10 w-full sm:w-64"
                 />
               </div>
 
@@ -284,6 +284,7 @@ export default function VisitPurposesTable() {
                         <Label>Name (English) *</Label>
                         <Input
                           value={formData.nameEn}
+                          maxLength={100}
                           onChange={(e) => setFormData((p) => ({ ...p, nameEn: e.target.value }))}
                           placeholder="Meeting"
                           className={errors.nameEn ? 'border-red-500' : ''}
@@ -294,6 +295,7 @@ export default function VisitPurposesTable() {
                         <Label>Name (Arabic)</Label>
                         <Input
                           value={formData.nameAr}
+                          maxLength={100}
                           onChange={(e) => setFormData((p) => ({ ...p, nameAr: e.target.value }))}
                           placeholder="اجتماع"
                           dir={currentLang === 'ar' ? 'rtl' : 'ltr'}

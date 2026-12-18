@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { debounce } from 'lodash';
 import {
   Table,
   TableBody,
@@ -248,22 +247,20 @@ export default function PropertiesTable() {
     };
   }, [searchTerm, filterBuildingId, filterTowerId, properties.length, totalCount]);
 
-  const debouncedSearch = useCallback(
-    debounce((term: string) => {
-      setPage(1);
-      fetchProperties(1, term);
-    }, 500),
-    [fetchProperties]
-  );
+  // Search changes go back to page 1; paging keeps the search term and filters.
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm, filterBuildingId, filterTowerId]);
 
   useEffect(() => {
-    if (searchTerm.trim()) {
-      debouncedSearch(searchTerm.trim());
-    } else {
-      fetchProperties(page);
-    }
-    return () => debouncedSearch.cancel();
-  }, [page, searchTerm, debouncedSearch, fetchProperties]);
+    const t = setTimeout(() => fetchProperties(page, searchTerm), searchTerm.trim() ? 500 : 0);
+    return () => clearTimeout(t);
+  }, [page, searchTerm, fetchProperties]);
+
+  // If the current page runs past the last one (e.g. after a delete), step back.
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   useEffect(() => {
     dispatch(listLandlords({ limit: 100, offset: 0 }));
@@ -466,21 +463,21 @@ export default function PropertiesTable() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-lg font-semibold">Properties</CardTitle>
-            <div className="flex items-center gap-3">
-              <div className="relative">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative w-full sm:w-auto">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search properties..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 w-64"
+                  className="pl-10 w-full sm:w-64"
                 />
               </div>
 
               <Select value={filterBuildingId} onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}>
-                <SelectTrigger className="w-56">
+                <SelectTrigger className="w-full sm:w-56">
                   <SelectValue placeholder="All Buildings" />
                 </SelectTrigger>
                 <SelectContent>
@@ -498,7 +495,7 @@ export default function PropertiesTable() {
                 onValueChange={(val) => setFilterTowerId(val === 'all' ? '' : val)}
                 disabled={!filterBuildingId}
               >
-                <SelectTrigger className="w-56">
+                <SelectTrigger className="w-full sm:w-56">
                   <SelectValue placeholder={filterBuildingId ? "All Towers" : "Select building first"} />
                 </SelectTrigger>
                 <SelectContent>

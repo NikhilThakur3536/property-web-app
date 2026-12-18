@@ -453,7 +453,7 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <SidebarGroup>
+        <SidebarGroup role="navigation" aria-label="Main navigation">
           <SidebarGroupContent>
             <SidebarMenu>
               {activeMenu.map((item) => {

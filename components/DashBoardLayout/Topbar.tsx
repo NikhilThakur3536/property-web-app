@@ -116,13 +116,13 @@ export default function Topbar() {
   };
 
   return (
-    <div className="w-full px-4 bg-white">
+    <header className="w-full px-4 bg-white">
       <div className="w-full border-b flex items-center justify-between h-14 relative">
 
         <div className="flex min-w-0 items-center gap-2">
           <SidebarTrigger aria-label="Open menu" className="md:hidden shrink-0" />
           <div className="min-w-0">
-            <h1 className="truncate text-lg sm:text-xl font-semibold leading-tight capitalize">{title}</h1>
+            <h1 className="truncate text-lg sm:text-xl font-semibold leading-tight">{String(title).replace(/\b\w/g, (c) => c.toUpperCase())}</h1>
             {subtitle && <div className="hidden truncate text-xs leading-tight text-muted-foreground md:block">{subtitle}</div>}
           </div>
         </div>
@@ -276,6 +276,6 @@ export default function Topbar() {
           </div>
         </div>
       </div>
-    </div>
+    </header>
   );
 }

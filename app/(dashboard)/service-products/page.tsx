@@ -347,16 +347,16 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-lg font-semibold">Service Products</CardTitle>
-            <div className="flex items-center gap-3">
-              <div className="relative">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative w-full sm:w-auto">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search products..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 w-64"
+                  className="pl-10 w-full sm:w-64"
                 />
               </div>
 
@@ -369,7 +369,7 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
                   setPage(1);
                 }}
               >
-                <SelectTrigger className="w-56">
+                <SelectTrigger className="w-full sm:w-56">
                   <SelectValue placeholder={buildingsLoading ? 'Loading...' : 'Select Building'} />
                 </SelectTrigger>
                 <SelectContent>
@@ -390,7 +390,7 @@ export default function HomeServiceProductsTable({ homeServiceId: propServiceId 
                 }}
                 disabled={servicesLoading || !!propServiceId || !filterBuildingId}
               >
-                <SelectTrigger className="w-64">
+                <SelectTrigger className="w-full sm:w-64">
                   <SelectValue
                     placeholder={
                       servicesLoading

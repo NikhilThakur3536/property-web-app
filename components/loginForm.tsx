@@ -31,6 +31,12 @@ export function LoginForm() {
   const role = useSelector((state: RootState) => state.role.role)
   const { loading, success } = useSelector((state: RootState) => state.auth)
 
+  // A signed-in user opening the login page goes straight to the dashboard.
+  useEffect(() => {
+    const token = localStorage.getItem("authToken") || localStorage.getItem("domainToken")
+    if (token && token !== "null") router.replace("/overview")
+  }, [router])
+
   useEffect(() => {
     const savedRole = localStorage.getItem("userRole")
     if (savedRole === "admin" || savedRole === "buildingManager") {

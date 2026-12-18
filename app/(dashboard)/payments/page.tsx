@@ -433,7 +433,7 @@ export default function PaymentsTable() {
                   setPage(1);
                 }}
               >
-                <SelectTrigger className="w-64">
+                <SelectTrigger className="w-full sm:w-64">
                   <SelectValue placeholder={tenantsLoading ? "Loading tenants..." : "All Tenants"} />
                 </SelectTrigger>
                 <SelectContent>
@@ -450,7 +450,7 @@ export default function PaymentsTable() {
                 setFilterBuildingId(val === 'all' ? '' : val);
                 setPage(1);
               }}>
-                <SelectTrigger className="w-56">
+                <SelectTrigger className="w-full sm:w-56">
                   <SelectValue placeholder="All Buildings" />
                 </SelectTrigger>
                 <SelectContent>

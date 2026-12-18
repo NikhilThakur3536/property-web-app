@@ -77,7 +77,7 @@ export default function SupplierPaymentsPage() {
                 <FilterHead label="Method" options={['BANK_TRANSFER', 'CHEQUE', 'CASH', 'UPI', 'CARD', 'OTHER']} value={methods} onChange={(v) => { setMethods(v); setPage(1); }} />
                 <TableHead>Bills</TableHead>
                 <TableHead className="text-right">Amount (AED)</TableHead>
-                <TableHead />
+                <TableHead className="text-right">Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

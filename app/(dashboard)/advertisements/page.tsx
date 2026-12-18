@@ -313,7 +313,7 @@ export default function AdvertisementsPage() {
             value={filterBuildingId || 'all'}
             onValueChange={(val) => setFilterBuildingId(val === 'all' ? '' : val)}
           >
-            <SelectTrigger className="w-56">
+            <SelectTrigger className="w-full sm:w-56">
               <SelectValue placeholder="All Buildings" />
             </SelectTrigger>
             <SelectContent>
@@ -632,6 +632,11 @@ export default function AdvertisementsPage() {
           </div>
 
           <DialogFooter>
+            {(() => {
+              const missing = [mode === 'create' && !formData.buildingId && 'Building', !formData.uploadedMediaId && 'Image', !formData.title.trim() && 'Title'].filter(Boolean);
+              return missing.length ? <p role="status" className="mr-auto text-xs text-amber-700">Required: {missing.join(', ')}</p> : null;
+            })()}
+            
             <Button
               variant="outline"
               onClick={() => {
@@ -646,9 +651,7 @@ export default function AdvertisementsPage() {
               disabled={
                 creating ||
                 updating ||
-                mediaLoading ||
-                !formData.uploadedMediaId ||
-                !formData.title.trim()
+                mediaLoading
               }
               className="bg-emerald-600 hover:bg-emerald-700"
             >

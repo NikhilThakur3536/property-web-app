@@ -62,7 +62,7 @@ export default function ExpenseCategoriesPage() {
                     </span>
                   </TableCell>
                   <TableCell className="font-medium">{c.name}</TableCell>
-                  {hasDescriptions && <TableCell className="text-muted-foreground">{c.description || '—'}</TableCell>}
+                  {hasDescriptions && <TableCell className="text-muted-foreground">{c.description?.replace(/<[^>]*>/g, '').trim() || '—'}</TableCell>}
                   <TableCell>
                     <FinBadge status={c.defaultPayerType} />
                   </TableCell>
@@ -121,7 +121,7 @@ function CategoryDialog({ open, onOpenChange, initial, onSaved }: { open: boolea
               id: initial?.id,
               ...(initial?.isSystem ? {} : { code }),
               name: { en: f.name },
-              description: f.description || null,
+              description: f.description.replace(/<[^>]*>/g, '').trim() || null,
               defaultPayerType: f.defaultPayerType,
               ...(initial ? { status: f.active ? 'ACTIVE' : 'INACTIVE' } : {}),
             }),
